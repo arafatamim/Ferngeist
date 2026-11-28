@@ -26,9 +26,10 @@ import kotlin.math.roundToInt
 /**
  * A card body for rows with no avatar to carry the turn. At rest the [stamp] sits centred beside
  * the text. While the turn needs showing, a line grows out of the [supporting] text to the card's
- * end. The stamp centres beside a wrapped [headline], or rises to a single-line headline's
- * baseline if it overlaps the line's band. The line drifts while working and stays still and
- * recoloured while awaiting the user or failed. Without [supporting] text the line runs alone.
+ * end. The stamp centres beside a wrapped [headline]. For a single-line headline, the stamp
+ * rises to its baseline while working or if it overlaps the line's band. The line drifts while
+ * working and stays still and recoloured while awaiting the user or failed. Without [supporting]
+ * text the line runs alone.
  * A [footer] sits beneath, clear of the stamp. A finished
  * turn's dot is a marker, not a line: it stays put in the line's band while the title and footer
  * close in around it, as they sit at rest. Both stop short of the stamp's column, which is where
@@ -115,7 +116,14 @@ fun StatusCardBody(
             footerPlaceable?.placeRelative(0, bandBottom + lineGap - drop)
             stampPlaceable?.let {
                 val centred = (height - it.height) / 2
-                val aligned = activeStampTop(headlinePlaceable, it, bandTop until bandBottom, centred, drop)
+                val aligned =
+                    it.activeStampTop(
+                        headline = headlinePlaceable,
+                        band = bandTop until bandBottom,
+                        centred = centred,
+                        titleDrop = drop,
+                        working = line.status == TurnStatus.WORKING,
+                    )
                 val y = lerp(centred, aligned, expand)
                 it.placeRelative(constraints.maxWidth - it.width, y)
             }
@@ -123,20 +131,21 @@ fun StatusCardBody(
     }
 }
 
-private fun activeStampTop(
+private fun Placeable.activeStampTop(
     headline: Placeable,
-    stamp: Placeable,
     band: IntRange,
     centred: Int,
     titleDrop: Int,
+    working: Boolean,
 ): Int {
     val firstBaseline = headline[FirstBaseline]
     val lastBaseline = headline[LastBaseline]
-    val overlapsBand = !band.isEmpty() && centred <= band.last && centred + stamp.height > band.first
+    val overlapsBand = !band.isEmpty() && centred <= band.last && centred + height > band.first
     return when {
-        lastBaseline > firstBaseline -> titleDrop + (headline.height - stamp.height) / 2
+        lastBaseline > firstBaseline -> titleDrop + (headline.height - height) / 2
+        working -> titleDrop + firstBaseline - this[FirstBaseline]
         // A dot can sit beside a dropped title while the stamp stays above it.
-        overlapsBand -> firstBaseline - stamp[FirstBaseline]
+        overlapsBand -> firstBaseline - this[FirstBaseline]
         else -> centred
     }.coerceAtLeast(0)
 }
