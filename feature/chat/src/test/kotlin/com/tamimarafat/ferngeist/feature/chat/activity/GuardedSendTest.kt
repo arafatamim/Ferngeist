@@ -11,7 +11,9 @@ import androidx.lifecycle.SavedStateHandle
 import com.tamimarafat.ferngeist.core.model.ChatCommand
 import com.tamimarafat.ferngeist.feature.chat.ChatState
 import com.tamimarafat.ferngeist.feature.chat.ChatViewModelTestBase
+import com.tamimarafat.ferngeist.feature.chat.FakeRecentSelectionStore
 import com.tamimarafat.ferngeist.feature.chat.InMemoryPreferencesDataStore
+import com.tamimarafat.ferngeist.feature.chat.commandRecentsKey
 import com.tamimarafat.ferngeist.feature.chat.testStores
 import com.tamimarafat.ferngeist.feature.chat.ui.ChatScreenMutations
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.fullscreen.ComposerMode
@@ -19,6 +21,7 @@ import com.tamimarafat.ferngeist.feature.chat.ui.rememberSendHandlers
 import com.tamimarafat.ferngeist.feature.chat.ui.scroll.ChatScrollHandle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -30,6 +33,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GuardedSendTest : ChatViewModelTestBase() {
+    private val focusManager =
+        object : FocusManager {
+            override fun clearFocus(force: Boolean) = Unit
+
+            override fun moveFocus(focusDirection: FocusDirection): Boolean = false
+        }
+
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)
     fun sendBeforePhoneActivityRestores_doesNotWarnAboutThisPhonesOwnActivity() =
@@ -44,12 +54,6 @@ class GuardedSendTest : ChatViewModelTestBase() {
                     stores = testStores().copy(phoneTurns = PhoneTurnClock(dataStore, Json)),
                 )
             val mutations = mutations()
-            val focusManager =
-                object : FocusManager {
-                    override fun clearFocus(force: Boolean) = Unit
-
-                    override fun moveFocus(focusDirection: FocusDirection): Boolean = false
-                }
             val (send, _) =
                 rememberSendHandlers(viewModel, ChatState(), mutations, focusManager, ChatScrollHandle(LazyListState()))
 
@@ -74,12 +78,6 @@ class GuardedSendTest : ChatViewModelTestBase() {
                     ),
             )
         val mutations = mutations()
-        val focusManager =
-            object : FocusManager {
-                override fun clearFocus(force: Boolean) = Unit
-
-                override fun moveFocus(focusDirection: FocusDirection): Boolean = false
-            }
         val state =
             ChatState(
                 isSessionReady = true,
@@ -118,12 +116,6 @@ class GuardedSendTest : ChatViewModelTestBase() {
                         ),
                 )
             val mutations = mutations()
-            val focusManager =
-                object : FocusManager {
-                    override fun clearFocus(force: Boolean) = Unit
-
-                    override fun moveFocus(focusDirection: FocusDirection): Boolean = false
-                }
             val (send, _) =
                 rememberSendHandlers(viewModel, ChatState(), mutations, focusManager, ChatScrollHandle(LazyListState()))
 
@@ -140,7 +132,44 @@ class GuardedSendTest : ChatViewModelTestBase() {
             assertFalse(mutations.composerMode.value.isExpanded)
         }
 
-    private fun mutations() =
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun typedSlashCommand_updatesSharedRecentsAfterConfirmation() =
+        runTest {
+            val serverId = "typed-command"
+            val recents = FakeRecentSelectionStore()
+            val recentCommands = recents.getRecentSelections(commandRecentsKey(serverId))
+            val viewModel =
+                createViewModel(
+                    savedStateHandle =
+                        SavedStateHandle(
+                            mapOf(
+                                "serverId" to serverId,
+                                "sessionId" to "chat",
+                                "updatedAt" to System.currentTimeMillis(),
+                            ),
+                        ),
+                    stores = testStores(recentSelectionStore = recents),
+                )
+            val state =
+                ChatState(
+                    serverId = serverId,
+                    availableCommands = listOf(ChatCommand("review")) + List(9) { ChatCommand("other-$it") },
+                )
+            val mutations = mutations(draft = "/review main")
+            val (send, _) =
+                rememberSendHandlers(viewModel, state, mutations, focusManager, ChatScrollHandle(LazyListState()))
+
+            send()
+            runCurrent()
+            assertEquals(emptyList<String>(), recentCommands.first())
+
+            checkNotNull(mutations.pendingSend.value).invoke()
+            runCurrent()
+            assertEquals(listOf("review"), recentCommands.first())
+        }
+
+    private fun mutations(draft: String = "Keep my draft") =
         ChatScreenMutations(
             snackbarHostState = SnackbarHostState(),
             selectedConfigPickerOptionId = mutableStateOf(null),
@@ -152,7 +181,7 @@ class GuardedSendTest : ChatViewModelTestBase() {
             showGitStatusSheet = mutableStateOf(false),
             showSwitcherSheet = mutableStateOf(false),
             composerContentHeightPx = mutableStateOf(0),
-            messageText = TextFieldState("Keep my draft"),
+            messageText = TextFieldState(draft),
             selectedImages = mutableStateOf(emptyList()),
             selectedFiles = mutableStateOf(emptyList()),
             composerMode = mutableStateOf(ComposerMode.EXPANDED),

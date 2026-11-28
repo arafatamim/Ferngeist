@@ -43,9 +43,11 @@ import com.tamimarafat.ferngeist.feature.chat.ChatViewModel
 import com.tamimarafat.ferngeist.feature.chat.OnSwitchSession
 import com.tamimarafat.ferngeist.feature.chat.SwitcherUiState
 import com.tamimarafat.ferngeist.feature.chat.badgeStatus
+import com.tamimarafat.ferngeist.feature.chat.commandRecentsKey
 import com.tamimarafat.ferngeist.feature.chat.configOptionRecentsKey
-import com.tamimarafat.ferngeist.feature.chat.ui.composer.ComposerSuggestion
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.ComposerSuggestionState
+import com.tamimarafat.ferngeist.feature.chat.ui.composer.MAX_COMPOSER_SUGGESTIONS
+import com.tamimarafat.ferngeist.feature.chat.ui.composer.commandSuggestions
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.fileMentionSuggestions
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.matchingSuggestions
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.selectOptionFor
@@ -201,8 +203,11 @@ private fun ChatComposerRow(
     // Applied to the composer bar, not the row: it carries the switcher drag.
     modifier: Modifier = Modifier,
 ) {
-    val mentionState = rememberComposerSuggestionState(screenState)
     val serverId = screenState.state.serverId
+    val recentCommandNames by remember(serverId, viewModel.recentSelectionStore) {
+        viewModel.recentSelectionStore.getRecentSelections(commandRecentsKey(serverId))
+    }.collectAsStateWithLifecycle(emptyList())
+    val mentionState = rememberComposerSuggestionState(screenState, recentCommandNames)
     val modelOptionId =
         screenState.state.configOptions
             .selectOptionFor(ChatConfigCategory.Model)
@@ -325,7 +330,10 @@ private fun ChatComposerRow(
 }
 
 @Composable
-private fun rememberComposerSuggestionState(screenState: ChatScreenState): ComposerSuggestionState {
+private fun rememberComposerSuggestionState(
+    screenState: ChatScreenState,
+    recentCommandNames: List<String>,
+): ComposerSuggestionState {
     val files =
         remember(screenState.state.workspaceFiles) {
             screenState.state.workspaceFiles
@@ -345,18 +353,13 @@ private fun rememberComposerSuggestionState(screenState: ChatScreenState): Compo
             null
         }
     val suggestions =
-        remember(files, mention, commandQuery, screenState.state.availableCommands) {
+        remember(files, mention, commandQuery, screenState.state.availableCommands, recentCommandNames) {
             if (commandQuery != null) {
-                val commands = screenState.state.availableCommands
-                matchingSuggestions(commands.map { it.name }, commandQuery).take(8).map { name ->
-                    val command = commands.first { it.name == name }
-                    ComposerSuggestion(
-                        value = name,
-                        label = command.inputHint?.let { "$name [$it]" } ?: name,
-                    )
-                }
+                commandSuggestions(screenState.state.availableCommands, commandQuery, recentCommandNames)
             } else {
-                fileMentionSuggestions(mention?.let { matchingSuggestions(files, it.second).take(8) }.orEmpty())
+                val paths =
+                    mention?.let { matchingSuggestions(files, it.second).take(MAX_COMPOSER_SUGGESTIONS) }.orEmpty()
+                fileMentionSuggestions(paths)
             }
         }
     return remember(mention, commandQuery, suggestions, screenState.mutations.composerMode.value.isExpanded) {

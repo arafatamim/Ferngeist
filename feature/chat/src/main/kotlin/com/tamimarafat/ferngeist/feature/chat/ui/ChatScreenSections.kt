@@ -43,11 +43,14 @@ import com.tamimarafat.ferngeist.core.model.ChatElicitationValue
 import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.ToolCallDisplay
 import com.tamimarafat.ferngeist.core.model.UsageState
+import com.tamimarafat.ferngeist.feature.chat.COMMAND_RECENTS_MIN_COUNT
 import com.tamimarafat.ferngeist.feature.chat.ChatState
 import com.tamimarafat.ferngeist.feature.chat.R
 import com.tamimarafat.ferngeist.feature.chat.RecentSelectionStore
+import com.tamimarafat.ferngeist.feature.chat.commandRecentsKey
 import com.tamimarafat.ferngeist.feature.chat.configOptionRecentsKey
 import com.tamimarafat.ferngeist.feature.chat.localizeChatError
+import com.tamimarafat.ferngeist.feature.chat.recentCommands
 import com.tamimarafat.ferngeist.feature.chat.thoughtRuns
 import com.tamimarafat.ferngeist.feature.chat.ui.AGENT_TEXT_MAX_LINES
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.model.ModelEffortSheet
@@ -311,29 +314,21 @@ private fun CommandsSheet(
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    // Trailing colon is required by clearByPrefix (startsWith check).
-    // Without it, serverId "abc" would also wipe recents for serverId "abcd".
-    val storageKey = "commands:$serverId:"
-    val enableRecents = commands.size >= 10
+    val storageKey = commandRecentsKey(serverId)
+    val enableRecents = commands.size >= COMMAND_RECENTS_MIN_COUNT
     val recentNames by recentSelectionStore
         .getRecentSelections(storageKey)
         .collectAsState(initial = emptyList())
     val recentItems =
-        remember(recentNames, commands, enableRecents) {
-            if (!enableRecents) {
-                emptyList()
-            } else {
-                recentNames.mapNotNull { name ->
-                    commands.find { it.name == name }?.let { cmd ->
-                        PickerItem(
-                            id = cmd.name,
-                            label = cmd.name,
-                            value = cmd.name,
-                            description = cmd.description,
-                            inputHint = cmd.inputHint,
-                        )
-                    }
-                }
+        remember(recentNames, commands) {
+            commands.recentCommands(recentNames).map { cmd ->
+                PickerItem(
+                    id = cmd.name,
+                    label = cmd.name,
+                    value = cmd.name,
+                    description = cmd.description,
+                    inputHint = cmd.inputHint,
+                )
             }
         }
     PickerSheet(

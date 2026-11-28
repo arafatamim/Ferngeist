@@ -1,8 +1,10 @@
 package com.tamimarafat.ferngeist.feature.chat.ui
 
 import androidx.compose.ui.text.TextRange
+import com.tamimarafat.ferngeist.core.model.ChatCommand
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.ComposerSuggestion
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.ComposerSuggestionState
+import com.tamimarafat.ferngeist.feature.chat.ui.composer.commandSuggestions
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.fileMentionSuggestions
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.matchingSuggestions
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.moveSuggestionSelection
@@ -10,6 +12,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WorkspaceMentionTest {
+    @Test
+    fun slashSuggestions_useSheetRecencyAmongEquallyRelevantCommands() {
+        val commands =
+            listOf("compare", "compact", "compose", "clear", "diff", "help", "model", "plan", "reset", "status")
+                .map { ChatCommand(it) }
+        val recents = listOf("removed", "compose", "compare")
+
+        assertEquals(
+            listOf("compose", "compare", "compact"),
+            commandSuggestions(commands, "comp", recents).map { it.value },
+        )
+        assertEquals("compact", commandSuggestions(commands, "compact", recents).first().value)
+    }
+
     @Test
     fun slashPrefix_previewsRemainderOfFirstCommand() {
         val suggestions =
@@ -60,10 +76,23 @@ class WorkspaceMentionTest {
     }
 
     @Test
-    fun fuzzySearchMatchesNonconsecutiveCharactersIgnoringCase() {
+    fun exactAndPrefixMatchesRankAboveSubstringAndFuzzyMatches() {
+        val commands = listOf("codebase-memory-mcp:review_change_impact", "auto-compact", "compact-all", "compact")
+
         assertEquals(
-            listOf("src/ChatComposerHost.kt"),
-            matchingSuggestions(listOf("src/ChatComposerHost.kt", "src/Other.kt"), "cch"),
+            listOf("compact", "compact-all", "auto-compact", "codebase-memory-mcp:review_change_impact"),
+            matchingSuggestions(commands, "compact"),
+        )
+    }
+
+    @Test
+    fun fuzzyFileSearchRanksTighterMatchesFirstIgnoringCase() {
+        assertEquals(
+            listOf("src/ChatComposerHost.kt", "src/ComponentCommandHistory.kt"),
+            matchingSuggestions(
+                listOf("src/ComponentCommandHistory.kt", "src/Other.kt", "src/ChatComposerHost.kt"),
+                "cch",
+            ),
         )
     }
 

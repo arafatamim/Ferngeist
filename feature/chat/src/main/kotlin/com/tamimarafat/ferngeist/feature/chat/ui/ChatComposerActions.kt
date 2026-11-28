@@ -4,9 +4,12 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.ui.focus.FocusManager
 import com.tamimarafat.ferngeist.core.model.ChatCommand
 import com.tamimarafat.ferngeist.core.model.ChatConfigValue
+import com.tamimarafat.ferngeist.feature.chat.COMMAND_RECENTS_MIN_COUNT
 import com.tamimarafat.ferngeist.feature.chat.ChatIntent
 import com.tamimarafat.ferngeist.feature.chat.ChatState
 import com.tamimarafat.ferngeist.feature.chat.ChatViewModel
+import com.tamimarafat.ferngeist.feature.chat.RecentSelectionStore
+import com.tamimarafat.ferngeist.feature.chat.commandRecentsKey
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.fullscreen.ComposerMode
 import com.tamimarafat.ferngeist.feature.chat.ui.scroll.ChatScrollHandle
 import kotlinx.coroutines.CoroutineScope
@@ -30,15 +33,17 @@ internal fun CoroutineScope.rememberSendHandlers(
                 mutations.selectedResourceLinks.value.isNotEmpty()
         if (hasContent) {
             confirmOrSend(viewModel, mutations) {
+                val draft = mutations.messageText.text.toString()
                 viewModel.dispatch(
                     ChatIntent.SendMessage(
-                        text = mutations.messageText.text.toString(),
+                        text = draft,
                         images = mutations.selectedImages.value,
                         files = mutations.selectedFiles.value,
                         audios = mutations.selectedAudios.value,
                         resourceLinks = mutations.selectedResourceLinks.value,
                     ),
                 )
+                recordSentSlashCommand(draft, state, viewModel.recentSelectionStore)
                 scrollHandle.onSendMessage()
                 mutations.messageText.clearText()
                 mutations.selectedImages.value = emptyList()
@@ -54,6 +59,17 @@ internal fun CoroutineScope.rememberSendHandlers(
     // --- Slash-command send (commands sheet) ---
     val sendCommand = sendCommandHandler(viewModel, state, mutations, scrollHandle)
     return sendMessage to sendCommand
+}
+
+private fun CoroutineScope.recordSentSlashCommand(
+    draft: String,
+    state: ChatState,
+    recents: RecentSelectionStore,
+) {
+    if (state.availableCommands.size < COMMAND_RECENTS_MIN_COUNT || !draft.startsWith('/')) return
+    val token = draft.takeWhile { !it.isWhitespace() }
+    val command = state.availableCommands.findCommand(token) ?: return
+    launch { recents.addSelection(commandRecentsKey(state.serverId), command.name) }
 }
 
 private fun CoroutineScope.sendCommandHandler(
