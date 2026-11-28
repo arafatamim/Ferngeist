@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -571,6 +573,7 @@ private fun CollapsedTitleSurface(
         modifier =
             Modifier
                 .fillMaxWidth()
+                .heightIn(min = 40.dp)
                 .clip(RoundedCornerShape(percent = 50))
                 .combinedClickable(
                     onClick = {
@@ -592,6 +595,7 @@ private fun CollapsedTitleSurface(
                 overflow = TextOverflow.MiddleEllipsis,
                 modifier =
                     Modifier
+                        .wrapContentHeight(Alignment.CenterVertically)
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                         .then(
                             if (ownsSharedTitleBounds) {
