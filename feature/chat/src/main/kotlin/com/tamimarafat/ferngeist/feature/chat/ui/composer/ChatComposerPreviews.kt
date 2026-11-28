@@ -33,6 +33,20 @@ internal fun ExpandedComposerBarPreview() = ComposerBarPreview(expanded = true)
 
 @Preview(showBackground = true, widthDp = 380)
 @Composable
+internal fun ExpandedComposerWithSuggestionsPreview() =
+    ComposerBarPreview(
+        expanded = true,
+        draft = "/",
+        suggestions =
+            listOf(
+                ComposerSuggestion("help", "/help"),
+                ComposerSuggestion("status", "/status"),
+                ComposerSuggestion("review", "/review"),
+            ),
+    )
+
+@Preview(showBackground = true, widthDp = 380)
+@Composable
 internal fun ExpandedComposerWithAttachmentsPreview() =
     ComposerBarPreview(
         expanded = true,
@@ -79,6 +93,8 @@ private fun ComposerBarPreview(
     expanded: Boolean,
     images: List<ChatImageData> = emptyList(),
     files: List<ChatFileData> = emptyList(),
+    draft: String = "Ana!!\nThis place looks absolutely incredible!",
+    suggestions: List<ComposerSuggestion> = emptyList(),
 ) {
     MaterialExpressiveTheme {
         SharedTransitionLayout(Modifier.background(MaterialTheme.colorScheme.surface).padding(vertical = 16.dp)) {
@@ -88,8 +104,8 @@ private fun ComposerBarPreview(
                 recentModelValues = emptyList(),
                 mode = if (expanded) ComposerMode.EXPANDED else ComposerMode.COLLAPSED,
                 onModeChange = {},
-                messageText = TextFieldState("Ana!!\nThis place looks absolutely incredible!"),
-                mentionState = ComposerSuggestionState(null, emptyList(), false),
+                messageText = TextFieldState(draft),
+                mentionState = ComposerSuggestionState(0, suggestions, expanded),
                 onMentionSelected = { _, _ -> },
                 inputAlpha = { 1f },
                 buttonsAlpha = { 1f },

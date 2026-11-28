@@ -50,6 +50,7 @@ import com.tamimarafat.ferngeist.core.model.ChatConfigOption
 import com.tamimarafat.ferngeist.feature.chat.ChatState
 import com.tamimarafat.ferngeist.feature.chat.ui.ChatComposerBar
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.AttachmentPickers
+import com.tamimarafat.ferngeist.feature.chat.ui.composer.ComposerSuggestion
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.ComposerSuggestionState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -67,6 +68,32 @@ import org.robolectric.shadows.ShadowDialog
 class ComposerFullscreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun suggestions_appearSideBySideBetweenHeaderAndTextField() {
+        val suggestions =
+            listOf(
+                ComposerSuggestion("help", "/help"),
+                ComposerSuggestion("status", "/status"),
+            )
+        compose.setContent {
+            MaterialExpressiveTheme {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    ComposerInNarrowPane(Modifier.width(280.dp), suggestions = suggestions)
+                }
+            }
+        }
+
+        val first = compose.onNodeWithText("/help").getUnclippedBoundsInRoot()
+        val second = compose.onNodeWithText("/status").getUnclippedBoundsInRoot()
+        val headerButton = compose.onNodeWithContentDescription("Close composer").getUnclippedBoundsInRoot()
+        val field = compose.onNode(hasSetTextAction()).getUnclippedBoundsInRoot()
+        assertEquals("Both suggestions share one row", first.top, second.top)
+        assertTrue(
+            "The row sits below the header and above the text field",
+            first.top >= headerButton.bottom && first.bottom <= field.top,
+        )
+    }
 
     @Test
     fun draggingFabUp_opensInlineComposerBeforeRelease() {
@@ -340,6 +367,7 @@ class ComposerFullscreenTest {
         modifier: Modifier,
         initialMode: ComposerMode = ComposerMode.EXPANDED,
         configOptions: List<ChatConfigOption> = emptyList(),
+        suggestions: List<ComposerSuggestion> = emptyList(),
     ) {
         var mode by remember { mutableStateOf(initialMode) }
         SharedTransitionLayout {
@@ -351,7 +379,10 @@ class ComposerFullscreenTest {
                 mode = mode,
                 onModeChange = { mode = it },
                 messageText = remember { TextFieldState("Original draft") },
-                mentionState = ComposerSuggestionState(null, emptyList(), false),
+                mentionState =
+                    remember(suggestions, mode.isExpanded) {
+                        ComposerSuggestionState(0, suggestions, mode.isExpanded)
+                    },
                 onMentionSelected = { _, _ -> },
                 inputAlpha = { 1f },
                 buttonsAlpha = { 1f },

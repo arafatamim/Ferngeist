@@ -46,6 +46,7 @@ import com.tamimarafat.ferngeist.feature.chat.badgeStatus
 import com.tamimarafat.ferngeist.feature.chat.configOptionRecentsKey
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.ComposerSuggestion
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.ComposerSuggestionState
+import com.tamimarafat.ferngeist.feature.chat.ui.composer.fileMentionSuggestions
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.matchingSuggestions
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.selectOptionFor
 import kotlinx.coroutines.CoroutineScope
@@ -352,17 +353,10 @@ private fun rememberComposerSuggestionState(screenState: ChatScreenState): Compo
                     ComposerSuggestion(
                         value = name,
                         label = command.inputHint?.let { "$name [$it]" } ?: name,
-                        description = command.description,
                     )
                 }
             } else {
-                mention?.let { matchingSuggestions(files, it.second).take(8) }.orEmpty().map { path ->
-                    ComposerSuggestion(
-                        path,
-                        path.substringAfterLast('/'),
-                        path.substringBeforeLast('/', "").ifEmpty { null },
-                    )
-                }
+                fileMentionSuggestions(mention?.let { matchingSuggestions(files, it.second).take(8) }.orEmpty())
             }
         }
     return remember(mention, commandQuery, suggestions, screenState.mutations.composerMode.value.isExpanded) {

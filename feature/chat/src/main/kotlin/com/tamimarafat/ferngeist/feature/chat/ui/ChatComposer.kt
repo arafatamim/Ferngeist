@@ -103,9 +103,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.layoutId
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -136,7 +134,7 @@ import com.tamimarafat.ferngeist.feature.chat.ui.composer.AnimatedComposerAttach
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.AttachmentPickers
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.CloseComposerButton
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.ComposerActionGroup
-import com.tamimarafat.ferngeist.feature.chat.ui.composer.ComposerSuggestionMenu
+import com.tamimarafat.ferngeist.feature.chat.ui.composer.ComposerSuggestionRow
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.ComposerSuggestionState
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.ModeMenuButton
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.ToolbarOptionsButton
@@ -254,7 +252,9 @@ internal fun ChatComposerBar(
     // composer keeps send primary for every agent mid-turn: the prompt queues and either steers
     // into the running turn or waits for it to end.
     val queueing = showStopAction
-    val commandInputHint = activeCommandInputHint(messageText.text, state.availableCommands)
+    val inlineHint =
+        mentionState.inlineHint(messageText.text, messageText.selection)
+            ?: activeCommandInputHint(messageText.text, state.availableCommands)?.let { "[$it]" }
     val modelOption = remember(state.configOptions) { state.configOptions.selectOptionFor(ChatConfigCategory.Model) }
     val effortOption =
         remember(state.configOptions) { state.configOptions.selectOptionFor(ChatConfigCategory.ThoughtLevel) }
@@ -276,7 +276,7 @@ internal fun ChatComposerBar(
             messageText = messageText,
             mentionState = mentionState,
             onMentionSelected = onMentionSelected,
-            commandInputHint = commandInputHint,
+            inlineHint = inlineHint,
             inputAlpha = inputAlpha,
             focusRequester = focusRequester,
             queueing = queueing,
@@ -606,7 +606,7 @@ internal fun ExpandedComposerContent(
     messageText: TextFieldState,
     mentionState: ComposerSuggestionState,
     onMentionSelected: (String, Int?) -> Unit,
-    commandInputHint: String?,
+    inlineHint: String?,
     inputAlpha: () -> Float,
     focusRequester: FocusRequester,
     queueing: Boolean,
@@ -689,6 +689,7 @@ internal fun ExpandedComposerContent(
                 onFilesChanged = onFilesChanged,
                 onLinksChanged = onResourceLinksChanged,
             )
+            ComposerSuggestionRow(mentionState, onMentionSelected)
             Surface(
                 // Concentric with the panel: its 28dp corner less the 12dp inset.
                 shape = MaterialTheme.shapes.large,
@@ -700,9 +701,7 @@ internal fun ExpandedComposerContent(
                 Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
                     ExpandedComposerTextField(
                         messageText = messageText,
-                        mentionState = mentionState,
-                        onMentionSelected = onMentionSelected,
-                        commandInputHint = commandInputHint,
+                        inlineHint = inlineHint,
                         focusRequester = focusRequester,
                         onSend = onSend,
                         lineLimits = lineLimits,
@@ -820,9 +819,7 @@ private fun ExpandedComposerHeader(
 @Composable
 private fun ExpandedComposerTextField(
     messageText: TextFieldState,
-    mentionState: ComposerSuggestionState,
-    onMentionSelected: (String, Int?) -> Unit,
-    commandInputHint: String?,
+    inlineHint: String?,
     focusRequester: FocusRequester,
     onSend: () -> Unit,
     lineLimits: TextFieldLineLimits,
@@ -830,14 +827,13 @@ private fun ExpandedComposerTextField(
 ) {
     var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val scrollState = rememberScrollState()
-    var menuAnchor by remember { mutableStateOf(IntOffset.Zero) }
     val selectionColors =
         TextSelectionColors(
             handleColor = MaterialTheme.colorScheme.primary,
             backgroundColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
         )
     val decorator =
-        remember(messageText, mentionState, onMentionSelected, commandInputHint, scrollState) {
+        remember(messageText, inlineHint, scrollState) {
             TextFieldDecorator { innerTextField ->
                 Box(
                     modifier =
@@ -854,42 +850,22 @@ private fun ExpandedComposerTextField(
                         )
                     }
                     innerTextField()
-                    val caret =
-                        textLayout?.let { layout ->
-                            layout.getCursorRect(messageText.selection.end.coerceAtMost(layout.layoutInput.text.length))
-                        }
-                    if (caret != null) {
-                        commandInputHint?.let { hint ->
-                            val hintAnchor = textLayout?.let { it.getCursorRect(it.layoutInput.text.length) } ?: caret
-                            Text(
-                                text = "[$hint]",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier =
-                                    Modifier.offset {
-                                        IntOffset(
-                                            hintAnchor.left.roundToInt(),
-                                            (hintAnchor.top - scrollState.value).roundToInt(),
-                                        )
-                                    },
-                            )
-                        }
-                        Box(
-                            Modifier
-                                .offset {
-                                    IntOffset(caret.left.roundToInt(), (caret.top - scrollState.value).roundToInt())
-                                }.size(0.dp)
-                                .onGloballyPositioned { coordinates ->
-                                    if (mentionState.visible) {
-                                        val position = coordinates.positionInWindow()
-                                        menuAnchor = IntOffset(position.x.roundToInt(), position.y.roundToInt())
-                                    }
+                    val hintAnchor = textLayout?.let { it.getCursorRect(it.layoutInput.text.length) }
+                    if (hintAnchor != null && inlineHint != null) {
+                        Text(
+                            text = inlineHint,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier =
+                                Modifier.offset {
+                                    IntOffset(
+                                        hintAnchor.left.roundToInt(),
+                                        (hintAnchor.top - scrollState.value).roundToInt(),
+                                    )
                                 },
-                        ) {
-                            ComposerSuggestionMenu(mentionState, menuAnchor, onMentionSelected)
-                        }
+                        )
                     }
                 }
             }
