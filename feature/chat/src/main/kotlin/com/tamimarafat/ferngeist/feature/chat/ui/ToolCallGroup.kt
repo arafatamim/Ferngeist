@@ -205,7 +205,15 @@ internal fun ToolCallGroup(
     // Open while the sequence runs, so the rail can be watched drawing; folds once it completes,
     // as zeron does. History starts folded. A user's later toggle is left alone.
     var expanded by rememberSaveable { mutableStateOf(!done) }
-    LaunchedEffect(done) { if (done) expanded = false }
+    // Follows each change of [done] both ways: a reattach can paint a running call settled, then
+    // replay it running. Tracked, so re-entering the list does not undo the user's toggle.
+    var followed by rememberSaveable { mutableStateOf(done) }
+    LaunchedEffect(done) {
+        if (done != followed) {
+            followed = done
+            expanded = !done
+        }
+    }
     // A pending permission blocks the agent, so it is never hidden behind the fold.
     val open = expanded || rows.any { !it.call?.permissionOptions.isNullOrEmpty() }
     // Held here, outside the fold, so collapsing does not reset a row's reveal.
