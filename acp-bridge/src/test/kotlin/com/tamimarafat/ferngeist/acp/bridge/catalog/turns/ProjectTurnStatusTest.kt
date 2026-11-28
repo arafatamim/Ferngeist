@@ -5,6 +5,9 @@ import com.tamimarafat.ferngeist.acp.bridge.catalog.project.ProjectCatalogFixtur
 import com.tamimarafat.ferngeist.acp.bridge.hub.ChatConnectionHub
 import com.tamimarafat.ferngeist.acp.bridge.hub.newHub
 import com.tamimarafat.ferngeist.acp.bridge.hub.registerChat
+import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent
+import com.tamimarafat.ferngeist.acp.bridge.session.SessionRuntime
+import com.tamimarafat.ferngeist.core.model.SessionSummary
 import com.tamimarafat.ferngeist.core.model.TurnStatus
 import com.tamimarafat.ferngeist.core.model.launchConsentKey
 import com.tamimarafat.ferngeist.gateway.turns.GatewayTurnStream
@@ -14,6 +17,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.close
+import io.ktor.utils.io.writeStringUtf8
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,6 +40,101 @@ import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProjectTurnStatusTest : ProjectCatalogFixture() {
+    @Test
+    fun `a local prompt promotes an older chat before the gateway sends a frame`() =
+        runTest {
+            val hub = newHub(clock = { 100_000L })
+            val runtime = SessionRuntime(sessionId = "1")
+            hub.registerChat(serverId = claude.id, sessionId = "1", snapshot = runtime.snapshot)
+            val listing = ByteChannel(autoFlush = true)
+            val (catalog, _) = streaming(MockEngine { respond(listing, HttpStatusCode.OK) }, hub)
+            (1..6).forEach { catalog.chatCreated(claude.id, SessionSummary(id = "$it", updatedAt = it.toLong())) }
+            val refreshing = catalog.refresh()
+            runCurrent()
+            assertEquals(listOf("6", "5", "4", "3", "2"), catalog.homeSessions.first().map { it.summary.id })
+
+            runtime.onLocalPromptStarted("go", emptyList(), emptyList())
+            runCurrent()
+
+            val running = catalog.homeSessions.first()
+            assertEquals(listOf("1", "6", "5", "4", "3"), running.map { it.summary.id })
+            assertEquals(TurnStatus.WORKING, running.first().activity.status)
+
+            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn"), closesPrompt = true)
+            runCurrent()
+            val completed = catalog.homeSessions.first()
+            assertEquals(listOf("1", "6", "5", "4", "3"), completed.map { it.summary.id })
+            assertEquals(TurnStatus.UNKNOWN, completed.first().activity.status)
+            listing.close()
+            refreshing.join()
+        }
+
+    @Test
+    fun `a remote running chat can appear before discovery lists it`() =
+        runTest {
+            discoveryConsent = MutableStateFlow(setOf(claude.binding.launchConsentKey))
+            val listing = ByteChannel(autoFlush = true)
+            val engine = MockEngine { respond(listing, HttpStatusCode.OK) }
+            val (catalog, frames) = streaming(engine)
+            frames.send(
+                snapshotFrame(
+                    gatewayTurn("claude", "same", "running"),
+                    gatewayTurn("codex", "unconsented", "running"),
+                ),
+            )
+            runCurrent()
+
+            val hero = catalog.homeSessions.first().single()
+            assertEquals("same", hero.summary.id)
+            assertEquals(claude.id, hero.target.id)
+            assertEquals(TurnStatus.WORKING, hero.activity.status)
+            assertTrue(!hero.canResume)
+
+            frames.send(changesFrame(upsert = gatewayTurn("claude", "same", "succeeded")))
+            runCurrent()
+            val completed = catalog.homeSessions.first().single()
+            assertEquals("same", completed.summary.id)
+            assertEquals(TurnStatus.FINISHED, completed.activity.status)
+
+            listing.writeStringUtf8(timestampLine("2026-10-27T09:30:00Z"))
+            listing.close()
+            val listed = catalog.homeSessions.first { chats -> chats.any { it.canResume } }.single()
+            assertEquals("same", listed.summary.id)
+            assertEquals(repo, listed.summary.cwd)
+            assertTrue(listed.canResume)
+        }
+
+    @Test
+    fun `completion keeps the hero current while discovery still has the old timestamp`() =
+        runTest {
+            val listing = ByteChannel(autoFlush = true)
+            val (catalog, frames) = streaming(MockEngine { respond(listing, HttpStatusCode.OK) })
+            catalog.chatCreated(claude.id, SessionSummary(id = "older", updatedAt = 1))
+            catalog.chatCreated(claude.id, SessionSummary(id = "newer", updatedAt = 2))
+            val refreshing = catalog.refresh()
+            frames.send(snapshotFrame(gatewayTurn("claude", "older", "running")))
+            runCurrent()
+
+            frames.send(changesFrame(upsert = gatewayTurn("claude", "older", "succeeded")))
+            runCurrent()
+
+            val hero = catalog.homeSessions.first().first()
+            assertEquals("older", hero.summary.id)
+            assertEquals(TurnStatus.FINISHED, hero.activity.status)
+
+            frames.close()
+            runCurrent()
+            assertEquals(
+                "older",
+                catalog.homeSessions
+                    .first()
+                    .first()
+                    .summary.id,
+            )
+            listing.close()
+            refreshing.join()
+        }
+
     @Test
     fun `turn status for an agent without launch consent stays hidden`() =
         runTest {

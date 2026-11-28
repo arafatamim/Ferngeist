@@ -195,6 +195,25 @@ class ProjectCatalogTest : ProjectCatalogFixture() {
     }
 
     @Test
+    fun `home adds project and worktree details when discovery returns them`() =
+        runTest {
+            val tree = "/external/tree"
+            val listing = """{"type":"checkouts","repos":[{"repo":"$repo","worktrees":[{"id":"wt","path":"$tree"}]}]}"""
+            val catalog = catalog(MockEngine { respond("$listing\n", HttpStatusCode.OK) })
+            catalog.chatCreated(claude.id, SessionSummary(id = "chat", cwd = "$tree/src"))
+            runCurrent()
+
+            val beforeDiscovery = catalog.homeSessions.first().single()
+            assertEquals(null, beforeDiscovery.projectPath)
+            catalog.refresh().join()
+            runCurrent()
+
+            val row = catalog.homeSessions.first().single()
+            assertEquals(repo, row.projectPath)
+            assertEquals(tree, row.worktreePath)
+        }
+
+    @Test
     fun `recents take gateway agents from the snapshot and direct agents from stored rows`() {
         val direct = LaunchableTarget.Manual(ServerConfig(id = "direct", name = "Local", scheme = "ws", host = "h"))
         val stored =

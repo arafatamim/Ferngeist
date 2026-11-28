@@ -107,8 +107,12 @@ class TurnStatusStreamTest {
             every { stream.frames(any(), any(), any()) } returns frames.receiveAsFlow()
             hub.registerChat(serverId = "b-claude", sessionId = "ses_a")
             val catalog = catalog()
-            val ended = mutableListOf<Set<String>>()
-            backgroundScope.launch { catalog.turnEnded.collect { ended += it } }
+            val ended = mutableListOf<String>()
+            backgroundScope.launch {
+                catalog.listingChanges.collect { change ->
+                    if (change.ended) ended += change.gatewayId
+                }
+            }
             streamGateways(catalog)
 
             frames.send(snapshot(turn("ses_a", "running")))

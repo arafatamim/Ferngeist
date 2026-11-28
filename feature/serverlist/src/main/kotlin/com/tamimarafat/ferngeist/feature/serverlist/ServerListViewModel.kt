@@ -1,6 +1,5 @@
 package com.tamimarafat.ferngeist.feature.serverlist
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tamimarafat.ferngeist.acp.bridge.catalog.project.ProjectCatalog
@@ -11,11 +10,11 @@ import com.tamimarafat.ferngeist.acp.bridge.launcher.AgentLaunchOutcome
 import com.tamimarafat.ferngeist.acp.bridge.launcher.AgentLaunchSession
 import com.tamimarafat.ferngeist.acp.bridge.launcher.AgentLauncher
 import com.tamimarafat.ferngeist.core.common.IoDispatcher
-import com.tamimarafat.ferngeist.core.common.ui.status.isActive
 import com.tamimarafat.ferngeist.core.model.AgentInstallProgress
 import com.tamimarafat.ferngeist.core.model.ChatConnectionState
 import com.tamimarafat.ferngeist.core.model.LaunchableTarget
 import com.tamimarafat.ferngeist.core.model.SessionSummary
+import com.tamimarafat.ferngeist.core.model.TurnActivity
 import com.tamimarafat.ferngeist.core.model.launchConsentKey
 import com.tamimarafat.ferngeist.gateway.GatewayRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -76,9 +75,10 @@ data class RecentSession(
     val target: LaunchableTarget,
     val cwd: String?,
     val updatedAt: Long?,
-    val activityUpdatedAt: Long? = null,
     val projectPath: String? = null,
     val worktreePath: String? = null,
+    val activity: TurnActivity = TurnActivity(),
+    val canResume: Boolean = true,
 )
 
 data class PendingAuthentication(
@@ -102,10 +102,6 @@ enum class GatewayHealth { UNKNOWN, REACHABLE, UNREACHABLE }
 
 private const val HEALTH_INTERVAL_MS = 30_000L
 private const val HEALTH_TIMEOUT_MS = 3_000L
-
-private const val LOG_TAG = "ServerListViewModel"
-
-private const val RECENT_SESSIONS_LIMIT = 5
 
 private suspend fun probeGateway(
     repository: GatewayRepository,
@@ -196,44 +192,24 @@ class ServerListViewModel
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
         val recentSessions: StateFlow<List<RecentSession>> =
-            combine(
-                projectCatalog.getRecentSessions(Int.MAX_VALUE),
-                projectCatalog.activityUpdatedAt,
-                projectCatalog.turnStatuses,
-                projectCatalog.state,
-            ) { summaries, activity, statuses, catalog ->
-                val worktrees =
-                    catalog.projects
-                        .flatMap { project ->
-                            project.chats.mapNotNull { chat ->
-                                chat.worktree?.let { path ->
-                                    (chat.target.id to chat.summary.id) to (project.repo to path)
-                                }
-                            }
-                        }.toMap()
-                summaries
-                    .filter { summary ->
-                        summary.serverId.isNotBlank().also { valid ->
-                            if (!valid) Log.w(LOG_TAG, "Skipping session ${summary.id}: blank serverId")
-                        }
-                    }.sortedByDescending { summary ->
-                        statuses["${summary.serverId}/${summary.id}"]?.status?.isActive == true
-                    }.mapNotNull { summary ->
-                        val target =
-                            repos.launchableTargetRepository.getTarget(summary.serverId) ?: return@mapNotNull null
+            projectCatalog
+                .homeSessions
+                .map { chats ->
+                    chats.map { chat ->
                         RecentSession(
-                            sessionId = summary.id,
-                            title = summary.title,
-                            serverId = summary.serverId,
-                            target = target,
-                            cwd = summary.cwd,
-                            updatedAt = summary.updatedAt,
-                            activityUpdatedAt = activity["${summary.serverId}/${summary.id}"],
-                            projectPath = worktrees[summary.serverId to summary.id]?.first,
-                            worktreePath = worktrees[summary.serverId to summary.id]?.second,
+                            sessionId = chat.summary.id,
+                            title = chat.summary.title,
+                            serverId = chat.summary.serverId,
+                            target = chat.target,
+                            cwd = chat.summary.cwd,
+                            updatedAt = chat.summary.updatedAt,
+                            projectPath = chat.projectPath,
+                            worktreePath = chat.worktreePath,
+                            activity = chat.activity,
+                            canResume = chat.canResume,
                         )
-                    }.take(RECENT_SESSIONS_LIMIT)
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+                    }
+                }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
         private val _uiState = MutableStateFlow(ServerListUiState())
         val uiState: StateFlow<ServerListUiState> = _uiState.asStateFlow()
@@ -271,7 +247,7 @@ class ServerListViewModel
             // stateIn ones.
             viewModelScope.launch {
                 repos.launchableTargetRepository.getTargets().first()
-                projectCatalog.getRecentSessions(RECENT_SESSIONS_LIMIT).first()
+                projectCatalog.homeSessions.first()
                 projectCatalog.state.first { it.isReady }
                 _isLoading.value = false
             }

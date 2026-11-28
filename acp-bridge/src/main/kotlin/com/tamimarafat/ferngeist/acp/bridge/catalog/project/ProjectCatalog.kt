@@ -7,6 +7,7 @@ import com.tamimarafat.ferngeist.core.model.GatewaySource
 import com.tamimarafat.ferngeist.core.model.LaunchableTarget
 import com.tamimarafat.ferngeist.core.model.SessionSummary
 import com.tamimarafat.ferngeist.core.model.TurnActivity
+import com.tamimarafat.ferngeist.core.model.chatIdFor
 import com.tamimarafat.ferngeist.core.model.isInside
 import com.tamimarafat.ferngeist.core.model.launchConsentKey
 import com.tamimarafat.ferngeist.core.model.repository.ChatCatalog
@@ -163,21 +164,24 @@ class ProjectCatalog
 
         init {
             scope.launch(ioDispatcher) {
-                turnStatusCatalog.turnEnded.collect { ended ->
-                    launchableTargetRepository
-                        .getTargets()
-                        .first()
-                        .filterIsInstance<LaunchableTarget.GatewayAgent>()
-                        .filter { target -> ended.any { it.startsWith("${target.id}/") } }
-                        .map { it.gatewaySource.id }
-                        .distinct()
-                        .forEach { gatewayId ->
-                            launch {
-                                // A fetch started before completion can still return the old timestamp.
-                                synchronized(inFlight) { inFlight[gatewayId] }?.join()
-                                refresh(gatewayId, force = true).join()
-                            }
+                turnStatusCatalog.listingChanges.collect { change ->
+                    launch {
+                        val gatewayId = change.gatewayId
+                        if (!change.ended) {
+                            val cache = snapshots.filterNotNull().first()
+                            val targets =
+                                consentedTargets.value.filter {
+                                    it is LaunchableTarget.GatewayAgent && it.gatewaySource.id == gatewayId
+                                }
+                            val stored = cache.values.flatMap { it.listings.values.flatten() }
+                            val listed = catalogChatsOf(targets, cache, stored, created.value)
+                            val known = listed.mapTo(HashSet()) { chatIdFor(it.serverId, it.id) }
+                            if (known.containsAll(change.started)) return@launch
                         }
+                        // A fetch started before the change can still return the old listing.
+                        synchronized(inFlight) { inFlight[gatewayId] }?.join()
+                        refresh(gatewayId, force = true).join()
+                    }
                 }
             }
         }
@@ -229,6 +233,19 @@ class ProjectCatalog
                     memory.filterKeys { id -> targets.any { it.id == id } },
                     limit,
                 )
+            }
+
+        val homeSessions: Flow<List<HomeChat>> =
+            combine(
+                snapshots.filterNotNull(),
+                consentedTargets,
+                created,
+                state,
+                turnStatusCatalog.activity,
+            ) { cache, targets, memory, projects, turns ->
+                val stored = cache.values.flatMap { it.listings.values.flatten() }
+                val listed = catalogChatsOf(targets, cache, stored, memory)
+                homeChatsOf(targets, cache, listed, turns, projects.projects)
             }
 
         override suspend fun getSession(

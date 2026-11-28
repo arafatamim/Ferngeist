@@ -501,7 +501,6 @@ private fun ServerListContent(
             // The splash covers the initial queries on a cold start.
             servers.isEmpty() ->
                 EmptyServerContent(
-                    turnStatuses = turnStatuses,
                     heroSession = heroSession,
                     olderSessions = olderSessions,
                     onResumeSession = onResumeSession,
@@ -538,7 +537,6 @@ private fun ServerListContent(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun EmptyServerContent(
-    turnStatuses: Map<String, TurnActivity>,
     heroSession: RecentSession?,
     olderSessions: List<RecentSession>,
     onResumeSession: (RecentSession) -> Unit,
@@ -557,7 +555,7 @@ private fun EmptyServerContent(
         heroSession?.let { hero ->
             ContinueSessionCard(
                 session = hero,
-                status = turnStatuses["${hero.serverId}/${hero.sessionId}"] ?: TurnActivity(),
+                status = hero.activity,
                 onClick = { onResumeSession(hero) },
                 sharedTransitionScope = sharedTransitionScope,
                 animatedContentScope = animatedContentScope,
@@ -567,7 +565,7 @@ private fun EmptyServerContent(
         olderSessions.forEach { session ->
             RecentSessionCard(
                 session = session,
-                status = turnStatuses["${session.serverId}/${session.sessionId}"] ?: TurnActivity(),
+                status = session.activity,
                 onClick = { onResumeSession(session) },
                 sharedTransitionScope = sharedTransitionScope,
                 animatedContentScope = animatedContentScope,

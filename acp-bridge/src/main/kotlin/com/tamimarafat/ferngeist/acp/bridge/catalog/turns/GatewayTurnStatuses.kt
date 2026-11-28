@@ -15,6 +15,14 @@ internal typealias AgentTurnStatuses = Map<String, Map<String, TurnActivity>>
 internal const val RUNNING = "running"
 internal const val SUCCEEDED = "succeeded"
 internal const val FAILED = "failed"
+internal val activeTurnStatuses = setOf(TurnStatus.WORKING, TurnStatus.NEEDS_ATTENTION)
+
+internal fun GatewayTurn.completedAt(observedAt: String): Long? {
+    if (state != SUCCEEDED && state != FAILED && state != "cancelled") return null
+    val changed = changedAt.instant() ?: return null
+    val observed = observedAt.instant() ?: return null
+    return changed.takeUnless { it.isAfter(observed) }?.let { runCatching { it.toEpochMilli() }.getOrNull() }
+}
 
 /** One status per ACP chat, however many gateway sessions ran a turn for it. */
 internal fun GatewayTurnsSnapshot.turnStatuses(

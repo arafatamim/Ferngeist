@@ -144,10 +144,11 @@ internal fun ContinueSessionCard(
                 // as ServerCard: Card(onClick=) gives no control over the indication,
                 // and its built-in ripple never showed on this card.
                 .clip(shape)
-                .handCursor()
+                .then(if (session.canResume) Modifier.handCursor() else Modifier)
                 .clickable(
                     interactionSource = interactionSource,
                     indication = LocalIndication.current,
+                    enabled = session.canResume,
                     role = Role.Button,
                     onClick = onClick,
                 ),
@@ -200,7 +201,8 @@ private fun ContinueSessionCardContent(
             containerColor = containerColor,
             rotation = rotation,
             pop = pop,
-            contentDescription = stringResource(R.string.serverlist_continue_resume_desc),
+            contentDescription =
+                if (session.canResume) stringResource(R.string.serverlist_continue_resume_desc) else null,
         )
         Column(modifier = Modifier.weight(1f)) {
             SharedSessionTitle(
@@ -377,7 +379,7 @@ private fun RotatingCloverBadge(
     containerColor: Color,
     rotation: State<Float>,
     pop: Float,
-    contentDescription: String,
+    contentDescription: String?,
 ) {
     Box(contentAlignment = Alignment.Center) {
         // Rotating clover behind the (upright) icon. The card's own ink fills it and the card's
@@ -516,7 +518,8 @@ internal fun RecentSessionCard(
 ) {
     Card(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().handCursor(),
+        enabled = session.canResume,
+        modifier = modifier.fillMaxWidth().then(if (session.canResume) Modifier.handCursor() else Modifier),
         colors =
             CardDefaults.cardColors(
                 // One tonal step above the Low backdrop, opaque so onSurface stays its pair.

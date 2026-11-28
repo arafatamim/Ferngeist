@@ -23,6 +23,8 @@ data class LiveTurn(
     val startMark: ComparableTimeMark? = null,
     /** Identifies an outcome observed since this chat's snapshot was attached. */
     val outcomeId: OutcomeId? = null,
+    /** Wall-clock time of a confirmed completion observed by the attached runtime. */
+    val completedAtEpochMs: Long? = null,
 ) {
     data class OutcomeId(
         val attachmentGeneration: Long,

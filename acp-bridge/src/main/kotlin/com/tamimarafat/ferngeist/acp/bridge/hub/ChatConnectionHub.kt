@@ -764,13 +764,15 @@ class ChatConnectionHub(
     /** The entry's turn as notification material; unknown states have no outcome to report. */
     private fun Entry.toLiveTurn(snapshot: SessionSnapshot): LiveTurn {
         val status = snapshot.turnStatus
+        val outcome = attachment?.outcomeId(snapshot)
+        val observedAt =
+            snapshot.turnStatusSince?.let { mark ->
+                (limits.clock() - mark.elapsedNow().inWholeMilliseconds) / SECOND_MS * SECOND_MS
+            }
         return LiveTurn(
             presence = toPresence(),
             status = status,
-            startedAtEpochMs =
-                snapshot.turnStatusSince?.let { mark ->
-                    (limits.clock() - mark.elapsedNow().inWholeMilliseconds) / SECOND_MS * SECOND_MS
-                },
+            startedAtEpochMs = observedAt,
             planEntries = snapshot.livePlanEntries(),
             activity = snapshot.liveActivity(),
             title = snapshot.title,
@@ -779,7 +781,8 @@ class ChatConnectionHub(
                     status == TurnStatus.WORKING ||
                         status == TurnStatus.NEEDS_ATTENTION
                 },
-            outcomeId = attachment?.outcomeId(snapshot),
+            outcomeId = outcome,
+            completedAtEpochMs = observedAt.takeIf { outcome != null && status == TurnStatus.FINISHED },
         )
     }
 

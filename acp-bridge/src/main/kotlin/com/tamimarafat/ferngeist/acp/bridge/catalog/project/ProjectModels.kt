@@ -3,6 +3,7 @@ package com.tamimarafat.ferngeist.acp.bridge.catalog.project
 import com.tamimarafat.ferngeist.core.model.GatewaySource
 import com.tamimarafat.ferngeist.core.model.LaunchableTarget
 import com.tamimarafat.ferngeist.core.model.SessionSummary
+import com.tamimarafat.ferngeist.core.model.TurnActivity
 import com.tamimarafat.ferngeist.gateway.projects.GatewayProjectChat
 import com.tamimarafat.ferngeist.gateway.projects.GatewayProjectLine
 import com.tamimarafat.ferngeist.gateway.projects.GatewayProjectRepo
@@ -30,6 +31,15 @@ data class ProjectChat(
     val summary: SessionSummary,
     val target: LaunchableTarget.GatewayAgent,
     val worktree: String?,
+)
+
+data class HomeChat(
+    val summary: SessionSummary,
+    val target: LaunchableTarget,
+    val activity: TurnActivity,
+    val projectPath: String?,
+    val worktreePath: String?,
+    val canResume: Boolean,
 )
 
 /** The last `/v1/projects` result for one gateway: each agent's last `ok` chats and the last checkouts. */

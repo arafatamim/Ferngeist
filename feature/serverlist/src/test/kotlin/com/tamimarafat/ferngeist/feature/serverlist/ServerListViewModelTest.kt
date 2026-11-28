@@ -3,8 +3,6 @@ package com.tamimarafat.ferngeist.feature.serverlist
 import app.cash.turbine.test
 import com.tamimarafat.ferngeist.acp.bridge.catalog.project.ProjectCatalog
 import com.tamimarafat.ferngeist.acp.bridge.catalog.project.ProjectCatalogState
-import com.tamimarafat.ferngeist.acp.bridge.catalog.project.ProjectChat
-import com.tamimarafat.ferngeist.acp.bridge.catalog.project.ProjectSummary
 import com.tamimarafat.ferngeist.acp.bridge.launcher.AgentLaunchEvent
 import com.tamimarafat.ferngeist.acp.bridge.launcher.AgentLaunchOutcome
 import com.tamimarafat.ferngeist.acp.bridge.launcher.AgentLaunchSession
@@ -15,9 +13,6 @@ import com.tamimarafat.ferngeist.core.model.GatewaySource
 import com.tamimarafat.ferngeist.core.model.LaunchableTarget
 import com.tamimarafat.ferngeist.core.model.NEW_SESSION_ARG
 import com.tamimarafat.ferngeist.core.model.ServerConfig
-import com.tamimarafat.ferngeist.core.model.SessionSummary
-import com.tamimarafat.ferngeist.core.model.TurnActivity
-import com.tamimarafat.ferngeist.core.model.TurnStatus
 import com.tamimarafat.ferngeist.core.model.repository.ChatCatalog
 import com.tamimarafat.ferngeist.core.model.repository.GatewaySourceRepository
 import com.tamimarafat.ferngeist.core.model.repository.LaunchableTargetRepository
@@ -81,7 +76,7 @@ class ServerListViewModelTest {
         // so both repository flows must actually emit. A relaxed mock returns a flow
         // that never does, and the loading flag would never clear.
         every { launchableTargetRepository.getTargets() } returns flowOf(emptyList())
-        every { projectCatalog.getRecentSessions(any()) } returns flowOf(emptyList())
+        every { projectCatalog.homeSessions } returns flowOf(emptyList())
         every { agentLauncher.session(any()) } returns launchSession
         every { agentLauncher.liveServerIds } returns MutableStateFlow(emptySet())
         every { agentLauncher.connectedChatIds } returns MutableStateFlow(emptySet())
@@ -100,64 +95,6 @@ class ServerListViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
     }
-
-    @Test
-    fun `home promotes an older active chat into the hero and restores recency after it finishes`() =
-        runTest(testDispatcher) {
-            val target = LaunchableTarget.Manual(ServerConfig(id = "agent", name = "Agent", host = "localhost"))
-            val chats = (6 downTo 1).map { SessionSummary(id = "$it", serverId = "agent", updatedAt = it.toLong()) }
-            val statuses = MutableStateFlow(mapOf("agent/1" to TurnActivity(TurnStatus.WORKING)))
-            every { projectCatalog.getRecentSessions(any()) } answers { flowOf(chats.take(firstArg())) }
-            every { projectCatalog.turnStatuses } returns statuses
-            coEvery { launchableTargetRepository.getTarget("agent") } returns target
-            val viewModel = createViewModel()
-
-            viewModel.recentSessions.test {
-                assertEquals(emptyList<RecentSession>(), awaitItem())
-                assertEquals(listOf("1", "6", "5", "4", "3"), awaitItem().map { it.sessionId })
-                statuses.value = mapOf("agent/1" to TurnActivity(TurnStatus.FINISHED))
-                assertEquals(listOf("6", "5", "4", "3", "2"), awaitItem().map { it.sessionId })
-            }
-        }
-
-    @Test
-    fun `recent worktree chat picks up its project and checkout when the catalog updates`() =
-        runTest(testDispatcher) {
-            val gateway = GatewaySource(id = "gw", name = "PC", host = "pc", gatewayCredential = "token")
-            val target =
-                LaunchableTarget.GatewayAgent(
-                    GatewayAgentBinding(id = "bound", name = "Agent", gatewaySourceId = "gw", agentId = "agent"),
-                    gateway,
-                )
-            val chat = SessionSummary(id = "chat", serverId = target.id, cwd = "/external/tree/src")
-            val catalog = MutableStateFlow(ProjectCatalogState(isReady = true))
-            every { projectCatalog.state } returns catalog
-            every { projectCatalog.getRecentSessions(any()) } returns flowOf(listOf(chat))
-            coEvery { launchableTargetRepository.getTarget(target.id) } returns target
-            val viewModel = createViewModel()
-
-            viewModel.recentSessions.test {
-                assertEquals(emptyList<RecentSession>(), awaitItem())
-                assertEquals(null, awaitItem().single().projectPath)
-                catalog.value =
-                    ProjectCatalogState(
-                        projects =
-                            listOf(
-                                ProjectSummary(
-                                    gateway,
-                                    "/repos/project",
-                                    listOf(ProjectChat(chat, target, "/external/tree")),
-                                    null,
-                                    null,
-                                ),
-                            ),
-                        isReady = true,
-                    )
-                val recent = awaitItem().single()
-                assertEquals("/repos/project", recent.projectPath)
-                assertEquals("/external/tree", recent.worktreePath)
-            }
-        }
 
     @Test
     fun `connectAndOpenServer should reuse existing connection if same server is already connected`() =

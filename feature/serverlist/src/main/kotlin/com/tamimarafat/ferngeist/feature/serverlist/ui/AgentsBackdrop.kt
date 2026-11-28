@@ -239,7 +239,6 @@ private fun BackdropLayers(
         val sheetHeight = maxHeight + sheetOverhang
         val viewportHeightPx = with(density) { maxHeight.toPx() } - topZonePx.toFloat()
         BackLayerContent(
-            turnStatuses = turnStatuses,
             heroSession = heroSession,
             olderSessions = olderSessions,
             onResumeSession = onResumeSession,
@@ -648,7 +647,6 @@ private fun AgentsBackdropSheet(
 
 @Composable
 private fun BackLayerContent(
-    turnStatuses: Map<String, TurnActivity>,
     heroSession: RecentSession?,
     olderSessions: List<RecentSession>,
     onResumeSession: (RecentSession) -> Unit,
@@ -662,7 +660,7 @@ private fun BackLayerContent(
             heroSession?.let { hero ->
                 ContinueSessionCard(
                     session = hero,
-                    status = turnStatuses["${hero.serverId}/${hero.sessionId}"] ?: TurnActivity(),
+                    status = hero.activity,
                     onClick = { onResumeSession(hero) },
                     sharedTransitionScope = sharedTransitionScope,
                     animatedContentScope = animatedContentScope,
@@ -680,7 +678,7 @@ private fun BackLayerContent(
             olderSessions.forEach { session ->
                 RecentSessionCard(
                     session = session,
-                    status = turnStatuses["${session.serverId}/${session.sessionId}"] ?: TurnActivity(),
+                    status = session.activity,
                     onClick = { onResumeSession(session) },
                     sharedTransitionScope = sharedTransitionScope,
                     animatedContentScope = animatedContentScope,
