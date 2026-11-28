@@ -155,7 +155,7 @@ fun StatusWaveLine(
             modifier =
                 Modifier
                     .padding(start = startPadding, end = dotOvershootSpace)
-                    .heightIn(min = 12.dp)
+                    .heightIn(min = statusMarkHeight)
                     .fillMaxWidth()
                     // Clipped before the mirror, so "left" is the screen's left.
                     .drawWithContent {
@@ -276,6 +276,7 @@ private fun TurnStatus.lineColor(): Color =
 
 private val waveLength = WavyProgressIndicatorDefaults.LinearDeterminateWavelength * 0.75f
 internal val dotOvershootSpace = 20.dp
+internal val statusMarkHeight = 12.dp
 
 // One wavelength every five seconds: present, never busy.
 private const val WAVE_PERIOD_SECONDS = 5

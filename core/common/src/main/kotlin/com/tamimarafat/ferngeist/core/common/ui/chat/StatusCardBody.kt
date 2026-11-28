@@ -27,9 +27,9 @@ import kotlin.math.roundToInt
  * A card body for rows with no avatar to carry the turn. At rest the [stamp] sits centred beside
  * the text. While the turn needs showing, a line grows out of the [supporting] text to the card's
  * end. The stamp centres beside a wrapped [headline]. For a single-line headline, the stamp
- * rises to its baseline while working or if it overlaps the line's band. The line drifts while
- * working and stays still and recoloured while awaiting the user or failed. Without [supporting]
- * text the line runs alone.
+ * rises to its baseline while working, while a finished dot is visible, or if it overlaps the
+ * line's band. The line drifts while working and stays still and recoloured while awaiting the
+ * user or failed. Without [supporting] text the line runs alone.
  * A [footer] sits beneath, clear of the stamp. A finished
  * turn's dot is a marker, not a line: it stays put in the line's band while the title and footer
  * close in around it, as they sit at rest. Both stop short of the stamp's column, which is where
@@ -96,13 +96,20 @@ fun StatusCardBody(
             (constraints.maxWidth - (stampPlaceable?.let { it.width + stampGap.roundToPx() } ?: 0)).coerceAtLeast(0)
         val headlinePlaceable = headlines.first().measure(loose.copy(maxWidth = narrow))
         // The spring overshoots on purpose; the line's width must not pass the card's edge.
-        val supportingWidth = lerp(narrow, constraints.maxWidth, expand.coerceIn(0f, 1f)).coerceAtLeast(0)
+        val bandExpansion = expand.coerceIn(0f, 1f)
+        val supportingWidth = lerp(narrow, constraints.maxWidth, bandExpansion).coerceAtLeast(0)
         // Keep the line clear of the title's descenders and leave empty rows flush.
         val lineGap = lineSpacing.roundToPx().coerceIn(0, extraLineGap.roundToPx())
         val titleSpacing = titleGap.roundToPx() + lineGap
-        val bandGap = if (supporting != null || shown) titleSpacing.coerceAtMost(loose.maxHeight) else 0
+        // Let the empty band shrink with the stamp after the dot disappears so the raised position cannot jump.
+        val dotExit = line.dotExitFraction(bandExpansion)
+        val gap = if (supporting != null || shown) titleSpacing else lerp(0, titleSpacing, dotExit)
+        val bandGap = gap.coerceAtMost(loose.maxHeight)
+        val bandConstraints = loose.offset(vertical = -bandGap).copy(maxWidth = supportingWidth)
+        val bandMinHeight =
+            lerp(0, statusMarkHeight.roundToPx(), dotExit).coerceAtMost(bandConstraints.maxHeight)
         val supportingPlaceable =
-            supportings.first().measure(loose.offset(vertical = -bandGap).copy(maxWidth = supportingWidth))
+            supportings.first().measure(bandConstraints.copy(minHeight = bandMinHeight))
         val footerPlaceable = footers.firstOrNull()?.measure(loose.copy(maxWidth = narrow))
         val bandTop = headlinePlaceable.height + bandGap
         val bandBottom = bandTop + supportingPlaceable.height
@@ -122,7 +129,7 @@ fun StatusCardBody(
                         band = bandTop until bandBottom,
                         centred = centred,
                         titleDrop = drop,
-                        working = line.status == TurnStatus.WORKING,
+                        status = line.status,
                     )
                 val y = lerp(centred, aligned, expand)
                 it.placeRelative(constraints.maxWidth - it.width, y)
@@ -131,21 +138,24 @@ fun StatusCardBody(
     }
 }
 
+private fun StatusLineState.dotExitFraction(expansion: Float): Float =
+    if (status == TurnStatus.FINISHED && !shown) expansion else 0f
+
 private fun Placeable.activeStampTop(
     headline: Placeable,
     band: IntRange,
     centred: Int,
     titleDrop: Int,
-    working: Boolean,
+    status: TurnStatus,
 ): Int {
     val firstBaseline = headline[FirstBaseline]
     val lastBaseline = headline[LastBaseline]
     val overlapsBand = !band.isEmpty() && centred <= band.last && centred + height > band.first
     return when {
         lastBaseline > firstBaseline -> titleDrop + (headline.height - height) / 2
-        working -> titleDrop + firstBaseline - this[FirstBaseline]
+        status == TurnStatus.WORKING -> titleDrop + firstBaseline - this[FirstBaseline]
         // A dot can sit beside a dropped title while the stamp stays above it.
-        overlapsBand -> firstBaseline - this[FirstBaseline]
+        status == TurnStatus.FINISHED || overlapsBand -> firstBaseline - this[FirstBaseline]
         else -> centred
     }.coerceAtLeast(0)
 }
