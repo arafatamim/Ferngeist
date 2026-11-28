@@ -217,10 +217,6 @@ class ChatViewModel
                             emitEffect(ChatEffect.ShowError(message))
                         }
 
-                        override suspend fun onStreamingCancelled() {
-                            updateState { copy(isStreaming = false) }
-                        }
-
                         override suspend fun onModelUpdated() {
                             emitEffect(ChatEffect.ShowMessage("Model updated"))
                         }
@@ -808,6 +804,7 @@ private fun ChatState.withSnapshot(
         configOptions = snapshot.configOptions,
         pendingElicitations = snapshot.pendingElicitations,
         dropsRepeatPrompts = snapshot.dropsRepeatPrompts,
+        turnUnresolved = snapshot.turnUnresolved,
         isLoading =
             !loadErrorStands &&
                 (

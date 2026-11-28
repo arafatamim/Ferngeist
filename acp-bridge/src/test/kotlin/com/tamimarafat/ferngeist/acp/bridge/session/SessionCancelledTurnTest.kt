@@ -14,7 +14,7 @@ class SessionCancelledTurnTest {
             runtime.onLocalPromptStarted("go", emptyList(), emptyList())
             runtime.onEvent(AppSessionEvent.AgentMessage(contentBlock = ContentBlock.Text("partial")))
             runtime.onLocalCancel()
-            runtime.onEvent(AppSessionEvent.TurnComplete("cancelled"))
+            runtime.onEvent(AppSessionEvent.TurnComplete("cancelled"), closesPrompt = true)
 
             val reply =
                 runtime.snapshot.value.messages
@@ -30,7 +30,7 @@ class SessionCancelledTurnTest {
             runtime.onEvent(AppSessionEvent.AgentMessage(contentBlock = ContentBlock.Text("partial")))
             runtime.onLocalCancel()
             runtime.onEvent(AppSessionEvent.AgentMessage(contentBlock = ContentBlock.Text("late")))
-            runtime.onEvent(AppSessionEvent.TurnComplete("cancelled"))
+            runtime.onEvent(AppSessionEvent.TurnComplete("cancelled"), closesPrompt = true)
 
             val reply =
                 runtime.snapshot.value.messages
@@ -44,12 +44,31 @@ class SessionCancelledTurnTest {
             val runtime = SessionRuntime(sessionId = "ses_test")
             runtime.onLocalPromptStarted("go", emptyList(), emptyList())
             runtime.onEvent(AppSessionEvent.AgentMessage(contentBlock = ContentBlock.Text("partial")))
-            runtime.onEvent(AppSessionEvent.TurnComplete(AppSessionEvent.STOP_REASON_DROPPED))
+            runtime.onEvent(AppSessionEvent.TurnComplete(AppSessionEvent.STOP_REASON_DROPPED), closesPrompt = true)
 
             val snapshot = runtime.snapshot.value
             val reply = snapshot.messages.last()
             assertEquals(false, snapshot.isStreaming)
             assertEquals(false, reply.cancelled)
             assertNull("the agent may still be running it, so no end time is known", reply.turn)
+        }
+
+    @Test
+    fun droppedStream_failedReattach_leavesTurnResolved() =
+        runTest {
+            val runtime = SessionRuntime(sessionId = "ses_test")
+            runtime.onLocalPromptStarted("go", emptyList(), emptyList())
+            runtime.onEvent(AppSessionEvent.TurnComplete(AppSessionEvent.STOP_REASON_DROPPED), closesPrompt = true)
+            assertEquals(true, runtime.snapshot.value.turnUnresolved)
+
+            runtime.beginAttach()
+            // What a failed attach settles with (SessionGateway.attachLocked's finally).
+            runtime.settleAttach(turnRunning = true)
+
+            assertEquals(
+                "a reconnect that never lands must not keep the turn live",
+                false,
+                runtime.snapshot.value.turnUnresolved,
+            )
         }
 }

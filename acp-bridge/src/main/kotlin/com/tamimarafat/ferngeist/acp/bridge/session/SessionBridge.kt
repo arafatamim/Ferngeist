@@ -119,9 +119,10 @@ class SessionBridge(
     suspend fun emitEvent(
         event: AppSessionEvent,
         updateSeq: Long? = null,
+        closesPrompt: Boolean = false,
     ) {
         debug { "emitEvent type=${event::class.simpleName}" }
-        val processed = runtime.onEvent(event, updateSeq)
+        val processed = runtime.onEvent(event, updateSeq, closesPrompt)
         _events.emit(processed)
         if (processed is AppSessionEvent.ModelSelectionConfirmed) {
             _modelSelectionEvents.emit(processed)

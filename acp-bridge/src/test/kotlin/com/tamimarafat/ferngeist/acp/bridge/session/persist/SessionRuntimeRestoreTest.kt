@@ -98,7 +98,8 @@ class SessionRuntimeRestoreTest {
                 AppSessionEvent.AgentMessage(contentBlock = ContentBlock.Text("done")),
                 AppSessionEvent.TurnComplete("end_turn", durationMs = 5_000L),
             ).forEach { event ->
-                original.onEvent(event)
+                // The end answers the original's own prompt; a new process has none, so the gateway reports it.
+                original.onEvent(event, closesPrompt = event is AppSessionEvent.TurnComplete)
                 restored.onEvent(event)
             }
             // Segments the shared events created carry fresh random ids in each runtime, and the

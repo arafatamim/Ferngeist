@@ -361,6 +361,11 @@ data class ChatSessionSnapshot(
     val dropsRepeatPrompts: Boolean? = false,
     /** The last attach missed updates the agent cannot replay: the transcript may have a hole. */
     val historyGap: Boolean = false,
+    /**
+     * The last turn's stream dropped under this client, so the agent may still be running it; cleared
+     * once a reattach settles what became of it.
+     */
+    val turnUnresolved: Boolean = false,
 )
 
 /**
@@ -470,7 +475,6 @@ interface ChatSessionEvents {
     // One-shot event streams (not state snapshots):
     val loadFailed: SharedFlow<String>
     val operationError: SharedFlow<ChatOperationError>
-    val streamingCancelled: SharedFlow<Unit>
     val sessionReady: SharedFlow<Unit>
     val modelUpdated: SharedFlow<Unit>
 }

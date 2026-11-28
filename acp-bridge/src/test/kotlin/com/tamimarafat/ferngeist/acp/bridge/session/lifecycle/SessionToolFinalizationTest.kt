@@ -37,7 +37,7 @@ class SessionToolFinalizationTest {
             )
             assertEquals(calls.map { it.second }, runtime.toolStatuses())
             // A terminal event also closes tools above the steer, even if their updates never arrived.
-            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn"))
+            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn"), closesPrompt = true)
 
             assertEquals(
                 listOf(ToolCallStatus.COMPLETED, ToolCallStatus.FAILED, ToolCallStatus.FAILED),
@@ -83,7 +83,7 @@ class SessionToolFinalizationTest {
             val cases = listOf(false to ToolCallStatus.FAILED, true to ToolCallStatus.IN_PROGRESS)
             for ((running, expected) in cases) {
                 val runtime = SessionRuntime(sessionId = "ses_test")
-                runtime.onLocalPromptStarted("go", emptyList(), emptyList())
+                // A turn this client did not send: its own prompt's stream would end before any reattach.
                 runtime.onEvent(
                     AppSessionEvent.ToolCallStarted("c1", "read", ToolKind.READ, ToolCallStatus.IN_PROGRESS),
                 )
@@ -103,7 +103,7 @@ class SessionToolFinalizationTest {
             runtime.onEvent(AppSessionEvent.ToolCallStarted("c1", "read", ToolKind.READ, ToolCallStatus.IN_PROGRESS))
 
             // deliveredOnce uses this close even when the gateway's original turn is still running.
-            runtime.onEvent(AppSessionEvent.TurnEndUnheard)
+            runtime.onEvent(AppSessionEvent.TurnEndUnheard, closesPrompt = true)
 
             assertEquals(listOf(ToolCallStatus.IN_PROGRESS), runtime.toolStatuses())
         }

@@ -83,6 +83,7 @@ internal fun mapSnapshot(snapshot: SessionSnapshot): ChatSessionSnapshot =
         pendingElicitations = snapshot.pendingElicitations,
         dropsRepeatPrompts = snapshot.dropsRepeatPrompts,
         historyGap = snapshot.historyGap,
+        turnUnresolved = snapshot.turnUnresolved,
         usage =
             snapshot.usage?.let {
                 UsageState(

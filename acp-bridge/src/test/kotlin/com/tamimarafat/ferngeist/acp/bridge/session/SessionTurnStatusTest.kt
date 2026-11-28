@@ -27,7 +27,7 @@ class SessionTurnStatusTest {
             assertEquals(start, runtime.snapshot.value.turnStatusSince)
 
             val beforeCompletion = TimeSource.Monotonic.markNow()
-            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn"))
+            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn"), closesPrompt = true)
             val finished = runtime.snapshot.value.turnStatusSince
             assertNotNull(finished)
             assertTrue(finished!! >= beforeCompletion)
@@ -124,7 +124,7 @@ class SessionTurnStatusTest {
             val runtime = runtime()
             runtime.onLocalPromptStarted("go", emptyList(), emptyList())
             runtime.onEvent(AppSessionEvent.AgentMessage(contentBlock = ContentBlock.Text("done")))
-            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn"))
+            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn"), closesPrompt = true)
 
             assertEquals(TurnStatus.FINISHED, runtime.status())
             runtime.onEvent(AppSessionEvent.SessionInfoUpdated(title = "later", updatedAt = null))
@@ -139,11 +139,7 @@ class SessionTurnStatusTest {
         runTest {
             val runtime = runtime()
             runtime.onLocalPromptStarted("go", emptyList(), emptyList())
-            runtime.onEvent(AppSessionEvent.TurnComplete("cancelled"))
-            assertEquals(TurnStatus.UNKNOWN, runtime.status())
-
-            runtime.onLocalPromptStarted("again", emptyList(), emptyList())
-            runtime.onLocalCancel()
+            runtime.onEvent(AppSessionEvent.TurnComplete("cancelled"), closesPrompt = true)
             assertEquals(TurnStatus.UNKNOWN, runtime.status())
         }
 
@@ -153,7 +149,7 @@ class SessionTurnStatusTest {
             val runtime = runtime()
             for (stopReason in listOf("refusal", "max_tokens", "max_turn_requests")) {
                 runtime.onLocalPromptStarted("go", emptyList(), emptyList())
-                runtime.onEvent(AppSessionEvent.TurnComplete(stopReason))
+                runtime.onEvent(AppSessionEvent.TurnComplete(stopReason), closesPrompt = true)
                 assertEquals("stop reason $stopReason", TurnStatus.ERROR, runtime.status())
             }
         }
@@ -164,7 +160,7 @@ class SessionTurnStatusTest {
             val runtime = runtime()
             for (stopReason in listOf("something-new", "unknown")) {
                 runtime.onLocalPromptStarted("go", emptyList(), emptyList())
-                runtime.onEvent(AppSessionEvent.TurnComplete(stopReason))
+                runtime.onEvent(AppSessionEvent.TurnComplete(stopReason), closesPrompt = true)
                 assertEquals("stop reason $stopReason", TurnStatus.UNKNOWN, runtime.status())
             }
         }
@@ -194,7 +190,7 @@ class SessionTurnStatusTest {
             runtime.permissionRequested()
             assertEquals(TurnStatus.NEEDS_ATTENTION, runtime.status())
 
-            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn"))
+            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn"), closesPrompt = true)
             assertEquals(TurnStatus.FINISHED, runtime.status())
         }
 
@@ -209,12 +205,12 @@ class SessionTurnStatusTest {
             assertEquals(TurnStatus.UNKNOWN, runtime.status())
 
             runtime.onLocalPromptStarted("retry", emptyList(), emptyList())
-            runtime.onEvent(AppSessionEvent.TurnComplete("cancelled"))
+            runtime.onEvent(AppSessionEvent.TurnComplete("cancelled"), closesPrompt = true)
             runtime.onPromptSendFailed(null)
             assertEquals(TurnStatus.UNKNOWN, runtime.status())
 
             runtime.onLocalPromptStarted("retry", emptyList(), emptyList())
-            runtime.onEvent(AppSessionEvent.TurnComplete("error"))
+            runtime.onEvent(AppSessionEvent.TurnComplete("error"), closesPrompt = true)
             runtime.onPromptSendFailed(null)
             assertEquals(TurnStatus.ERROR, runtime.status())
         }
@@ -224,22 +220,24 @@ class SessionTurnStatusTest {
         runTest {
             val runtime = runtime()
             runtime.onLocalPromptStarted("go", emptyList(), emptyList())
-            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn"))
+            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn"), closesPrompt = true)
             runtime.beginAttach()
             runtime.settleAttach(turnRunning = false)
             assertEquals(TurnStatus.UNKNOWN, runtime.status())
 
             runtime.onLocalPromptStarted("go", emptyList(), emptyList())
-            runtime.onEvent(AppSessionEvent.TurnComplete("refusal"))
+            runtime.onEvent(AppSessionEvent.TurnComplete("refusal"), closesPrompt = true)
             runtime.beginAttach()
             runtime.settleAttach(turnRunning = false)
             assertEquals(TurnStatus.UNKNOWN, runtime.status())
 
             // `_ferngeist/turn_result` lands mid-attach, before the attach closes.
             runtime.onLocalPromptStarted("go", emptyList(), emptyList())
+            // A reattach follows a transport reset, which ends the prompt's stream first.
+            runtime.onEvent(AppSessionEvent.TurnComplete(AppSessionEvent.STOP_REASON_DROPPED), closesPrompt = true)
             runtime.beginAttach()
             runtime.onEvent(AppSessionEvent.TurnComplete("refusal"))
-            assertEquals("held until the attach settles", TurnStatus.WORKING, runtime.status())
+            assertEquals("held until the attach settles", TurnStatus.UNKNOWN, runtime.status())
             runtime.settleAttach(turnRunning = false)
             assertEquals(TurnStatus.ERROR, runtime.status())
         }
@@ -249,7 +247,7 @@ class SessionTurnStatusTest {
         runTest {
             val runtime = runtime()
             runtime.onLocalPromptStarted("go", emptyList(), emptyList())
-            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn"))
+            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn"), closesPrompt = true)
             assertEquals(TurnStatus.FINISHED, runtime.status())
 
             runtime.beginHydration()
@@ -261,7 +259,7 @@ class SessionTurnStatusTest {
             assertEquals(TurnStatus.UNKNOWN, runtime.status())
 
             runtime.onLocalPromptStarted("go", emptyList(), emptyList())
-            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn"))
+            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn"), closesPrompt = true)
             runtime.failHydration("boom")
             assertEquals(TurnStatus.UNKNOWN, runtime.status())
         }

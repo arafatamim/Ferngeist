@@ -44,6 +44,20 @@ internal data class RuntimeData(
      */
     val stoppedAt: String? = null,
     /**
+     * This client's `session/prompt` awaits the agent's reply. ACP ends a turn with that reply, so
+     * until it comes no other turn end closes the turn, and a stop only asks for it: the SDK refuses
+     * the next prompt while this one is open.
+     */
+    val promptOpen: Boolean = false,
+    /**
+     * The agent answered this client's last prompt and no turn has started since. Content it still
+     * sends lands closed (Hermes runs queued prompts after replying; the SDK can hand over a last
+     * update behind the reply), since no turn end would ever close it.
+     */
+    val turnAnswered: Boolean = false,
+    /** The last turn ended on a dropped stream, so the agent may still run it, until an attach settles. */
+    val turnUnresolved: Boolean = false,
+    /**
      * The most recent turn's terminal outcome, and nothing else: only [TurnStatus.FINISHED]
      * and [TurnStatus.ERROR] are ever written. A new turn clears it, so a stale result is
      * never read as the current one.
@@ -269,6 +283,7 @@ class SessionRuntime(
             live =
                 live.copy(
                     turnOutcome = TurnStatus.UNKNOWN,
+                    turnAnswered = false,
                     turnStartedAt = null,
                     turnFinishedAt = null,
                 )
@@ -296,8 +311,14 @@ class SessionRuntime(
                 if (!turnRunning && heldTurnEnd == null) {
                     live = live.copy(messages = failUnfinishedToolCalls(live.messages))
                 }
+                // Settled either way: what the attach learned now speaks for the turn, or nothing will.
+                live = live.copy(turnUnresolved = false)
                 _snapshot.value =
-                    _snapshot.value.copy(dropsRepeatPrompts = dropsRepeatPrompts, historyGap = historyGap)
+                    _snapshot.value.copy(
+                        dropsRepeatPrompts = dropsRepeatPrompts,
+                        historyGap = historyGap,
+                        turnUnresolved = false,
+                    )
                 heldTurnEnd.also { heldTurnEnd = null }
             }
         when {
@@ -306,13 +327,21 @@ class SessionRuntime(
         }
     }
 
-    /** Applies [event]; [updateSeq] is the gateway's number for the update it came from, if any. */
+    /**
+     * Applies [event]; [updateSeq] is the gateway's number for the update it came from, if any.
+     * [closesPrompt]: [event] ends this client's own prompt, the only end that closes its turn.
+     */
     suspend fun onEvent(
         incoming: AppSessionEvent,
         updateSeq: Long? = null,
+        closesPrompt: Boolean = false,
     ): AppSessionEvent =
         mutex.withLock {
             val event = incoming.cacheReplyBlob(blobCache, ioDispatcher)
+            live =
+                live.admitting(event, closesPrompt) ?: return@withLock event.also {
+                    debug { "onEvent: ignoring ${summarizeEvent(event)}, this client's prompt is still open" }
+                }
             if (attaching && event is AppSessionEvent.TurnComplete) {
                 debug { "onEvent: holding ${event.stopReason} until the attach settles" }
                 heldTurnEnd = event
@@ -346,16 +375,7 @@ class SessionRuntime(
                 debug { "onEvent: dropping update $updateSeq out of catch-up order after ${live.lastSeq}" }
                 return@withLock event
             }
-            live = reduce(live, event, clock(), eventSeq).after(updateSeq)
-            // A reply closed by a reattach ended while this client was away; stamping it now would
-            // time the outage, not the turn, so it gets no time at all.
-            when {
-                event.endsUnheard() -> live = live.copy(openReplyId = null, turnStartedAt = null, turnFinishedAt = null)
-                event is AppSessionEvent.TurnComplete ->
-                    live =
-                        live.copy(turnDurationMs = event.durationMs, turnFinishedAt = TimeSource.Monotonic.markNow())
-                else -> Unit
-            }
+            live = reduce(live, event, clock(), eventSeq).after(updateSeq).settledBy(event, closesPrompt)
             debug { "event#$seq liveApplied messages=${live.messages.size} streaming=${live.isStreaming}" }
             publishLive(loadState = SessionLoadState.READY, error = null)
             event
@@ -388,6 +408,8 @@ class SessionRuntime(
                     messages = withAssistantPlaceholder,
                     isStreaming = true,
                     stoppedAt = null,
+                    promptOpen = true,
+                    turnAnswered = false,
                     // The new turn has no outcome yet, and the previous turn's unanswered
                     // requests cannot still be pending on it.
                     turnOutcome = TurnStatus.UNKNOWN,
@@ -419,6 +441,7 @@ class SessionRuntime(
                 live.copy(
                     messages = if (injected) SessionMessageReducer.startStreaming(withUser) else withUser,
                     stoppedAt = null,
+                    turnAnswered = false,
                     // A steered prompt starts or continues a turn, so any earlier outcome no
                     // longer describes what this session is doing.
                     turnOutcome = TurnStatus.UNKNOWN,
@@ -441,6 +464,7 @@ class SessionRuntime(
                 live.copy(
                     messages = failUnfinishedToolCalls(SessionMessageReducer.finishStreaming(unsent)),
                     isStreaming = false,
+                    promptOpen = false,
                     // A terminal event that already settled this turn owns the outcome (a
                     // cancelled turn stays cancelled); only a send that failed with no
                     // outcome of its own is an error.
@@ -463,7 +487,8 @@ class SessionRuntime(
                         failUnfinishedToolCalls(
                             SessionMessageReducer.finishStreaming(live.messages),
                         ),
-                    isStreaming = false,
+                    // The turn runs until the agent answers the stop; only then may a prompt follow.
+                    isStreaming = live.promptOpen,
                     stoppedAt = live.messages.lastOrNull()?.id,
                     // A cancelled turn is not a completed one; it proves no outcome.
                     turnOutcome = TurnStatus.UNKNOWN,
@@ -572,6 +597,7 @@ class SessionRuntime(
                 turnCompletionSequence = live.turnCompletionSequence,
                 dropsRepeatPrompts = dropsRepeatPrompts,
                 historyGap = historyGap,
+                turnUnresolved = live.turnUnresolved,
             )
         debug {
             // Computed only when logging: `content` joins every reply segment, once per streamed update otherwise.
@@ -587,6 +613,49 @@ class SessionRuntime(
         SessionDebug.d(TAG, sessionId, message)
     }
 }
+
+/**
+ * This state once [event] arrives, or null when it must not apply: [closesPrompt] closes this
+ * client's prompt, and any other turn end leaves an open prompt's turn running.
+ */
+private fun RuntimeData.admitting(
+    event: AppSessionEvent,
+    closesPrompt: Boolean,
+): RuntimeData? {
+    val admitted = if (closesPrompt) copy(promptOpen = false) else this
+    return admitted.takeUnless { it.promptOpen && event.endsTurn() }
+}
+
+/** The turn bookkeeping [event] moves once [reduce] applied it; [closesPrompt] as in [SessionRuntime.onEvent]. */
+private fun RuntimeData.settledBy(
+    event: AppSessionEvent,
+    closesPrompt: Boolean,
+): RuntimeData =
+    when {
+        // A reply closed by a reattach ended while this client was away; stamping it now would
+        // time the outage, not the turn, so it gets no time at all.
+        event.endsUnheard() ->
+            copy(
+                openReplyId = null,
+                turnStartedAt = null,
+                turnFinishedAt = null,
+                // Only a dropped stream leaves the turn open; an attach's unheard close settles it.
+                turnUnresolved = event is AppSessionEvent.TurnComplete,
+            )
+        event is AppSessionEvent.TurnComplete ->
+            copy(
+                turnDurationMs = event.durationMs,
+                turnFinishedAt = TimeSource.Monotonic.markNow(),
+                turnAnswered = turnAnswered || closesPrompt,
+                turnUnresolved = false,
+            )
+        turnAnswered && isStreaming ->
+            copy(
+                messages = SessionMessageReducer.finishStreaming(messages),
+                isStreaming = false,
+            )
+        else -> this
+    }
 
 /** A turn end that says nothing of how the turn went; a dropped stream's agent may still be running it. */
 private fun AppSessionEvent.endsUnheard(): Boolean =

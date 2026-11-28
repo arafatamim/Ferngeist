@@ -22,8 +22,7 @@ internal fun reduce(
     val transcript = reduceTranscript(current, event, nowMs)
     val fields = applySideFieldUpdates(current, event)
 
-    // TurnComplete / TurnEndUnheard end the streaming turn.
-    val endsTurn = event is AppSessionEvent.TurnComplete || event is AppSessionEvent.TurnEndUnheard
+    val endsTurn = event.endsTurn()
     // Only the trailing bubble can be mid-stream: finishStreaming clears the flag on
     // every message it closes, and a new streaming bubble is always appended last.
     // A full scan is O(messages) and this runs per event.
@@ -63,6 +62,10 @@ internal fun reduce(
             if (event is AppSessionEvent.TurnComplete) eventSeq else current.turnCompletionSequence,
     )
 }
+
+/** TurnComplete / TurnEndUnheard end the streaming turn. */
+internal fun AppSessionEvent.endsTurn(): Boolean =
+    this is AppSessionEvent.TurnComplete || this is AppSessionEvent.TurnEndUnheard
 
 /** Folds one event into the transcript: a stop's tail, the reducer, and the turn-close fold. */
 private fun reduceTranscript(

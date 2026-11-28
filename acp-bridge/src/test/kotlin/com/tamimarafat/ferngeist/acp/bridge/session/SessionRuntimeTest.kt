@@ -57,7 +57,7 @@ class SessionRuntimeTest {
             runtime.onEvent(AppSessionEvent.AgentThought(ContentBlock.Text("live")))
             now = 2_000L
             runtime.onEvent(AppSessionEvent.ToolCallStarted("c1", "ls", ToolKind.EXECUTE, ToolCallStatus.COMPLETED))
-            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn"))
+            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn"), closesPrompt = true)
 
             val (replayed, live) =
                 runtime.snapshot.value.messages
@@ -88,7 +88,7 @@ class SessionRuntimeTest {
             assertEquals(null, first.turn)
             assertTrue(second.isStreaming)
 
-            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn"))
+            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn"), closesPrompt = true)
 
             val (closedFirst, closedLast) = runtime.replies()
             assertEquals(null, closedFirst.turn)
@@ -103,7 +103,7 @@ class SessionRuntimeTest {
             val runtime = SessionRuntime(sessionId = "ses_test", wallClock = { Long.MAX_VALUE })
             runtime.onLocalPromptStarted("go", emptyList(), emptyList())
             runtime.onEvent(AppSessionEvent.AgentMessage(contentBlock = ContentBlock.Text("done")))
-            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn", durationMs = 120_000L))
+            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn", durationMs = 120_000L), closesPrompt = true)
 
             val messages = runtime.snapshot.value.messages
             val prompt = messages.first()
@@ -116,6 +116,10 @@ class SessionRuntimeTest {
             val runtime = SessionRuntime(sessionId = "ses_test", wallClock = { 9_000L })
             runtime.onLocalPromptStarted("go", emptyList(), emptyList())
             runtime.onEvent(AppSessionEvent.AgentMessage(contentBlock = ContentBlock.Text("partial")))
+            // The transport drops under the prompt; the agent runs on and the reattached chat hears it.
+            runtime.onEvent(AppSessionEvent.TurnComplete(AppSessionEvent.STOP_REASON_DROPPED), closesPrompt = true)
+            runtime.onEvent(AppSessionEvent.AgentMessage(contentBlock = ContentBlock.Text(" more")))
+            assertTrue("a dropped turn may run on", runtime.snapshot.value.isStreaming)
             // session/resume replays nothing and closes the open reply on TurnEndUnheard.
             runtime.onEvent(AppSessionEvent.TurnEndUnheard)
 
@@ -143,8 +147,8 @@ class SessionRuntimeTest {
                 runtime.snapshot.value.messages
                     .filter { it.role == ChatMessage.Role.ASSISTANT }
             assertEquals(listOf("stopped here.", "Late tail"), replies.map { it.content })
-            // No turn end follows (claude-agent-acp), so nothing may be left looking busy.
-            assertFalse(runtime.snapshot.value.isStreaming)
+            // The tail lands closed: some agents (claude-agent-acp) send no turn end after it.
+            assertTrue(replies.none { it.isStreaming })
         }
 
     @Test

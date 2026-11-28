@@ -45,4 +45,6 @@ data class SessionSnapshot(
     val dropsRepeatPrompts: Boolean? = false,
     /** See [com.tamimarafat.ferngeist.core.model.ChatSessionSnapshot.historyGap]. */
     val historyGap: Boolean = false,
+    /** See [com.tamimarafat.ferngeist.core.model.ChatSessionSnapshot.turnUnresolved]. */
+    val turnUnresolved: Boolean = false,
 )

@@ -149,9 +149,6 @@ class AcpChatSessionFacade(
     private val _operationError = MutableSharedFlow<ChatOperationError>(extraBufferCapacity = 1)
     override val operationError: SharedFlow<ChatOperationError> = _operationError
 
-    private val _streamingCancelled = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    override val streamingCancelled: SharedFlow<Unit> = _streamingCancelled
-
     private val _sessionReady = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     override val sessionReady: SharedFlow<Unit> = _sessionReady
 
@@ -431,9 +428,7 @@ class AcpChatSessionFacade(
         }
         if (runCatching { bridge.cancel() }.isFailure) {
             _operationError.emit(ChatOperationError("Failed to cancel the current turn", false))
-            return
         }
-        _streamingCancelled.emit(Unit)
     }
 
     /**

@@ -69,7 +69,7 @@ internal fun Flow<Event>.deliveredOnce(
     catch { error ->
         if ((error as? JsonRpcException)?.code != PROMPT_ALREADY_DELIVERED) throw error
         clientId?.let { bridge.emitEvent(AppSessionEvent.PromptDelivered(it)) }
-        bridge.emitEvent(AppSessionEvent.TurnEndUnheard)
+        bridge.emitEvent(AppSessionEvent.TurnEndUnheard, closesPrompt = true)
     }
 
 /** `session/resume` params `_meta` asking the gateway for the updates after [CatchUpCursor.afterSeq]. */

@@ -46,9 +46,6 @@ internal class ChatSessionCoordinator(
             stopStreaming: Boolean,
         )
 
-        /** Emitted when a streaming cancel completes. */
-        suspend fun onStreamingCancelled()
-
         /** Emitted when a model change is confirmed by the server. */
         suspend fun onModelUpdated()
 
@@ -78,7 +75,6 @@ internal class ChatSessionCoordinator(
         scope.launch { facade.sessionReady.collect { callbacks.onSessionReady() } }
         scope.launch { facade.loadFailed.collect { callbacks.onLoadFailed(it) } }
         scope.launch { facade.operationError.collect { callbacks.onOperationError(it.message, it.stopStreaming) } }
-        scope.launch { facade.streamingCancelled.collect { callbacks.onStreamingCancelled() } }
         scope.launch { facade.modelUpdated.collect { callbacks.onModelUpdated() } }
     }
 
