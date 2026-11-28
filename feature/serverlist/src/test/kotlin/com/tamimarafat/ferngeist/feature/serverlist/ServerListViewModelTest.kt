@@ -80,8 +80,6 @@ class ServerListViewModelTest {
         every { agentLauncher.session(any()) } returns launchSession
         every { agentLauncher.liveServerIds } returns MutableStateFlow(emptySet())
         every { agentLauncher.connectedChatIds } returns MutableStateFlow(emptySet())
-        every { projectCatalog.turnStatuses } returns MutableStateFlow(emptyMap())
-        every { projectCatalog.activityUpdatedAt } returns MutableStateFlow(emptyMap())
         every { projectCatalog.refreshing } returns MutableStateFlow(emptySet())
         every { projectCatalog.discoveryAllowed } returns MutableStateFlow(true)
         every { projectCatalog.refresh(any(), any()) } returns Job().apply { complete() }

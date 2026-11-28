@@ -434,7 +434,7 @@ internal class SessionGateway(
             // cancel the user asked for reads as one; otherwise the agent may still be running.
             withContext(NonCancellable) {
                 val reason = turnEndReason(sessionId, AppSessionEvent.STOP_REASON_DROPPED)
-                bridge.emitEvent(AppSessionEvent.TurnComplete(reason), closesPrompt = true)
+                bridge.emitEvent(AppSessionEvent.TurnComplete(reason, confirmed = false), closesPrompt = true)
             }
             throw error
         } catch (error: Exception) {
@@ -447,7 +447,7 @@ internal class SessionGateway(
             // A cancel the user already asked for still owns the outcome; otherwise the
             // stream failed, which is an error rather than a completion.
             val reason = turnEndReason(sessionId, AppSessionEvent.STOP_REASON_FAILED)
-            bridge.emitEvent(AppSessionEvent.TurnComplete(reason), closesPrompt = true)
+            bridge.emitEvent(AppSessionEvent.TurnComplete(reason, confirmed = false), closesPrompt = true)
             throw error
         }
     }

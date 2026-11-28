@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.time.ComparableTimeMark
 
 /** Gateway endpoint triple needed for session-scoped REST calls (close, capacity). */
 data class GatewayEndpoint(
@@ -56,9 +57,6 @@ private const val GATEWAY_SESSION_GONE_STATUS = 400
  * recorded lease pointer is stale (restart/reap) and safe to drop.
  */
 private const val GATEWAY_NOT_FOUND_STATUS = 404
-
-/** Converts a monotonic turn-start mark to wall clock without sub-second re-emission jitter. */
-private const val SECOND_MS = 1_000L
 
 /**
  * [ChatConnectionHub] tuning: how many chats stay hot, how many gateway sessions
@@ -140,11 +138,13 @@ class ChatConnectionHub(
         val restored: Boolean = false,
     )
 
-    private data class SnapshotAttachment(
+    private class SnapshotAttachment(
         val flow: StateFlow<SessionSnapshot>,
         val generation: Long,
         val initialSequence: Long,
-    )
+    ) {
+        val wallTimes = mutableMapOf<ComparableTimeMark, Long>()
+    }
 
     private var attachmentGeneration = 0L
 
@@ -334,9 +334,8 @@ class ChatConnectionHub(
      * consumers can tell a request ending without an outcome from losing the snapshot.
      *
      * Derived from each entry's live [SessionSnapshot] (the same flow the facade publishes), so
-     * it follows streaming, plans and permission prompts without polling. The turn start is
-     * floored to the second: a monotonic mark can only be re-anchored to wall clock by adding
-     * the time elapsed since, and sub-second jitter there would re-emit an unchanged turn.
+     * it follows streaming, plans and permission prompts without polling. Anchor each monotonic
+     * mark to wall time once so streaming content cannot change an existing turn's timestamps.
      */
     val liveTurns: StateFlow<List<LiveTurn>> =
         revision
@@ -765,26 +764,31 @@ class ChatConnectionHub(
     private fun Entry.toLiveTurn(snapshot: SessionSnapshot): LiveTurn {
         val status = snapshot.turnStatus
         val outcome = attachment?.outcomeId(snapshot)
-        val observedAt =
-            snapshot.turnStatusSince?.let { mark ->
-                (limits.clock() - mark.elapsedNow().inWholeMilliseconds) / SECOND_MS * SECOND_MS
+        val started =
+            snapshot.turnStatusSince.takeIf {
+                status == TurnStatus.WORKING ||
+                    status == TurnStatus.NEEDS_ATTENTION
             }
+        val settled =
+            snapshot.turnSettledAt.takeIf {
+                snapshot.turnCompletionSequence > (attachment?.initialSequence ?: Long.MAX_VALUE)
+            }
+        attachment?.wallTimes?.keys?.retainAll(listOfNotNull(started, settled).toSet())
         return LiveTurn(
             presence = toPresence(),
             status = status,
-            startedAtEpochMs = observedAt,
+            startedAtEpochMs = started?.let { attachment?.epochFor(it) },
             planEntries = snapshot.livePlanEntries(),
             activity = snapshot.liveActivity(),
             title = snapshot.title,
-            startMark =
-                snapshot.turnStatusSince.takeIf {
-                    status == TurnStatus.WORKING ||
-                        status == TurnStatus.NEEDS_ATTENTION
-                },
+            startMark = started,
             outcomeId = outcome,
-            completedAtEpochMs = observedAt.takeIf { outcome != null && status == TurnStatus.FINISHED },
+            completedAtEpochMs = settled?.let { attachment?.epochFor(it) },
         )
     }
+
+    private fun SnapshotAttachment.epochFor(mark: ComparableTimeMark): Long =
+        wallTimes.getOrPut(mark) { limits.clock() - mark.elapsedNow().inWholeMilliseconds }
 
     private fun SnapshotAttachment.outcomeId(snapshot: SessionSnapshot): LiveTurn.OutcomeId? =
         if ((snapshot.turnStatus == TurnStatus.FINISHED || snapshot.turnStatus == TurnStatus.ERROR) &&

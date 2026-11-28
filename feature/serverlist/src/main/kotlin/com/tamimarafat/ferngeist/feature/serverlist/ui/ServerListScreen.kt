@@ -86,7 +86,7 @@ private data class ServerListScreenState(
     val pendingLaunchConsent: PendingLaunchConsent?,
     val liveServerIds: Set<String>,
     val connectedChatKeys: Set<String>,
-    val turnStatuses: Map<String, TurnActivity>,
+    val agentActivities: Map<String, List<TurnActivity>>,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -100,7 +100,7 @@ private fun rememberServerListState(viewModel: ServerListViewModel): ServerListS
     val liveServerIds by viewModel.liveServerIds.collectAsStateWithLifecycle()
     val connectedChatKeys by viewModel.connectedChatKeys.collectAsStateWithLifecycle()
     val projects by viewModel.projects.collectAsStateWithLifecycle()
-    val turnStatuses by viewModel.turnStatuses.collectAsStateWithLifecycle()
+    val agentActivities by viewModel.agentActivities.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     return ServerListScreenState(
         servers = servers,
@@ -114,7 +114,7 @@ private fun rememberServerListState(viewModel: ServerListViewModel): ServerListS
         pendingLaunchConsent = uiState.pendingLaunchConsent,
         liveServerIds = liveServerIds,
         connectedChatKeys = connectedChatKeys,
-        turnStatuses = turnStatuses,
+        agentActivities = agentActivities,
     )
 }
 
@@ -204,7 +204,7 @@ fun ServerListScreen(
         liveServerIds = screenState.liveServerIds,
         gatewayHealthFlow = viewModel.gatewayHealth,
         connectedChatKeys = screenState.connectedChatKeys,
-        turnStatuses = screenState.turnStatuses,
+        agentActivities = screenState.agentActivities,
         onResumeSession = onResumeSession,
         onConnect = { viewModel.connectAndOpenServer(it) },
         onCancelLaunch = viewModel::disconnect,
@@ -252,7 +252,7 @@ private fun ServerListScaffold(
     liveServerIds: Set<String>,
     gatewayHealthFlow: kotlinx.coroutines.flow.StateFlow<Map<String, GatewayHealth>>,
     connectedChatKeys: Set<String>,
-    turnStatuses: Map<String, TurnActivity>,
+    agentActivities: Map<String, List<TurnActivity>>,
     onResumeSession: (RecentSession) -> Unit,
     onConnect: (LaunchableTarget) -> Unit,
     onCancelLaunch: () -> Unit,
@@ -302,7 +302,7 @@ private fun ServerListScaffold(
                 gatewayHealth = gatewayHealth,
                 gatewayCount = gatewayCount,
                 connectedChatKeys = connectedChatKeys,
-                turnStatuses = turnStatuses,
+                agentActivities = agentActivities,
                 onResumeSession = onResumeSession,
                 onConnect = onConnect,
                 onEdit = onEdit,
@@ -483,7 +483,7 @@ private fun ServerListContent(
     gatewayHealth: Map<String, GatewayHealth>,
     gatewayCount: Int,
     connectedChatKeys: Set<String>,
-    turnStatuses: Map<String, TurnActivity>,
+    agentActivities: Map<String, List<TurnActivity>>,
     onResumeSession: (RecentSession) -> Unit,
     onConnect: (LaunchableTarget) -> Unit,
     onEdit: (LaunchableTarget) -> Unit,
@@ -522,7 +522,7 @@ private fun ServerListContent(
                     gatewayHealth = gatewayHealth,
                     gatewayCount = gatewayCount,
                     connectedChatKeys = connectedChatKeys,
-                    turnStatuses = turnStatuses,
+                    agentActivities = agentActivities,
                     onResumeSession = onResumeSession,
                     onConnect = onConnect,
                     onEdit = onEdit,

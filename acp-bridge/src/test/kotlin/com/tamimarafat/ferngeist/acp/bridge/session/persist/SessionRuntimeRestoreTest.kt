@@ -171,6 +171,7 @@ class SessionRuntimeRestoreTest {
         copy(
             turnCompletionSequence = 0,
             turnStatusSince = null,
+            turnSettledAt = null,
             dropsRepeatPrompts = null,
             messages = messages.map { m -> m.copy(segments = m.segments.map { it.copy(id = "") }.toPersistentList()) },
         )

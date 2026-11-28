@@ -65,6 +65,7 @@ class ProjectCatalogTest : ProjectCatalogFixture() {
             runCurrent()
 
             catalog.refresh(force = true).join()
+            runCurrent()
 
             assertEquals(listOf("claude"), requestedAgents)
             assertEquals(setOf("new-claude"), catalog.state.first { it.isReady }.chatIds())
@@ -81,7 +82,7 @@ class ProjectCatalogTest : ProjectCatalogFixture() {
 
             assertEquals(listOf("old-claude"), catalog.getSessions(claude.id).first().map { it.id })
             assertTrue(catalog.getSessions(codex.id).first().isEmpty())
-            assertEquals(listOf("old-claude"), catalog.getRecentSessions(10).first().map { it.id })
+            assertEquals(listOf("old-claude"), catalog.observeSessionActivity().first().map { it.summary.id })
 
             consent.value = setOf(claude.binding.launchConsentKey, codex.binding.launchConsentKey)
             runCurrent()
@@ -104,6 +105,7 @@ class ProjectCatalogTest : ProjectCatalogFixture() {
             runCurrent()
 
             catalog.refresh(force = true).join()
+            runCurrent()
 
             assertEquals(setOf("new-claude"), catalog.state.first { it.isReady }.chatIds())
             val snapshot = store().readAll().getValue(gateway.id)
@@ -214,20 +216,73 @@ class ProjectCatalogTest : ProjectCatalogFixture() {
         }
 
     @Test
-    fun `recents take gateway agents from the snapshot and direct agents from stored rows`() {
-        val direct = LaunchableTarget.Manual(ServerConfig(id = "direct", name = "Local", scheme = "ws", host = "h"))
-        val stored =
-            listOf(
-                SessionSummary(id = "stale-claude", updatedAt = 9_999_999_999_999, serverId = "b-claude"),
-                SessionSummary(id = "local", updatedAt = 1, serverId = "direct"),
+    fun `session activity takes gateway agents from the snapshot and direct agents from stored rows`() =
+        runTest {
+            val direct = LaunchableTarget.Manual(ServerConfig(id = "direct", name = "Local", host = "h"))
+            val stored =
+                mapOf(
+                    claude.id to
+                        listOf(SessionSummary(id = "stale-claude", updatedAt = Long.MAX_VALUE, serverId = claude.id)),
+                    direct.id to listOf(SessionSummary(id = "local", updatedAt = 1, serverId = direct.id)),
+                )
+            store().write(gateway.id, previous.copy(listings = stored))
+            val catalog =
+                catalog(MockEngine { respond("", HttpStatusCode.OK) }, targets = listOf(claude, codex, direct))
+            catalog.chatCreated(codex.id, SessionSummary(id = "fresh", updatedAt = Long.MAX_VALUE))
+
+            val rows = catalog.observeSessionActivity().first()
+            assertEquals(listOf("fresh", "old-claude", "old-codex", "local"), rows.map { it.summary.id })
+            assertEquals(codex.id, rows.first().target.id)
+        }
+
+    @Test
+    fun `duplicate gateway bindings share the session but retain their scoped routes`() =
+        runTest {
+            val duplicate = agent("other-claude", "Claude alias", "claude")
+            store().write(gateway.id, previous)
+            val catalog =
+                catalog(MockEngine { respond("", HttpStatusCode.OK) }, targets = listOf(claude, duplicate, codex))
+
+            val aliases = catalog.observeSessionActivity().first().filter { it.summary.id == "old-claude" }
+            assertEquals(setOf(claude.id, duplicate.id), aliases.map { it.target.id }.toSet())
+            assertTrue(aliases.all { it.canResume && it.projectPath == repo })
+            val homeOwner =
+                catalog.homeSessions
+                    .first()
+                    .single { it.summary.id == "old-claude" }
+                    .target.id
+            assertEquals(claude.id, homeOwner)
+            val projectOwner =
+                catalog.state.value.projects
+                    .single()
+                    .chats
+                    .single { it.summary.id == "old-claude" }
+            assertEquals(homeOwner, projectOwner.target.id)
+        }
+
+    @Test
+    fun `confirmed project resolves a cwd-less chat when another checkout is missing`() =
+        runTest {
+            val missing = "/h/missing"
+            store().write(
+                gateway.id,
+                previous.copy(
+                    agents = mapOf("claude" to listOf(chat("confirmed").copy(cwd = null))),
+                    missingPaths = mapOf(missing to listOf(missing)),
+                ),
             )
-        val created = mapOf("b-codex" to listOf(SessionSummary(id = "fresh", updatedAt = Long.MAX_VALUE)))
+            val catalog = catalog(MockEngine { respond("", HttpStatusCode.OK) })
+            catalog.recordListing(
+                claude.id,
+                listOf(SessionSummary("unresolved"), SessionSummary("missing", cwd = missing)),
+            )
+            runCurrent()
 
-        val recents = recentChatsOf(listOf(claude, codex, direct), mapOf(gateway.id to previous), stored, created, 10)
-
-        assertEquals(listOf("fresh", "old-claude", "old-codex", "local"), recents.map { it.id })
-        assertEquals("b-codex", recents.first().serverId)
-    }
+            val row = catalog.observeSessionActivity().first().single()
+            assertEquals("confirmed", row.summary.id)
+            assertEquals(repo, row.projectPath)
+            assertEquals(setOf("confirmed"), catalog.state.value.chatIds())
+        }
 
     @Test
     fun `confirmed missing repos prune failed agent cache too`() {
@@ -293,7 +348,7 @@ class ProjectCatalogTest : ProjectCatalogFixture() {
             val restored = catalog(engine, listOf(direct))
             runCurrent()
             assertEquals(listOf("listed"), restored.getSessions(direct.id).first().map { it.id })
-            assertEquals(listOf("listed"), restored.getRecentSessions(10).first().map { it.id })
+            assertEquals(listOf("listed"), restored.observeSessionActivity().first().map { it.summary.id })
         }
 
     @Test
@@ -323,7 +378,7 @@ class ProjectCatalogTest : ProjectCatalogFixture() {
             val removed = catalog(engine, emptyList())
             runCurrent()
             assertTrue(removed.getSessions(claude.id).first().isEmpty())
-            assertTrue(removed.getRecentSessions(10).first().isEmpty())
+            assertTrue(removed.observeSessionActivity().first().isEmpty())
             assertTrue(
                 removed.state.value.projects
                     .flatMap { it.chats }
@@ -375,7 +430,7 @@ class ProjectCatalogTest : ProjectCatalogFixture() {
             catalog.recordListing(duplicate.id, listOf(SessionSummary("old-claude", cwd = repo)))
             assertTrue(catalog.getSessions(claude.id).first().isEmpty())
             assertTrue(catalog.getSessions(duplicate.id).first().isEmpty())
-            assertEquals(listOf("old-codex"), catalog.getRecentSessions(10).first().map { it.id })
+            assertEquals(listOf("old-codex"), catalog.observeSessionActivity().first().map { it.summary.id })
             assertEquals(setOf("old-codex"), catalog.state.value.chatIds())
         }
 
@@ -390,7 +445,7 @@ class ProjectCatalogTest : ProjectCatalogFixture() {
             catalog.chatCreated(codex.id, SessionSummary("memory", cwd = repo))
             catalog.refresh(force = true).join()
             runCurrent()
-            assertTrue(catalog.getRecentSessions(10).first().isEmpty())
+            assertTrue(catalog.observeSessionActivity().first().isEmpty())
             assertTrue(
                 catalog.state.value.projects
                     .isEmpty(),
@@ -406,7 +461,7 @@ class ProjectCatalogTest : ProjectCatalogFixture() {
             assertTrue(catalog.getSessions(claude.id).first().isEmpty())
             val restored = catalog(MockEngine { respond("", HttpStatusCode.OK) })
             runCurrent()
-            assertTrue(restored.getRecentSessions(10).first().isEmpty())
+            assertTrue(restored.observeSessionActivity().first().isEmpty())
             assertTrue(
                 restored.state.value.projects
                     .isEmpty(),
@@ -433,16 +488,30 @@ class ProjectCatalogTest : ProjectCatalogFixture() {
             runCurrent()
             catalog.refresh().join()
             runCurrent()
-            assertEquals(mapOf("b-claude/recent" to 1_792_886_400_000L), catalog.activityUpdatedAt.value)
+            assertEquals(
+                1_792_886_400_000L,
+                catalog
+                    .observeSessionActivity()
+                    .first()
+                    .single { it.summary.id == "recent" }
+                    .summary.updatedAt,
+            )
             assertTrue(catalog.inProgressChatKeys.value.isEmpty())
             timestamp = "2026-10-25T00:00:30Z"
             catalog.refresh(force = true).join()
             runCurrent()
-            assertEquals(mapOf("b-claude/recent" to 1_792_886_430_000L), catalog.activityUpdatedAt.value)
+            assertEquals(
+                1_792_886_430_000L,
+                catalog
+                    .observeSessionActivity()
+                    .first()
+                    .single { it.summary.id == "recent" }
+                    .summary.updatedAt,
+            )
         }
 
     @Test
-    fun `local turn completion refreshes project timestamp within the fetch throttle`() =
+    fun `remote turn completion refreshes the recorded listing within the fetch throttle`() =
         runTest {
             val hub = newHub()
             val frames = fakeStream()
@@ -469,7 +538,9 @@ class ProjectCatalogTest : ProjectCatalogFixture() {
             timestamp = "2026-10-25T00:00:30Z"
             assertEquals(
                 1_792_886_400_000L,
-                catalog.state.value.projects
+                catalog
+                    .getSessions(claude.id)
+                    .first()
                     .single()
                     .updatedAt,
             )
@@ -479,14 +550,16 @@ class ProjectCatalogTest : ProjectCatalogFixture() {
 
             assertEquals(
                 1_792_886_430_000L,
-                catalog.state.value.projects
+                catalog
+                    .getSessions(claude.id)
+                    .first()
                     .single()
                     .updatedAt,
             )
         }
 
     @Test
-    fun `completions sharing a gateway fetch fresh timestamps after an older fetch finishes`() =
+    fun `completions sharing a gateway refresh the recorded listing after an older fetch finishes`() =
         runTest {
             val hub = newHub()
             val frames = fakeStream()
@@ -511,6 +584,7 @@ class ProjectCatalogTest : ProjectCatalogFixture() {
                     stream = turnStream(frames),
                 )
             runCurrent()
+            val recorded = catalog.getSessions(claude.id)
             val chats = listOf(claude, codex).map { hub.registerChat(serverId = it.id, sessionId = "same") }
             backgroundScope.launch { catalog.streamTurns() }
             frames.send(
@@ -528,22 +602,12 @@ class ProjectCatalogTest : ProjectCatalogFixture() {
             frames.send(changesFrame(upsert = gatewayTurn("claude", "same", "succeeded")))
             frames.send(changesFrame(upsert = gatewayTurn("codex", "same", "succeeded")))
             runCurrent()
-            assertEquals(
-                1_792_886_400_000L,
-                catalog.state.value.projects
-                    .single()
-                    .updatedAt,
-            )
+            assertEquals(1_792_886_400_000L, recorded.first().single().updatedAt)
 
             body.close()
             runCurrent()
 
-            assertEquals(
-                1_792_886_430_000L,
-                catalog.state.value.projects
-                    .single()
-                    .updatedAt,
-            )
+            assertEquals(1_792_886_430_000L, recorded.first().single().updatedAt)
             assertEquals(2, requests)
         }
 }

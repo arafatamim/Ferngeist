@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -43,12 +44,16 @@ class ProjectTurnStatusTest : ProjectCatalogFixture() {
     @Test
     fun `a local prompt promotes an older chat before the gateway sends a frame`() =
         runTest {
-            val hub = newHub(clock = { 100_000L })
+            var now = 100_000L
+            val hub = newHub(clock = { now })
             val runtime = SessionRuntime(sessionId = "1")
             hub.registerChat(serverId = claude.id, sessionId = "1", snapshot = runtime.snapshot)
             val listing = ByteChannel(autoFlush = true)
+            store().write(gateway.id, previous.copy(agents = emptyMap()))
             val (catalog, _) = streaming(MockEngine { respond(listing, HttpStatusCode.OK) }, hub)
-            (1..6).forEach { catalog.chatCreated(claude.id, SessionSummary(id = "$it", updatedAt = it.toLong())) }
+            (1..6).forEach {
+                catalog.chatCreated(claude.id, SessionSummary(id = "$it", cwd = repo, updatedAt = it.toLong()))
+            }
             val refreshing = catalog.refresh()
             runCurrent()
             assertEquals(listOf("6", "5", "4", "3", "2"), catalog.homeSessions.first().map { it.summary.id })
@@ -59,14 +64,132 @@ class ProjectTurnStatusTest : ProjectCatalogFixture() {
             val running = catalog.homeSessions.first()
             assertEquals(listOf("1", "6", "5", "4", "3"), running.map { it.summary.id })
             assertEquals(TurnStatus.WORKING, running.first().activity.status)
+            val started = requireNotNull(running.first().summary.updatedAt)
+            assertTrue(started > 6L)
+            val project =
+                catalog.state.value.projects
+                    .single()
+            assertEquals(started, project.updatedAt)
+            assertEquals(
+                TurnStatus.WORKING,
+                project.chats
+                    .first()
+                    .activity.status,
+            )
+
+            now += 5_000L
 
             runtime.onEvent(AppSessionEvent.TurnComplete("end_turn"), closesPrompt = true)
             runCurrent()
             val completed = catalog.homeSessions.first()
             assertEquals(listOf("1", "6", "5", "4", "3"), completed.map { it.summary.id })
             assertEquals(TurnStatus.UNKNOWN, completed.first().activity.status)
+            assertTrue(requireNotNull(completed.first().summary.updatedAt) > started)
+            assertEquals(
+                completed.first().summary.updatedAt,
+                catalog.state.value.projects
+                    .single()
+                    .updatedAt,
+            )
             listing.close()
             refreshing.join()
+        }
+
+    @Test
+    fun `a local turn keeps its recency when it starts waiting for attention`() =
+        runTest {
+            var now = 100_000L
+            val hub = newHub(clock = { now })
+            val runtime = SessionRuntime(sessionId = "prompt")
+            hub.registerChat(serverId = claude.id, sessionId = "prompt", snapshot = runtime.snapshot)
+            val (catalog, _) = streaming(hub = hub)
+            catalog.chatCreated(claude.id, SessionSummary(id = "prompt", cwd = repo))
+
+            runtime.onLocalPromptStarted("go", emptyList(), emptyList())
+            runCurrent()
+            val started =
+                catalog.homeSessions
+                    .first()
+                    .single()
+                    .summary.updatedAt
+            now += 5_000L
+            runtime.onEvent(AppSessionEvent.ToolPermissionRequested("call", "request", "tool", emptyList()))
+            runCurrent()
+
+            val waiting = catalog.homeSessions.first().single()
+            assertEquals(TurnStatus.NEEDS_ATTENTION, waiting.activity.status)
+            assertEquals(started, waiting.summary.updatedAt)
+        }
+
+    @Test
+    fun `confirmed failure and cancellation advance recency while an unconfirmed end preserves it`() =
+        runTest {
+            var now = 100_000L
+            val hub = newHub(clock = { now })
+            val runtime = SessionRuntime(sessionId = "prompt")
+            hub.registerChat(serverId = claude.id, sessionId = "prompt", snapshot = runtime.snapshot)
+            val (catalog, _) = streaming(hub = hub)
+            catalog.chatCreated(claude.id, SessionSummary(id = "prompt", cwd = repo))
+
+            listOf(
+                AppSessionEvent.TurnComplete("refusal"),
+                AppSessionEvent.TurnComplete("cancelled"),
+                AppSessionEvent.TurnComplete("cancelled", confirmed = false),
+            ).forEach { outcome ->
+                runtime.onLocalPromptStarted("go", emptyList(), emptyList())
+                runCurrent()
+                val started =
+                    requireNotNull(
+                        catalog.homeSessions
+                            .first()
+                            .single()
+                            .summary.updatedAt,
+                    )
+                now += 5_000L
+
+                runtime.onEvent(outcome, closesPrompt = true)
+                runCurrent()
+
+                val settled =
+                    requireNotNull(
+                        catalog.homeSessions
+                            .first()
+                            .single()
+                            .summary.updatedAt,
+                    )
+                assertEquals(outcome.confirmed, settled > started)
+                now += 5_000L
+            }
+        }
+
+    @Test
+    fun `local completion advances recency while a gateway observation keeps the badge working`() =
+        runTest {
+            var now = System.currentTimeMillis() - 2_000L
+            val hub = newHub(clock = { now })
+            val runtime = SessionRuntime(sessionId = "prompt")
+            hub.registerChat(serverId = claude.id, sessionId = "prompt", snapshot = runtime.snapshot)
+            val (catalog, frames) = streaming(hub = hub)
+            catalog.chatCreated(claude.id, SessionSummary(id = "prompt", cwd = repo))
+            val remote = gatewayTurn("claude", "prompt", "running").copy(startedAt = "2026-10-27T09:29:00Z")
+            frames.send(snapshotFrame(remote))
+            runtime.onLocalPromptStarted("go", emptyList(), emptyList())
+            runCurrent()
+            val started =
+                requireNotNull(
+                    catalog.homeSessions
+                        .first()
+                        .single()
+                        .summary.updatedAt,
+                )
+
+            now += 1_000L
+            runtime.onEvent(AppSessionEvent.TurnComplete("end_turn"), closesPrompt = true)
+            runCurrent()
+
+            val row = catalog.homeSessions.first().single()
+            assertTrue(requireNotNull(row.summary.updatedAt) > started)
+            assertEquals(TurnStatus.WORKING, row.activity.status)
         }
 
     @Test
@@ -136,6 +259,27 @@ class ProjectTurnStatusTest : ProjectCatalogFixture() {
         }
 
     @Test
+    fun `late gateway activity and listings cannot revive a deleted chat after discovery confirms its removal`() =
+        runTest {
+            store().write(gateway.id, previous)
+            val engine = MockEngine { respond(agentLine("claude", "ok", null), HttpStatusCode.OK) }
+            val (catalog, frames) = streaming(engine)
+            val late = gatewayTurn("claude", "old-claude", "running")
+            frames.send(snapshotFrame(late))
+            runCurrent()
+            assertTrue(catalog.observeSessionActivity().first().any { it.summary.id == late.sessionId })
+
+            catalog.deleteSession(claude.id, late.sessionId)
+            catalog.refresh(force = true).join()
+            catalog.recordListing(claude.id, emptyList())
+            frames.send(changesFrame(upsert = late))
+            catalog.recordListing(claude.id, listOf(SessionSummary(late.sessionId, cwd = repo)))
+            runCurrent()
+
+            assertTrue(catalog.observeSessionActivity().first().none { it.summary.id == late.sessionId })
+        }
+
+    @Test
     fun `turn status for an agent without launch consent stays hidden`() =
         runTest {
             discoveryConsent = MutableStateFlow(setOf(claude.binding.launchConsentKey))
@@ -151,6 +295,41 @@ class ProjectTurnStatusTest : ProjectCatalogFixture() {
             assertEquals(setOf("b-claude/same"), catalog.inProgressChatKeys.value)
             val codexKeyed = catalog.turnStatuses.value.keys
             assertTrue(codexKeyed.none { it.startsWith("b-codex/") })
+        }
+
+    @Test
+    fun `consenting to another gateway leaves the current gateway active`() =
+        runTest {
+            val second = gateway.copy(id = "second", host = "second:5788")
+            val secondTarget =
+                codex.copy(gatewaySource = second, binding = codex.binding.copy(gatewaySourceId = second.id))
+            val allowed = MutableStateFlow(listOf(claude))
+            var firstSnapshotSent = false
+            val stream =
+                mockk<GatewayTurnStream> {
+                    every { frames(any(), gateway.host, any()) } returns
+                        flow {
+                            if (!firstSnapshotSent) {
+                                firstSnapshotSent = true
+                                emit(snapshotFrame(gatewayTurn("claude", "first-chat", "running")))
+                            }
+                            awaitCancellation()
+                        }
+                    every { frames(any(), second.host, any()) } returns
+                        flow {
+                            emit(snapshotFrame(gatewayTurn("codex", "second-chat", "running")))
+                            awaitCancellation()
+                        }
+                }
+            val turns = TurnStatusCatalog(stream, allowed, backgroundScope, newHub())
+            backgroundScope.launch { turns.stream(flowOf(listOf(gateway, second))) }
+            runCurrent()
+            assertEquals(setOf("b-claude/first-chat"), turns.activeChatKeys.value)
+
+            allowed.value = listOf(claude, secondTarget)
+            runCurrent()
+
+            assertEquals(setOf("b-claude/first-chat", "b-codex/second-chat"), turns.activeChatKeys.value)
         }
 
     @Test
@@ -470,7 +649,7 @@ class ProjectTurnStatusTest : ProjectCatalogFixture() {
         }
 
     @Test
-    fun `activity timestamps exclude tracked and working chats without inferring running state`() =
+    fun `attaching an idle chat keeps its listing recency without marking it active`() =
         runTest {
             store().write(gateway.id, previous)
             val hub = newHub()
@@ -479,14 +658,14 @@ class ProjectTurnStatusTest : ProjectCatalogFixture() {
             catalog.refresh().join()
             frames.send(snapshotFrame(gatewayTurn("claude", "old-claude", "running")))
             runCurrent()
-            assertEquals(setOf("b-codex/old-codex"), catalog.activityUpdatedAt.value.keys)
+            val before = catalog.observeSessionActivity().first().single { it.summary.id == "old-codex" }
             val key = hub.registerChat(serverId = codex.id, sessionId = "old-codex")
             runCurrent()
-            assertTrue(catalog.activityUpdatedAt.value.isEmpty())
+            assertEquals(before, catalog.observeSessionActivity().first().single { it.summary.id == "old-codex" })
             assertEquals(setOf("b-claude/old-claude"), catalog.inProgressChatKeys.value)
             hub.close(key)
             runCurrent()
-            assertEquals(setOf("b-codex/old-codex"), catalog.activityUpdatedAt.value.keys)
+            assertEquals(before, catalog.observeSessionActivity().first().single { it.summary.id == "old-codex" })
         }
 
     /** A catalog whose turn status comes from [frames], already streaming under discovery consent. */

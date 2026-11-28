@@ -11,6 +11,46 @@ import kotlin.time.TestTimeSource
 
 class GatewayTurnStatusesTest {
     @Test
+    fun `gateway recency anchors to the receiver clock and retains that time on replay`() {
+        val frame =
+            snapshot(
+                turn("gs", "cancelled", startedAt = "2026-10-27T09:59:55Z")
+                    .copy(changedAt = "2026-10-27T09:59:58Z"),
+            )
+        val first = anchorTurnTimings(frame, emptyMap(), 20_000L)
+        assertEquals(
+            15_000L,
+            first.values
+                .single()
+                .start
+                ?.epochMs,
+        )
+        assertEquals(
+            18_000L,
+            first.values
+                .single()
+                .end
+                ?.epochMs,
+        )
+
+        val replay = anchorTurnTimings(frame, first, 23_000L)
+        assertEquals(
+            15_000L,
+            replay.values
+                .single()
+                .start
+                ?.epochMs,
+        )
+        assertEquals(
+            18_000L,
+            replay.values
+                .single()
+                .end
+                ?.epochMs,
+        )
+    }
+
+    @Test
     fun `working age uses the oldest running start and advances locally across snapshots`() {
         val clock = TestTimeSource()
         val first =

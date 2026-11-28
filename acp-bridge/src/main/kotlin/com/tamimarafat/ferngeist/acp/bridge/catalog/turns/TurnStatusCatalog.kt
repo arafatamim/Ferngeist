@@ -28,7 +28,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -42,6 +41,7 @@ import kotlin.time.TimeSource
 internal data class CatalogTurnActivity(
     val statuses: Map<String, TurnActivity> = emptyMap(),
     val completedAt: Map<String, Long> = emptyMap(),
+    val startedAt: Map<String, Long> = emptyMap(),
 )
 
 internal data class TurnListingChange(
@@ -91,7 +91,7 @@ internal class TurnStatusCatalog(
 
     private data class RemoteActivity(
         val live: RemoteSnapshot? = null,
-        val completed: Map<String, Map<String, Long>> = emptyMap(),
+        val timings: Map<GatewayTurnKey, TurnTiming> = emptyMap(),
     )
 
     private val remote = MutableStateFlow<Map<String, RemoteActivity>>(emptyMap())
@@ -99,18 +99,19 @@ internal class TurnStatusCatalog(
     private val expiryJobs = HashMap<String, Job>()
 
     private val localActivity =
-        flow {
-            val completed = mutableMapOf<String, Long>()
-            hub.liveTurns.collect { turns ->
+        hub.liveTurns
+            .map { turns ->
                 val statuses = mutableMapOf<String, TurnActivity>()
+                val starts = mutableMapOf<String, Long>()
+                val completed = mutableMapOf<String, Long>()
                 turns.forEach { turn ->
                     val key = chatIdFor(turn.presence.serverId, turn.presence.sessionId)
                     if (turn.status in activeTurnStatuses) statuses[key] = TurnActivity(turn.status, turn.startMark)
-                    turn.completedAtEpochMs?.let { time -> completed.merge(key, time) { old, new -> maxOf(old, new) } }
+                    turn.startedAtEpochMs?.let { starts[key] = it }
+                    turn.completedAtEpochMs?.let { completed[key] = it }
                 }
-                emit(CatalogTurnActivity(statuses, completed.toMap()))
-            }
-        }.distinctUntilChanged()
+                CatalogTurnActivity(statuses, completed, starts)
+            }.distinctUntilChanged()
 
     val activity: StateFlow<CatalogTurnActivity> =
         combine(remote, targets, hub.openChatIds, localActivity) { gateways, permitted, open, local ->
@@ -123,11 +124,9 @@ internal class TurnStatusCatalog(
                     statuses[key] = status
                 }
             }
-            val completed = streamed.completedAt.toMutableMap()
-            local.completedAt.filterKeys { it.substringBefore('/') in targetIds }.forEach { (key, time) ->
-                completed.merge(key, time, ::maxOf)
-            }
-            CatalogTurnActivity(statuses, completed)
+            val completed = streamed.completedAt.mergePermitted(local.completedAt, targetIds)
+            val starts = streamed.startedAt.mergePermitted(local.startedAt, targetIds)
+            CatalogTurnActivity(statuses, completed, starts)
         }.stateIn(scope, SharingStarted.Eagerly, CatalogTurnActivity())
 
     val statuses: StateFlow<Map<String, TurnActivity>> =
@@ -141,6 +140,7 @@ internal class TurnStatusCatalog(
         acknowledged.keys.retainAll(gateways.keys)
         val statuses = mutableMapOf<String, TurnActivity>()
         val completed = mutableMapOf<String, Long>()
+        val starts = mutableMapOf<String, Long>()
         val byGateway = targets.filterIsInstance<LaunchableTarget.GatewayAgent>().groupBy { it.gatewaySource.id }
         byGateway.forEach { (id, bindings) ->
             val gateway = gateways[id] ?: return@forEach
@@ -149,13 +149,10 @@ internal class TurnStatusCatalog(
                 agentStatuses[target.binding.agentId]?.forEach { (sessionId, status) ->
                     statuses[chatIdFor(target.id, sessionId)] = status
                 }
-                val agentCompletions = gateway.completed[target.binding.agentId].orEmpty()
-                agentCompletions.forEach { (sessionId, timestamp) ->
-                    completed[chatIdFor(target.id, sessionId)] = timestamp
-                }
+                gateway.timings.mergeFor(target, starts, completed)
             }
         }
-        return CatalogTurnActivity(statuses, completed)
+        return CatalogTurnActivity(statuses, completed, starts)
     }
 
     private val turnsChanged = Channel<TurnListingChange>(Channel.UNLIMITED)
@@ -173,11 +170,38 @@ internal class TurnStatusCatalog(
      * cancelling closes every socket and withdraws every streamed snapshot.
      */
     suspend fun stream(gateways: Flow<List<GatewaySource>>) {
-        gateways.collectLatest { list ->
+        val allowedAgents =
+            targets
+                .map { permitted ->
+                    permitted
+                        .filterIsInstance<LaunchableTarget.GatewayAgent>()
+                        .groupBy({ it.gatewaySource.id }, { it.binding.agentId })
+                        .mapValues { (_, agents) -> agents.toSet() }
+                }.distinctUntilChanged()
+        gateways.collectLatest { paired ->
             coroutineScope {
-                list.forEach { gateway -> launch { streamGateway(gateway) } }
+                paired.forEach { gateway ->
+                    launch { streamPermittedGateway(gateway, allowedAgents) }
+                }
             }
         }
+    }
+
+    private suspend fun streamPermittedGateway(
+        gateway: GatewaySource,
+        allowedAgents: Flow<Map<String, Set<String>>>,
+    ) {
+        allowedAgents
+            .map { it[gateway.id].orEmpty() }
+            .distinctUntilChanged()
+            .collectLatest { agents ->
+                remote.update { all ->
+                    val state = all[gateway.id] ?: return@update all
+                    val timings = state.timings.filterKeys { it.agentId in agents }
+                    all + (gateway.id to state.copy(timings = timings))
+                }
+                if (agents.isNotEmpty()) streamGateway(gateway, agents)
+            }
     }
 
     fun retain(paired: Set<String>) {
@@ -209,12 +233,15 @@ internal class TurnStatusCatalog(
      * Connects one gateway, publishes its frames, and reconnects until the stream is cancelled or
      * the gateway says to stop (contract C5's close-code table). A snapshot resets the backoff.
      */
-    private suspend fun streamGateway(gateway: GatewaySource) {
+    private suspend fun streamGateway(
+        gateway: GatewaySource,
+        agents: Set<String>,
+    ) {
         var attempt = 0
         while (true) {
             val end =
                 try {
-                    collectFrames(gateway) { attempt = 0 }
+                    collectFrames(gateway, agents) { attempt = 0 }
                 } finally {
                     // C5: the state is valid only while the socket is open, so every end of a
                     // collection — including cancellation — withdraws it before anything else.
@@ -230,6 +257,7 @@ internal class TurnStatusCatalog(
 
     private suspend fun collectFrames(
         gateway: GatewaySource,
+        agents: Set<String>,
         onSnapshot: () -> Unit,
     ): StreamEnd {
         val entries = LinkedHashMap<GatewayTurnKey, GatewayTurn>()
@@ -239,15 +267,16 @@ internal class TurnStatusCatalog(
                 when (frame) {
                     is GatewayTurnStreamFrame.Snapshot -> {
                         entries.clear()
-                        frame.snapshot.turns.forEach { entries[it.key()] = it }
+                        val visible = frame.snapshot.turns.filter { it.agentId in agents }
+                        visible.forEach { entries[it.key()] = it }
                         gatewayStartedAt = frame.snapshot.gatewayStartedAt
-                        publish(gateway.id, frame.snapshot)
+                        publish(gateway.id, frame.snapshot.copy(turns = visible))
                         onSnapshot()
                     }
                     is GatewayTurnStreamFrame.Changes -> {
                         val started = gatewayStartedAt ?: return@collect
                         frame.removed.forEach(entries::remove)
-                        frame.upserts.forEach { entries[it.key()] = it }
+                        frame.upserts.filter { it.agentId in agents }.forEach { entries[it.key()] = it }
                         publish(gateway.id, GatewayTurnsSnapshot(started, frame.observedAt, entries.values.toList()))
                     }
                 }
@@ -291,8 +320,6 @@ internal class TurnStatusCatalog(
             HTTP_UNAUTHORIZED, HTTP_FORBIDDEN -> StreamAction.STOP
             else -> StreamAction.RECONNECT
         }
-
-    private fun GatewayTurn.key() = GatewayTurnKey(agentId, gatewaySessionId, sessionId)
 
     /** Publishes one answer; the pull and every frame share this path's acknowledgement and expiry. */
     private fun publish(
@@ -347,8 +374,15 @@ internal class TurnStatusCatalog(
             remote.update { all ->
                 if (snapshot == null && gatewayId !in all) return@update all
                 val previous = all[gatewayId] ?: RemoteActivity()
-                val completed = snapshot?.snapshot?.let { previous.completed.withCompletions(it) } ?: previous.completed
-                all + (gatewayId to RemoteActivity(snapshot, completed))
+                val timings =
+                    snapshot?.snapshot?.let {
+                        anchorTurnTimings(
+                            it,
+                            previous.timings,
+                            System.currentTimeMillis(),
+                        )
+                    }
+                all + (gatewayId to RemoteActivity(snapshot, timings ?: previous.timings))
             }
             expiryJobs.remove(gatewayId)?.cancel()
             if (snapshot == null || scheduledExpirations.isEmpty()) return
@@ -401,19 +435,27 @@ internal class TurnStatusCatalog(
     }
 }
 
-/** Keep completion recency through stream withdrawal and reconnect, even after its badge expires. */
-private fun Map<String, Map<String, Long>>.withCompletions(
-    answer: GatewayTurnsSnapshot,
-): Map<String, Map<String, Long>> {
-    val updates =
-        answer.turns
-            .mapNotNull { turn ->
-                turn.completedAt(answer.observedAt)?.let { Triple(turn.agentId, turn.sessionId, it) }
-            }.groupBy { it.first }
-    return this +
-        updates.mapValues { (agentId, turns) ->
-            get(agentId).orEmpty().toMutableMap().apply {
-                turns.forEach { (_, sessionId, timestamp) -> merge(sessionId, timestamp, ::maxOf) }
-            }
+private fun GatewayTurn.key() = GatewayTurnKey(agentId, gatewaySessionId, sessionId)
+
+private fun Map<String, Long>.mergePermitted(
+    local: Map<String, Long>,
+    targetIds: Set<String>,
+): Map<String, Long> =
+    toMutableMap().apply {
+        local.forEach { (key, time) ->
+            if (key.substringBefore('/') in targetIds) merge(key, time, ::maxOf)
         }
+    }
+
+private fun Map<GatewayTurnKey, TurnTiming>.mergeFor(
+    target: LaunchableTarget.GatewayAgent,
+    starts: MutableMap<String, Long>,
+    completed: MutableMap<String, Long>,
+) {
+    forEach { (key, timing) ->
+        if (key.agentId != target.binding.agentId) return@forEach
+        val chat = chatIdFor(target.id, key.sessionId)
+        timing.start?.epochMs?.let { starts.merge(chat, it, ::maxOf) }
+        timing.end?.epochMs?.let { completed.merge(chat, it, ::maxOf) }
+    }
 }

@@ -1,12 +1,13 @@
 package com.tamimarafat.ferngeist.feature.chat
 
-import com.tamimarafat.ferngeist.core.model.SessionSummary
+import com.tamimarafat.ferngeist.core.model.SessionActivityRow
 import com.tamimarafat.ferngeist.core.model.TurnActivity
 import com.tamimarafat.ferngeist.core.model.TurnStatus
 import com.tamimarafat.ferngeist.core.model.WorktreeRef
 import com.tamimarafat.ferngeist.core.model.cwdKey
 import com.tamimarafat.ferngeist.core.model.projectName
 import com.tamimarafat.ferngeist.core.model.projectRootOf
+import com.tamimarafat.ferngeist.core.model.sessionActivityOrder
 import com.tamimarafat.ferngeist.core.model.worktreeOf
 import kotlin.math.abs
 
@@ -124,20 +125,15 @@ typealias OnSwitchSession = (
  * both ends: swipe left goes to [next], swipe right to [previous]. This
  * deliberately ignores the sheet's display order — pinning the current row
  * first re-anchors the list on every screen, so display order would ping-pong
- * between the two most recent sessions and never reach a third. Recency
- * (`updatedAt` descending, nulls last, id tiebreaks) is identical on every
- * screen, so the cycle walks all live sessions. Both null when fewer than
+ * between the two most recent sessions and never reach a third. The shared
+ * activity order gives every screen the same cycle through the live sessions. Both null when fewer than
  * two live sessions exist or the current session is absent.
  */
 fun switcherNeighbors(groups: List<SwitcherGroup>): Pair<SwitcherSession?, SwitcherSession?> {
     val ordered =
         groups
             .flatMap { it.sessions }
-            .sortedWith(
-                compareByDescending<SwitcherSession> { it.updatedAt ?: Long.MIN_VALUE }
-                    .thenBy { it.serverId }
-                    .thenBy { it.sessionId },
-            )
+            .sortedWith(activityOrder)
     if (ordered.size < 2) return null to null
     val current = ordered.indexOfFirst { it.isCurrent }
     if (current == -1) return null to null
@@ -177,16 +173,14 @@ fun resolveSwipeTarget(
  * gateway's [SwitcherServer.sourceId] plus the normalized repo root, so agents
  * sharing a gateway and repo share a group while separate gateways (and manual
  * servers) never merge. Sessions without a cwd fall into one unknown project
- * per server. Rows order by `updatedAt` descending (nulls last, server and id
- * tiebreaks) with the current row pinned first; the current row's group is
+ * per server. Rows use the shared activity order with the current row pinned first; the current row's group is
  * pinned first and the rest follow by newest row. Empty groups and unknown
  * servers are dropped.
  */
 fun deriveSwitcherGroups(
     servers: List<SwitcherServer>,
-    sessionsByServer: Map<String, List<SessionSummary>>,
+    rowsByServer: Map<String, List<SessionActivityRow>>,
     liveIdsByServer: Map<String, Set<String>>,
-    turnStatus: (serverId: String, sessionId: String) -> TurnActivity,
     current: SwitcherCurrent,
 ): List<SwitcherGroup> {
     val rowsByProject = linkedMapOf<String, MutableList<SwitcherSession>>()
@@ -194,10 +188,11 @@ fun deriveSwitcherGroups(
     for (server in servers) {
         val live = liveIdsByServer[server.id].orEmpty()
         if (live.isEmpty()) continue
-        for (summary in sessionsByServer[server.id].orEmpty()) {
-            if (summary.id !in live) continue
+        for (row in rowsByServer[server.id].orEmpty()) {
+            val summary = row.summary
+            if (!row.canResume || summary.id !in live) continue
             val cwd = summary.cwd?.takeIf { it.isNotBlank() }
-            val root = cwd?.let { projectRootOf(it, server.worktrees) }
+            val root = row.projectPath ?: cwd?.let { projectRootOf(it, server.worktrees) }
             val key =
                 if (root == null) {
                     "owner:${server.id}"
@@ -212,9 +207,9 @@ fun deriveSwitcherGroups(
                     title = summary.title,
                     cwd = summary.cwd,
                     updatedAt = summary.updatedAt,
-                    turnStatus = turnStatus(server.id, summary.id),
+                    turnStatus = row.activity,
                     isCurrent = server.id == current.serverId && summary.id == current.sessionId,
-                    worktree = cwd?.let { worktreeOf(it, server.worktrees) },
+                    worktree = switcherWorktree(row, cwd, server.worktrees),
                     agentName = server.name,
                     agentIconUrl = server.iconUrl,
                 )
@@ -225,15 +220,28 @@ fun deriveSwitcherGroups(
             SwitcherGroup(
                 projectKey = key,
                 projectName = namesByProject[key],
-                sessions = rows.sortedWith(recencyOrder).sortedByCurrentFirst(),
+                sessions = rows.sortedWith(activityOrder).sortedByCurrentFirst(),
             )
         }.sortedByCurrentGroupFirst()
 }
 
-private val recencyOrder =
-    compareByDescending<SwitcherSession> { it.updatedAt ?: Long.MIN_VALUE }
-        .thenBy { it.serverId }
-        .thenBy { it.sessionId }
+private fun switcherWorktree(
+    row: SessionActivityRow,
+    cwd: String?,
+    listed: List<WorktreeRef>,
+): WorktreeRef? {
+    val project = row.projectPath ?: return cwd?.let { worktreeOf(it, listed) }
+    val path = row.worktreePath ?: return null
+    return worktreeOf(path, listed) ?: WorktreeRef(repo = project, path = path, branch = projectName(path))
+}
+
+private val activityOrder =
+    sessionActivityOrder<SwitcherSession>(
+        { it.turnStatus.status },
+        { it.updatedAt },
+        { it.serverId },
+        { it.sessionId },
+    )
 
 /** Current row anchors its group: pinned first, remaining rows keep recency order. */
 private fun List<SwitcherSession>.sortedByCurrentFirst(): List<SwitcherSession> =

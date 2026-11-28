@@ -185,6 +185,7 @@ class SessionRuntime(
                     // paint a finished turn over a transcript that is being replaced.
                     turnStatus = TurnStatus.UNKNOWN,
                     turnStatusSince = null,
+                    turnSettledAt = null,
                 )
         }
     }
@@ -247,6 +248,7 @@ class SessionRuntime(
                     isStreaming = false,
                     turnStatus = TurnStatus.UNKNOWN,
                     turnStatusSince = null,
+                    turnSettledAt = null,
                 )
         }
     }
@@ -594,6 +596,7 @@ class SessionRuntime(
                         TurnStatus.FINISHED -> live.turnFinishedAt
                         else -> null
                     },
+                turnSettledAt = live.turnFinishedAt,
                 turnCompletionSequence = live.turnCompletionSequence,
                 dropsRepeatPrompts = dropsRepeatPrompts,
                 historyGap = historyGap,
@@ -645,7 +648,10 @@ private fun RuntimeData.settledBy(
         event is AppSessionEvent.TurnComplete ->
             copy(
                 turnDurationMs = event.durationMs,
-                turnFinishedAt = TimeSource.Monotonic.markNow(),
+                turnFinishedAt =
+                    TimeSource.Monotonic.markNow().takeIf {
+                        event.confirmed && event.stopReason.hasConfirmedSettlement()
+                    },
                 turnAnswered = turnAnswered || closesPrompt,
                 turnUnresolved = false,
             )
@@ -661,3 +667,6 @@ private fun RuntimeData.settledBy(
 private fun AppSessionEvent.endsUnheard(): Boolean =
     this is AppSessionEvent.TurnEndUnheard ||
         (this as? AppSessionEvent.TurnComplete)?.stopReason == AppSessionEvent.STOP_REASON_DROPPED
+
+private fun String.hasConfirmedSettlement(): Boolean =
+    this == AppSessionEvent.STOP_REASON_CANCELLED || turnOutcomeFor(this) != TurnStatus.UNKNOWN

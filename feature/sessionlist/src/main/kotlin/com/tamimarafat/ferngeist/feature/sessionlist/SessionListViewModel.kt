@@ -10,7 +10,6 @@ import com.tamimarafat.ferngeist.acp.bridge.catalog.SessionCatalog
 import com.tamimarafat.ferngeist.acp.bridge.catalog.SessionCatalog.ListSessionsResult
 import com.tamimarafat.ferngeist.acp.bridge.catalog.project.ProjectCatalog
 import com.tamimarafat.ferngeist.core.common.IoDispatcher
-import com.tamimarafat.ferngeist.core.common.ui.status.statusesFor
 import com.tamimarafat.ferngeist.core.model.ChatConnectionDiagnostics
 import com.tamimarafat.ferngeist.core.model.ChatConnectionState
 import com.tamimarafat.ferngeist.core.model.LaunchableTarget
@@ -157,14 +156,6 @@ class SessionListViewModel
                 .connectedSessionIds(serverId)
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
-        /** Live turn status per session of this agent, from the catalog. */
-        val turnStatuses: StateFlow<Map<String, TurnActivity>> =
-            projectCatalog.turnStatuses
-                .map { it.statusesFor(serverId) }
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
-
-        val activityUpdatedAt = projectCatalog.activityUpdatedAt
-
         /** Sessions a gateway process still runs for this agent, from the last refresh. */
         private val runningSessionIds = MutableStateFlow<Set<String>>(emptySet())
 
@@ -274,19 +265,25 @@ class SessionListViewModel
          */
         val sessionRows: StateFlow<SessionRows> =
             combine(
-                repos.sessionRepository.getSessions(serverId).map { cached -> cached to true },
+                projectCatalog.observeSessionActivity().map { rows -> rows.filter { it.target.id == serverId } },
                 sessionSettings,
                 scopeSelection,
                 sessionWorktrees.managed,
-            ) { (cached, loaded), settings, selection, managed ->
+            ) { rows, settings, selection, managed ->
                 // Filtering locally keeps the list truthful while the agent is
                 // unreachable — the hub's listing can only filter by re-asking
                 // the gateway, and its result replaces this same cache.
                 val worktreePaths =
                     managed.orEmpty().filter { isSameCwd(it.repo, settings.cwd.orEmpty()) }.map { it.path }
-                val inRepo = sessionsInRepo(cached, settings.cwd, worktreePaths)
+                val inRepo = sessionsInRepo(rows.map { it.summary }, settings.cwd, worktreePaths)
                 val scope = effectiveScope(selection, settings.cwd)
-                SessionRows(rows = filterSessionsByScope(inRepo, settings.cwd, scope), inRepo = inRepo, loaded = loaded)
+                SessionRows(
+                    rows = filterSessionsByScope(inRepo, settings.cwd, scope),
+                    inRepo = inRepo,
+                    loaded = true,
+                    activities = rows.associate { it.summary.id to it.activity },
+                    provisionalIds = rows.filterNot { it.canResume }.mapTo(mutableSetOf()) { it.summary.id },
+                )
             }.stateIn(
                 viewModelScope,
                 // Eagerly, not WhileSubscribed: this view model is scoped to one
@@ -825,4 +822,6 @@ data class SessionRows(
     /** The rows before the worktree scope narrows them; the scope menu counts chats from these. */
     val inRepo: List<SessionSummary>,
     val loaded: Boolean,
+    val activities: Map<String, TurnActivity> = emptyMap(),
+    val provisionalIds: Set<String> = emptySet(),
 )

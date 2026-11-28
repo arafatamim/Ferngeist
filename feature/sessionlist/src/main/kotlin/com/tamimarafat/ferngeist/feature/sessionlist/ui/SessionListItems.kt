@@ -215,6 +215,7 @@ private fun SessionListContentFor(
                 padding = padding,
                 liveSessionIds = state.rows.presence.live,
                 turnStatuses = state.rows.presence.turnStatuses,
+                provisionalIds = state.rows.presence.provisionalIds,
                 closableSessionIds = state.rows.presence.closable,
                 onCloseSession = onCloseSession,
                 onDeleteSession = onDeleteSession,
@@ -273,6 +274,7 @@ private fun SessionListLazyColumn(
     padding: PaddingValues,
     liveSessionIds: Set<String>,
     turnStatuses: Map<String, TurnActivity>,
+    provisionalIds: Set<String>,
     closableSessionIds: Set<String>,
     onCloseSession: (String) -> Unit,
     onDeleteSession: (String) -> Unit,
@@ -309,7 +311,13 @@ private fun SessionListLazyColumn(
             onRemoveWorktree = worktree?.let { { onRemoveWorktree(session.id, it.id) } },
             // Close is offered for a live chat, or one the gateway still runs a process for.
             onDisconnect = if (session.id in closableSessionIds) ({ onCloseSession(session.id) }) else null,
-            onDelete = deleteAction(session, enabled = canDeleteSession, onDelete = onDeleteSession),
+            onDelete =
+                deleteAction(
+                    session,
+                    enabled = canDeleteSession && session.id !in provisionalIds,
+                    onDelete = onDeleteSession,
+                ),
+            canOpen = session.id !in provisionalIds,
             onClick = {
                 if (gone) return@SessionCard onOpenMissing()
                 onChatOpened()
@@ -549,6 +557,7 @@ private fun SessionCard(
     onDisconnect: (() -> Unit)?,
     onDelete: (() -> Unit)?,
     onClick: () -> Unit,
+    canOpen: Boolean,
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
     sharedBoundsEnabled: Boolean,
@@ -574,6 +583,7 @@ private fun SessionCard(
             trailingStamp = false,
             onClick = onClick,
             onOpenMenu = openActionsMenu,
+            canOpen = canOpen,
             modifier =
                 Modifier.sessionSharedBounds(
                     sessionId = session.id,
@@ -624,6 +634,7 @@ internal fun ChatCard(
     modifier: Modifier = Modifier,
     dimmed: Boolean = removing,
     trailingStamp: Boolean = true,
+    canOpen: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
     val colors = sessionCardColors(live, status.status)
@@ -647,7 +658,7 @@ internal fun ChatCard(
                 .onSecondaryClick(onClick = onOpenMenu)
                 .combinedClickable(
                     interactionSource = interactionSource,
-                    enabled = !removing,
+                    enabled = !removing && canOpen,
                     onClick = onClick,
                     onLongClick = onOpenMenu,
                 ),

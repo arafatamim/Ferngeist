@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import com.tamimarafat.ferngeist.core.common.ui.status.CardPresentation
 import com.tamimarafat.ferngeist.core.common.ui.status.CardVariant
 import com.tamimarafat.ferngeist.core.common.ui.status.cardPresentation
-import com.tamimarafat.ferngeist.core.common.ui.status.statusesFor
 import com.tamimarafat.ferngeist.core.model.LaunchableTarget
 import com.tamimarafat.ferngeist.core.model.TurnActivity
 import com.tamimarafat.ferngeist.core.model.TurnStatus
@@ -48,7 +47,7 @@ internal fun AgentsTab(
     liveServerIds: Set<String>,
     gatewayHealth: Map<String, GatewayHealth>,
     gatewayCount: Int,
-    turnStatuses: Map<String, TurnActivity>,
+    agentActivities: Map<String, List<TurnActivity>>,
     listState: LazyListState,
     onConnect: (LaunchableTarget) -> Unit,
     onEdit: (LaunchableTarget) -> Unit,
@@ -61,7 +60,7 @@ internal fun AgentsTab(
         servers.associate { target ->
             target.id to
                 cardPresentation(
-                    chats = turnStatuses.statusesFor(target.id).values,
+                    chats = agentActivities[target.id].orEmpty(),
                     live = connections.getValue(target.id).isConnected,
                     failed = connections.getValue(target.id).isFailed,
                     direct = target !is LaunchableTarget.GatewayAgent,

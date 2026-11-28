@@ -112,8 +112,26 @@ class ProjectViewModel
             }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
         val rows: StateFlow<List<ProjectChat>> =
-            combine(project, scope, selectedAgentId) { current, picked, agentId ->
-                chatsInScope(current?.chats.orEmpty(), picked, agentId)
+            combine(projectCatalog.state, repo, scope, selectedAgentId) { catalog, path, picked, agentId ->
+                val chats =
+                    if (agentId == null) {
+                        catalog.projects
+                            .firstOrNull { it.gateway.id == gatewaySourceId && isSameCwd(it.repo, path) }
+                            ?.chats
+                            .orEmpty()
+                    } else {
+                        catalog.sessions
+                            .filter {
+                                it.target.id == agentId &&
+                                    it.projectPath?.let { repo ->
+                                        isSameCwd(repo, path)
+                                    } == true
+                            }.mapNotNull { row ->
+                                val target = row.target as? LaunchableTarget.GatewayAgent ?: return@mapNotNull null
+                                ProjectChat(row.summary, target, row.worktreePath, row.activity)
+                            }
+                    }
+                chatsInScope(chats, picked)
             }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
         val worktrees: StateFlow<List<GatewayWorktree>> =
@@ -153,9 +171,6 @@ class ProjectViewModel
             combine(project, newChatAgent) { current, agent ->
                 agent != null && current?.chats.orEmpty().any { it.target.id == agent.id }
             }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
-        val turnStatuses = projectCatalog.turnStatuses
-        val activityUpdatedAt = projectCatalog.activityUpdatedAt
 
         /** [ProjectChat.key]s of chats holding a live connection, across this gateway's agents. */
         val liveChatKeys: StateFlow<Set<String>> =

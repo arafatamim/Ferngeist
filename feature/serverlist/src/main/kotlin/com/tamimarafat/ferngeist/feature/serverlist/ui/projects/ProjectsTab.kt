@@ -35,7 +35,6 @@ import com.tamimarafat.ferngeist.acp.bridge.catalog.project.ProjectSummary
 import com.tamimarafat.ferngeist.core.common.ui.status.CardPresentation
 import com.tamimarafat.ferngeist.core.common.ui.status.CardVariant
 import com.tamimarafat.ferngeist.core.common.ui.status.cardPresentation
-import com.tamimarafat.ferngeist.core.model.TurnActivity
 import com.tamimarafat.ferngeist.feature.serverlist.GatewayHealth
 import com.tamimarafat.ferngeist.feature.serverlist.R
 import com.tamimarafat.ferngeist.feature.serverlist.ui.agents.AgentGroupHeader
@@ -52,7 +51,6 @@ import com.tamimarafat.ferngeist.feature.serverlist.ui.cards.tileShape
 @Composable
 internal fun ProjectsTab(
     projects: List<ProjectSummary>,
-    turnStatuses: Map<String, TurnActivity>,
     connectedChatKeys: Set<String>,
     gatewayHealth: Map<String, GatewayHealth>,
     gatewayCount: Int,
@@ -63,6 +61,10 @@ internal fun ProjectsTab(
     animatedContentScope: AnimatedContentScope,
 ) {
     var expandedDevices by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val turnStatuses =
+        remember(projects) {
+            projects.flatMap { it.chats }.associate { it.chatKey to it.activity }
+        }
     val ordered = remember(projects, turnStatuses) { projectsByActivity(projects, turnStatuses) }
     val collapsed = collapsedProjects(ordered, now, turnStatuses)
     val presentations =

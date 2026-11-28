@@ -54,7 +54,6 @@ import com.tamimarafat.ferngeist.core.common.ui.handCursor
 import com.tamimarafat.ferngeist.core.common.ui.refresh.PullToRefreshLoadingIndicator
 import com.tamimarafat.ferngeist.core.common.ui.status.isActive
 import com.tamimarafat.ferngeist.core.git.ui.ProjectGitAction
-import com.tamimarafat.ferngeist.core.model.TurnActivity
 import com.tamimarafat.ferngeist.core.model.iconUrl
 import com.tamimarafat.ferngeist.core.model.isSameCwd
 import com.tamimarafat.ferngeist.core.model.pathSegments
@@ -421,13 +420,12 @@ private fun ProjectChatList(
     sharedBoundsEnabled: Boolean,
 ) {
     val live by viewModel.liveChatKeys.collectAsState()
-    val turnStatuses by viewModel.turnStatuses.collectAsState()
     val running by viewModel.runningChatKeys.collectAsState()
     val chatsBySummary = rows.associateBy { it.summary }
     val refreshing by viewModel.refreshing.collectAsState()
     val grouped =
         groupSessionsByDate(rows.map { it.summary }, refreshing) {
-            chatsBySummary[it]?.let { chat -> turnStatuses[chat.key]?.status?.isActive } == true
+            chatsBySummary[it]?.activity?.status?.isActive == true
         }
     val removing by viewModel.removingWorktreeIds.collectAsState()
     LazyColumn(
@@ -458,7 +456,7 @@ private fun ProjectChatList(
                     worktree = worktree,
                     worktreeBranch = worktree?.displayName ?: chat.worktree?.let { pathSegments(it).lastOrNull() },
                     live = isLive,
-                    status = turnStatuses[chat.key] ?: TurnActivity(),
+                    status = chat.activity,
                     removing = worktree?.id in removing,
                     actions =
                         ProjectChatActions(

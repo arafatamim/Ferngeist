@@ -5,6 +5,7 @@ import com.tamimarafat.ferngeist.acp.bridge.connection.gateway.LaunchRepositorie
 import com.tamimarafat.ferngeist.acp.bridge.hub.ChatConnectionHub
 import com.tamimarafat.ferngeist.core.model.GatewaySource
 import com.tamimarafat.ferngeist.core.model.LaunchableTarget
+import com.tamimarafat.ferngeist.core.model.SessionActivityRow
 import com.tamimarafat.ferngeist.core.model.SessionSummary
 import com.tamimarafat.ferngeist.core.model.TurnActivity
 import com.tamimarafat.ferngeist.core.model.chatIdFor
@@ -23,8 +24,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -102,41 +104,6 @@ class ProjectCatalog
         /** Chats this phone created, by target id; in memory only, shown until a fetch lists them. */
         private val created = MutableStateFlow<Map<String, List<SessionSummary>>>(emptyMap())
 
-        val state: StateFlow<ProjectCatalogState> =
-            combine(
-                snapshots,
-                gatewaySourceRepository.getGateways(),
-                consentedTargets,
-                created,
-            ) { snapshots, gateways, targets, created ->
-                if (snapshots == null) return@combine ProjectCatalogState()
-                val gatewayTargets = targets.filterIsInstance<LaunchableTarget.GatewayAgent>()
-                ProjectCatalogState(
-                    projects =
-                        gateways
-                            .flatMap { gateway ->
-                                snapshots[gateway.id]
-                                    ?.let {
-                                        projectsOf(
-                                            gateway,
-                                            it,
-                                            gatewayTargets,
-                                            created,
-                                        )
-                                    }.orEmpty()
-                            }.sortedWith(projectOrder),
-                    isReady = true,
-                    agentStatuses =
-                        gatewayTargets
-                            .mapNotNull { target ->
-                                snapshots[target.gatewaySource.id]?.statuses?.get(target.binding.agentId)?.let {
-                                    target.id to
-                                        it
-                                }
-                            }.toMap(),
-                )
-            }.stateIn(scope, SharingStarted.Eagerly, ProjectCatalogState())
-
         /** Per gateway, its streamed turn status with the hub's live status on top. */
         private val turnStatusCatalog =
             TurnStatusCatalog(
@@ -146,21 +113,42 @@ class ProjectCatalog
                 hub,
             )
 
+        private val sessionRecency = SessionRecency()
+        private val deleted = MutableStateFlow<Set<Triple<String, String, String>>>(emptySet())
+
+        private val listings =
+            combine(
+                snapshots.filterNotNull(),
+                gatewaySourceRepository.getGateways(),
+                consentedTargets,
+                created,
+            ) { cache, gateways, targets, memory ->
+                catalogListingsOf(targets, cache, gateways, memory)
+            }
+
+        val state: StateFlow<ProjectCatalogState> =
+            combine(listings, turnStatusCatalog.activity, deleted) { listings, turns, deleted ->
+                val rows = listings.sessionRows(turns, deleted)
+                val sessions =
+                    sessionRecency
+                        .update(
+                            rows,
+                            turns,
+                            System.currentTimeMillis(),
+                        ).sortedWith(sessionRowOrder)
+                ProjectCatalogState(
+                    projects = listings.projects.withSessionActivity(sessions).sortedWith(projectOrder),
+                    sessions = sessions,
+                    agentActivities = sessions.groupBy({ it.target.id }, { it.activity }),
+                    isReady = true,
+                    agentStatuses = listings.agentStatuses,
+                )
+            }.stateIn(scope, SharingStarted.Eagerly, ProjectCatalogState())
+
         val turnStatuses: StateFlow<Map<String, TurnActivity>> = turnStatusCatalog.statuses
 
         /** Chats with a turn in flight: [turnStatuses] seen through the flag readers that predate it. */
         val inProgressChatKeys: StateFlow<Set<String>> = turnStatusCatalog.activeChatKeys
-
-        /** Agent-reported activity is only a recency hint, never evidence of a running turn. */
-        val activityUpdatedAt: StateFlow<Map<String, Long>> =
-            combine(
-                snapshots,
-                consentedTargets,
-                hub.trackedChatIds,
-                inProgressChatKeys,
-            ) { cache, targets, tracked, running ->
-                activityTimestamps(cache.orEmpty(), targets) - tracked - running
-            }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
         init {
             scope.launch(ioDispatcher) {
@@ -191,6 +179,8 @@ class ProjectCatalog
             serverId: String,
             summary: SessionSummary,
         ) {
+            val target = consentedTargets.value.firstOrNull { it.id == serverId }
+            deleted.update { it - catalogChatKey(target, serverId, summary.id) }
             created.update {
                 it +
                     (
@@ -219,34 +209,11 @@ class ProjectCatalog
                 )
             }
 
-        override fun getRecentSessions(limit: Int): Flow<List<SessionSummary>> =
-            combine(
-                snapshots.filterNotNull(),
-                consentedTargets,
-                created,
-            ) { cache, targets, memory ->
-                val stored = cache.values.flatMap { it.listings.values.flatten() }
-                recentChatsOf(
-                    targets,
-                    cache,
-                    stored,
-                    memory.filterKeys { id -> targets.any { it.id == id } },
-                    limit,
-                )
-            }
+        override fun observeSessionActivity(): Flow<List<SessionActivityRow>> =
+            state.filter { it.isReady }.map { it.sessions }.distinctUntilChanged()
 
-        val homeSessions: Flow<List<HomeChat>> =
-            combine(
-                snapshots.filterNotNull(),
-                consentedTargets,
-                created,
-                state,
-                turnStatusCatalog.activity,
-            ) { cache, targets, memory, projects, turns ->
-                val stored = cache.values.flatMap { it.listings.values.flatten() }
-                val listed = catalogChatsOf(targets, cache, stored, memory)
-                homeChatsOf(targets, cache, listed, turns, projects.projects)
-            }
+        val homeSessions: Flow<List<SessionActivityRow>> =
+            observeSessionActivity().map { it.canonicalRows().take(HOME_SESSION_LIMIT) }.distinctUntilChanged()
 
         override suspend fun getSession(
             serverId: String,
@@ -297,6 +264,7 @@ class ProjectCatalog
         ) {
             snapshots.filterNotNull().first()
             val target = launchableTargetRepository.getTarget(serverId)
+            deleted.update { it + catalogChatKey(target, serverId, sessionId) }
             cache.writes.withLock {
                 val gateway = target as? LaunchableTarget.GatewayAgent
                 if (gateway != null) {
@@ -362,11 +330,7 @@ class ProjectCatalog
          * Streams turn status while the app is visible, under the same discovery consent as the
          * listing. Cancelling it (the app hidden, the network lost) closes every socket.
          */
-        suspend fun streamTurns() {
-            discoveryAllowed.collectLatest { allowed ->
-                if (allowed) turnStatusCatalog.stream(gatewaySourceRepository.getGateways())
-            }
-        }
+        suspend fun streamTurns() = turnStatusCatalog.stream(gatewaySourceRepository.getGateways())
 
         /** Fetches [gatewaySourceId], or every paired gateway; one in flight per gateway. */
         fun refresh(
@@ -550,6 +514,8 @@ private fun knownRoots(
             fallbackPaths
     ).distinct()
 }
+
+private const val HOME_SESSION_LIMIT = 5
 
 private fun agentKey(serverId: String) = "agent-$serverId"
 

@@ -2,7 +2,6 @@ package com.tamimarafat.ferngeist.feature.chat
 
 import com.tamimarafat.ferngeist.core.model.ChatSessionPresence
 import com.tamimarafat.ferngeist.core.model.LaunchableTarget
-import com.tamimarafat.ferngeist.core.model.TurnActivity
 import com.tamimarafat.ferngeist.core.model.WorktreeRef
 import com.tamimarafat.ferngeist.core.model.iconUrl
 import com.tamimarafat.ferngeist.core.model.repository.ChatListings
@@ -59,23 +58,14 @@ internal class ChatSwitcherController(
 
     private fun combineSwitcherRows(serverIds: List<String>): Flow<SwitcherUiState> =
         combine(
+            chatListings.observeSessionActivity(),
             combine(
-                serverIds.map { sid ->
-                    combine(
-                        chatListings.getSessions(sid),
-                        presence.connectedSessionIds(sid),
-                    ) { sessions, liveIds ->
-                        Triple(sid, sessions, liveIds)
-                    }
-                },
-            ) { triples -> triples },
+                serverIds.map { sid -> presence.connectedSessionIds(sid) },
+            ) { ids -> serverIds.zip(ids).toMap() },
             worktreesFlow(serverIds),
-            presence.turnStatuses,
-        ) { triples, worktreesByServer, statuses ->
-            val sessionsByServer = triples.associate { it.first to it.second }
-            val liveByServer = triples.associate { it.first to it.third }
+        ) { rows, liveByServer, worktreesByServer ->
             val servers =
-                triples.map { it.first }.distinct().map { sid ->
+                serverIds.map { sid ->
                     val target = launchableTargetRepository.getTarget(sid)
                     SwitcherServer(
                         id = sid,
@@ -89,9 +79,8 @@ internal class ChatSwitcherController(
             val groups =
                 deriveSwitcherGroups(
                     servers = servers,
-                    sessionsByServer = sessionsByServer,
+                    rowsByServer = rows.groupBy { it.target.id },
                     liveIdsByServer = liveByServer,
-                    turnStatus = { sid, sess -> statuses["$sid/$sess"] ?: TurnActivity() },
                     current = SwitcherCurrent(serverId, currentSessionId()),
                 )
             SwitcherUiState(

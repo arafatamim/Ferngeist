@@ -3,6 +3,7 @@ package com.tamimarafat.ferngeist.acp.bridge.catalog.turns
 import com.tamimarafat.ferngeist.core.model.TurnActivity
 import com.tamimarafat.ferngeist.core.model.TurnStatus
 import com.tamimarafat.ferngeist.gateway.turns.GatewayTurn
+import com.tamimarafat.ferngeist.gateway.turns.GatewayTurnKey
 import com.tamimarafat.ferngeist.gateway.turns.GatewayTurnsSnapshot
 import java.time.Instant
 import kotlin.time.ComparableTimeMark
@@ -17,14 +18,44 @@ internal const val SUCCEEDED = "succeeded"
 internal const val FAILED = "failed"
 internal val activeTurnStatuses = setOf(TurnStatus.WORKING, TurnStatus.NEEDS_ATTENTION)
 
-internal fun GatewayTurn.completedAt(observedAt: String): Long? {
-    if (state != SUCCEEDED && state != FAILED && state != "cancelled") return null
-    val changed = changedAt.instant() ?: return null
+internal data class TurnTime(
+    val sourceTime: String,
+    val epochMs: Long,
+)
+
+internal data class TurnTiming(
+    val start: TurnTime?,
+    val end: TurnTime?,
+)
+
+internal fun anchorTurnTimings(
+    snapshot: GatewayTurnsSnapshot,
+    previous: Map<GatewayTurnKey, TurnTiming>,
+    receivedAt: Long,
+): Map<GatewayTurnKey, TurnTiming> =
+    previous +
+        snapshot.turns.associate { turn ->
+            val key = GatewayTurnKey(turn.agentId, turn.gatewaySessionId, turn.sessionId)
+            val old = previous[key]
+            val start = turn.startedAt.anchorTime(snapshot.observedAt, receivedAt, old?.start)
+            val isTerminal = turn.state == SUCCEEDED || turn.state == FAILED || turn.state == "cancelled"
+            val end = turn.changedAt.takeIf { isTerminal }.anchorTime(snapshot.observedAt, receivedAt, old?.end)
+            key to TurnTiming(start ?: old?.start, end ?: old?.end)
+        }
+
+private fun String?.anchorTime(
+    observedAt: String,
+    receivedAt: Long,
+    previous: TurnTime?,
+): TurnTime? {
+    if (this == previous?.sourceTime) return previous
+    val event = instant() ?: return null
     val observed = observedAt.instant() ?: return null
-    return changed.takeUnless { it.isAfter(observed) }?.let { runCatching { it.toEpochMilli() }.getOrNull() }
+    return ageAt(observedAt)
+        ?.takeIf { !event.isAfter(observed) && it <= receivedAt }
+        ?.let { age -> TurnTime(requireNotNull(this), receivedAt - age) }
 }
 
-/** One status per ACP chat, however many gateway sessions ran a turn for it. */
 internal fun GatewayTurnsSnapshot.turnStatuses(
     acknowledged: Set<GatewayTurn> = emptySet(),
     expiredOutcomes: Set<GatewayTurn> = emptySet(),

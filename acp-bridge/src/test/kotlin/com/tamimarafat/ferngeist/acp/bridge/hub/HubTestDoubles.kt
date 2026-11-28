@@ -12,6 +12,7 @@ import com.tamimarafat.ferngeist.core.model.GatewayAgentBinding
 import com.tamimarafat.ferngeist.core.model.GatewaySource
 import com.tamimarafat.ferngeist.core.model.GatewayWorkspaceConnection
 import com.tamimarafat.ferngeist.core.model.LaunchableTarget
+import com.tamimarafat.ferngeist.core.model.SessionActivityRow
 import com.tamimarafat.ferngeist.core.model.SessionSummary
 import com.tamimarafat.ferngeist.core.model.TurnStatus
 import com.tamimarafat.ferngeist.core.model.artifact.ChatArtifactMetadata
@@ -372,8 +373,7 @@ internal class FakeSessionRepo : ChatCatalog {
     override fun getSessions(serverId: String): Flow<List<SessionSummary>> =
         flowOf(rows.filterKeys { it.startsWith("$serverId/") }.values.toList())
 
-    override fun getRecentSessions(limit: Int): Flow<List<SessionSummary>> =
-        flowOf(rows.values.sortedByDescending { it.updatedAt }.take(limit))
+    override fun observeSessionActivity(): Flow<List<SessionActivityRow>> = flowOf(emptyList())
 
     override suspend fun getSession(
         serverId: String,

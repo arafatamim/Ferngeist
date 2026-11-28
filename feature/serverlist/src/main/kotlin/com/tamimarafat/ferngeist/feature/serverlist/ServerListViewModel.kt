@@ -257,7 +257,10 @@ class ServerListViewModel
             projectCatalog.state
                 .map { it.agentStatuses }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
-        val turnStatuses = projectCatalog.turnStatuses
+        val agentActivities =
+            projectCatalog.state
+                .map { it.agentActivities }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
         val refreshing = projectCatalog.refreshing
         private var pendingQuickChat: RecentSession? = null
 

@@ -5,6 +5,7 @@ import com.tamimarafat.ferngeist.core.model.GatewaySource
 import com.tamimarafat.ferngeist.core.model.LaunchableTarget
 import com.tamimarafat.ferngeist.core.model.LaunchableTargetSessionSettings
 import com.tamimarafat.ferngeist.core.model.ServerConfig
+import com.tamimarafat.ferngeist.core.model.SessionActivityRow
 import com.tamimarafat.ferngeist.core.model.SessionSummary
 import com.tamimarafat.ferngeist.core.model.TurnKey
 import com.tamimarafat.ferngeist.core.model.TurnTiming
@@ -71,7 +72,7 @@ interface LaunchableTargetRepository {
 interface ChatListings {
     fun getSessions(serverId: String): Flow<List<SessionSummary>>
 
-    fun getRecentSessions(limit: Int): Flow<List<SessionSummary>>
+    fun observeSessionActivity(): Flow<List<SessionActivityRow>>
 }
 
 /** Snapshot-backed listings and memory-only chats; authoritative listings alone reach disk. */

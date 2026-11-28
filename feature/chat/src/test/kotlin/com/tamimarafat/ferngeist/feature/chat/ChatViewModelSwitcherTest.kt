@@ -218,11 +218,17 @@ class ChatViewModelSwitcherTest : ChatViewModelTestBase() {
             sessions.setSessions("srvA", listOf(SessionSummary(id = "mine"), SessionSummary(id = "other")))
             connectSession(hub, "srvA", "mine")
             connectSession(hub, "srvA", "other")
-            val statuses = MutableStateFlow(mapOf("srvA/other" to TurnActivity(TurnStatus.WORKING)))
+            sessions.activities.value = mapOf("srvA/other" to TurnActivity(TurnStatus.WORKING))
             val controller =
                 ChatSwitcherController(
                     scope = backgroundScope,
-                    presence = HubChatPresence(hub, targets, FakeGatewayRepository(), turnStatuses = statuses),
+                    presence =
+                        HubChatPresence(
+                            hub,
+                            targets,
+                            FakeGatewayRepository(),
+                            turnStatuses = MutableStateFlow(emptyMap()),
+                        ),
                     chatListings = sessions,
                     launchableTargetRepository = targets,
                     serverId = "srvA",
@@ -239,7 +245,7 @@ class ChatViewModelSwitcherTest : ChatViewModelTestBase() {
                     .turnStatus.status,
             )
 
-            statuses.value =
+            sessions.activities.value =
                 mapOf(
                     "srvA/other" to TurnActivity(TurnStatus.NEEDS_ATTENTION),
                     "different/other" to TurnActivity(TurnStatus.ERROR),
@@ -251,7 +257,7 @@ class ChatViewModelSwitcherTest : ChatViewModelTestBase() {
             assertEquals(TurnStatus.UNKNOWN, attention.first().turnStatus.status)
             assertTrue(attention.first().isCurrent)
 
-            statuses.value = mapOf("srvA/other" to TurnActivity(TurnStatus.FINISHED))
+            sessions.activities.value = mapOf("srvA/other" to TurnActivity(TurnStatus.FINISHED))
             runCurrent()
             val finished = observed.last().groups.single()
             assertEquals(

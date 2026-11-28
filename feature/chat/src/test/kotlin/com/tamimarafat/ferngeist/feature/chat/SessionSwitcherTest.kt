@@ -1,5 +1,8 @@
 package com.tamimarafat.ferngeist.feature.chat
 
+import com.tamimarafat.ferngeist.core.model.LaunchableTarget
+import com.tamimarafat.ferngeist.core.model.ServerConfig
+import com.tamimarafat.ferngeist.core.model.SessionActivityRow
 import com.tamimarafat.ferngeist.core.model.SessionSummary
 import com.tamimarafat.ferngeist.core.model.TurnActivity
 import com.tamimarafat.ferngeist.core.model.TurnStatus
@@ -52,7 +55,7 @@ class SessionSwitcherTest {
     @Test
     fun `includes current session flagged and keeps rows newest first`() {
         val groups =
-            deriveSwitcherGroups(
+            switcherGroups(
                 servers = listOf(serverA),
                 sessionsByServer = mapOf("srvA" to listOf(summary("s1", 30L), summary("s2", 10L))),
                 liveIdsByServer = mapOf("srvA" to setOf("s1", "s2")),
@@ -68,7 +71,7 @@ class SessionSwitcherTest {
 
         // A solo live session still yields its group with only the current row.
         val solo =
-            deriveSwitcherGroups(
+            switcherGroups(
                 servers = listOf(serverA),
                 sessionsByServer = mapOf("srvA" to listOf(summary("s1", 1L))),
                 liveIdsByServer = mapOf("srvA" to setOf("s1")),
@@ -91,7 +94,7 @@ class SessionSwitcherTest {
         val branchX = "$repo/.worktrees/feat-x"
         val branchY = "$repo/.worktrees/feat-y"
         val groups =
-            deriveSwitcherGroups(
+            switcherGroups(
                 servers =
                     listOf(
                         serverA.copy(
@@ -121,7 +124,7 @@ class SessionSwitcherTest {
     fun `agents on one gateway share a project group`() {
         val gateway = "gateway-1"
         val groups =
-            deriveSwitcherGroups(
+            switcherGroups(
                 servers = listOf(serverA.copy(sourceId = gateway), serverB.copy(sourceId = gateway)),
                 sessionsByServer =
                     mapOf(
@@ -144,7 +147,7 @@ class SessionSwitcherTest {
     @Test
     fun `distinct gateways with the same project name stay separate`() {
         val groups =
-            deriveSwitcherGroups(
+            switcherGroups(
                 servers = listOf(serverA.copy(sourceId = "gateway-1"), serverB.copy(sourceId = "gateway-2")),
                 sessionsByServer =
                     mapOf(
@@ -167,7 +170,7 @@ class SessionSwitcherTest {
     fun `sessions without a cwd group as one unknown project per server`() {
         val gateway = "gateway-1"
         val groups =
-            deriveSwitcherGroups(
+            switcherGroups(
                 servers = listOf(serverA.copy(sourceId = gateway), serverB.copy(sourceId = gateway)),
                 sessionsByServer =
                     mapOf(
@@ -195,7 +198,7 @@ class SessionSwitcherTest {
     @Test
     fun `one server splits different repo roots into separate projects`() {
         val groups =
-            deriveSwitcherGroups(
+            switcherGroups(
                 servers = listOf(serverA),
                 sessionsByServer =
                     mapOf(
@@ -215,7 +218,7 @@ class SessionSwitcherTest {
         fun groupsFor(
             currentServer: String,
             currentSession: String,
-        ) = deriveSwitcherGroups(
+        ) = switcherGroups(
             servers = listOf(serverA, serverB),
             sessionsByServer =
                 mapOf(
@@ -260,7 +263,7 @@ class SessionSwitcherTest {
     fun `neighbors are null without two sessions or a current row`() {
         assertEquals(null to null, switcherNeighbors(emptyList()))
         val solo =
-            deriveSwitcherGroups(
+            switcherGroups(
                 servers = listOf(serverA),
                 sessionsByServer = mapOf("srvA" to listOf(summary("s1", 1L))),
                 liveIdsByServer = mapOf("srvA" to setOf("s1")),
@@ -286,7 +289,7 @@ class SessionSwitcherTest {
     @Test
     fun `separate servers stay separate groups ordered by newest row`() {
         val groups =
-            deriveSwitcherGroups(
+            switcherGroups(
                 servers = listOf(serverA, serverB),
                 sessionsByServer =
                     mapOf(
@@ -306,7 +309,7 @@ class SessionSwitcherTest {
     @Test
     fun `current session pins to top despite older timestamp`() {
         val groups =
-            deriveSwitcherGroups(
+            switcherGroups(
                 servers = listOf(serverA, serverB),
                 sessionsByServer =
                     mapOf(
@@ -326,7 +329,7 @@ class SessionSwitcherTest {
     @Test
     fun `null updatedAt sorts last and unknown servers are skipped`() {
         val groups =
-            deriveSwitcherGroups(
+            switcherGroups(
                 servers = listOf(serverA),
                 sessionsByServer =
                     mapOf(
@@ -339,3 +342,21 @@ class SessionSwitcherTest {
         assertEquals(listOf("new", "old"), groups.single().sessions.map { it.sessionId })
     }
 }
+
+private fun switcherGroups(
+    servers: List<SwitcherServer>,
+    sessionsByServer: Map<String, List<SessionSummary>>,
+    liveIdsByServer: Map<String, Set<String>>,
+    turnStatus: (String, String) -> TurnActivity,
+    current: SwitcherCurrent,
+): List<SwitcherGroup> =
+    deriveSwitcherGroups(
+        servers = servers,
+        rowsByServer =
+            sessionsByServer.mapValues { (id, summaries) ->
+                val target = LaunchableTarget.Manual(ServerConfig(id = id, name = id, host = ""))
+                summaries.map { SessionActivityRow(it, target, turnStatus(id, it.id), null, null, canResume = true) }
+            },
+        liveIdsByServer = liveIdsByServer,
+        current = current,
+    )

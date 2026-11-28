@@ -110,7 +110,7 @@ internal fun testRepositories(
         object : ChatListings {
             override fun getSessions(serverId: String) = sessionRepository.getSessions(serverId)
 
-            override fun getRecentSessions(limit: Int) = sessionRepository.getRecentSessions(limit)
+            override fun observeSessionActivity() = sessionRepository.observeSessionActivity()
         },
         object : com.tamimarafat.ferngeist.core.model.repository.ProviderQuotas {
             override suspend fun fetch(serverId: String) = null

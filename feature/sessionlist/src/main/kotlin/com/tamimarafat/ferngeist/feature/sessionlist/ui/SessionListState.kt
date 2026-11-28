@@ -35,7 +35,7 @@ import com.tamimarafat.ferngeist.gateway.GatewayWorktree
 internal class RowPresence(
     val live: Set<String>,
     val turnStatuses: Map<String, TurnActivity>,
-    val activityUpdatedAt: Map<String, Long>,
+    val provisionalIds: Set<String>,
     /** Live here, or still running on the gateway. */
     val closable: Set<String>,
 )
@@ -149,8 +149,6 @@ internal fun rememberSessionListState(
                 .orEmpty()
         }
     val liveSessionIds = viewModel.liveSessionIds.collectAsState().value
-    val turnStatuses = viewModel.turnStatuses.collectAsState().value
-    val activityUpdatedAt = viewModel.activityUpdatedAt.collectAsState().value
     val closableSessionIds = viewModel.closableSessionIds.collectAsState().value
     val connectionState = viewModel.connectionState.collectAsState().value
     val connectionDiagnostics = viewModel.connectionDiagnostics.collectAsState().value
@@ -188,8 +186,8 @@ internal fun rememberSessionListState(
                 presence =
                     RowPresence(
                         live = liveSessionIds,
-                        turnStatuses = turnStatuses,
-                        activityUpdatedAt = activityUpdatedAt,
+                        turnStatuses = sessionRows.activities,
+                        provisionalIds = sessionRows.provisionalIds,
                         closable = closableSessionIds,
                     ),
                 cacheRead = sessionRows.loaded,
