@@ -1,5 +1,5 @@
 [versions]
-agp = "9.5.2"
+agp = "9.5.3"
 diffKotlin = "0.0.5"
 kotlin = "2.4.21"
 ksp = "2.3.14"
@@ -49,7 +49,7 @@ unifiedpushEmbeddedFcmDistributor = "3.1.0"
 acp = "0.34.0"
 
 # Ktor
-ktor = "3.6.1"
+ktor = "3.6.2"
 
 # Turbine for Flow testing
 turbine = "1.2.1"
@@ -62,7 +62,7 @@ androidxTestCore = "1.7.0"
 androidxTestRunner = "1.7.0"
 uiautomator = "2.4.1"
 material3 = "1.5.0"
-materialKolor = "6.0.0"
+materialKolor = "6.1.0"
 coil = "3.6.3"
 datastorePreferences = "1.3.0"
 composeMarkdown = "2.1.0"
