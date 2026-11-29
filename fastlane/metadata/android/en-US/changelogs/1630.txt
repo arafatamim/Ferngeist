@@ -1,0 +1,2 @@
+• Refined composer suggestions and search.
+• Minor fixes and reliability improvements.
