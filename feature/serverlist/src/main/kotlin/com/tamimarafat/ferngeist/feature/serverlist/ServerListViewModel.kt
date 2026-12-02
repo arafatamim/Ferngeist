@@ -22,19 +22,19 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
@@ -218,8 +218,8 @@ class ServerListViewModel
             get() = gatewayPairingRepository.agentInstallations
         private var launchJob: Job? = null
 
-        private val _events = MutableSharedFlow<ServerListEvent>()
-        val events = _events.asSharedFlow()
+        private val _events = Channel<ServerListEvent>(Channel.BUFFERED)
+        val events = _events.receiveAsFlow()
 
         init {
             // Observe the verification transport's state changes
@@ -556,10 +556,10 @@ class ServerListViewModel
             val quick = pendingQuickChat?.takeIf { it.serverId == serverId }
             if (quick != null) {
                 pendingQuickChat = null
-                _events.emit(ServerListEvent.StartChat(quick))
+                _events.send(ServerListEvent.StartChat(quick))
                 return
             }
-            _events.emit(
+            _events.send(
                 ServerListEvent.NavigateToSessions(
                     serverId = serverId,
                     serverName = serverName,

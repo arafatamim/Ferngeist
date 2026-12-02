@@ -41,12 +41,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -195,7 +195,7 @@ class SessionListViewModel
             )
         val connectionDiagnostics: StateFlow<ChatConnectionDiagnostics> = _connectionDiagnostics.asStateFlow()
 
-        val events = outputs.events.asSharedFlow()
+        val events = outputs.events.receiveAsFlow()
 
         private val auth =
             SessionListAuth(
@@ -222,7 +222,7 @@ class SessionListViewModel
                 serverId = serverId,
                 repos = repos,
                 ioDispatcher = ioDispatcher,
-                emitEvent = { outputs.events.emit(it) },
+                emitEvent = { outputs.events.send(it) },
                 openChat = { repo, path ->
                     selectScope(WorktreeScope.Worktree(path), repo)
                     createSession(path)
@@ -428,7 +428,7 @@ class SessionListViewModel
             // chat. Still loud for a pull-to-refresh, or once when the
             // user is looking at nothing (not on every poll after it).
             if (isUserInitiated || (sessions.value.isEmpty() && !alreadyFailing)) {
-                outputs.events.emit(SessionListEvent.ShowError(failed.message))
+                outputs.events.send(SessionListEvent.ShowError(failed.message))
             }
         }
 
@@ -506,7 +506,7 @@ class SessionListViewModel
          */
         fun createSession(cwd: String) {
             viewModelScope.launch {
-                outputs.events.emit(
+                outputs.events.send(
                     SessionListEvent.NavigateToChat(
                         serverId = serverId,
                         sessionId = NEW_SESSION_ARG,
@@ -528,17 +528,17 @@ class SessionListViewModel
                 if (refuseWhileStreaming(sessionId)) return@launch
                 val target = repos.launchableTargetRepository.getTarget(serverId)
                 if (target !is LaunchableTarget.GatewayAgent) {
-                    outputs.events.emit(SessionListEvent.ShowError("Close is only available for gateway sessions."))
+                    outputs.events.send(SessionListEvent.ShowError("Close is only available for gateway sessions."))
                     return@launch
                 }
                 runCatching {
                     sessionCatalog.closeSession(serverId, sessionId)
                 }.onSuccess { closed ->
                     if (!closed) {
-                        outputs.events.emit(SessionListEvent.ShowError("This session has no live process to close."))
+                        outputs.events.send(SessionListEvent.ShowError("This session has no live process to close."))
                     }
                 }.onFailure { error ->
-                    outputs.events.emit(
+                    outputs.events.send(
                         SessionListEvent.ShowError(error.message ?: "Failed to close session."),
                     )
                 }
@@ -558,10 +558,10 @@ class SessionListViewModel
                     sessionCatalog.deleteSession(serverId, sessionId)
                 }.onSuccess { deleted ->
                     if (!deleted) {
-                        outputs.events.emit(SessionListEvent.ShowError("This session could not be found."))
+                        outputs.events.send(SessionListEvent.ShowError("This session could not be found."))
                     }
                 }.onFailure { error ->
-                    outputs.events.emit(
+                    outputs.events.send(
                         SessionListEvent.ShowError(error.message ?: "Failed to delete session."),
                     )
                 }
@@ -571,7 +571,7 @@ class SessionListViewModel
         /** Tells the user a responding chat cannot be closed or deleted from here; true when it refused. */
         private suspend fun refuseWhileStreaming(sessionId: String): Boolean {
             if (!sessionCatalog.isStreaming(serverId, sessionId)) return false
-            outputs.events.emit(
+            outputs.events.send(
                 SessionListEvent.ShowError(
                     "This session is still responding. Cancel or close it from inside the chat first.",
                 ),
@@ -669,7 +669,7 @@ class SessionListViewModel
         ) {
             val worktree = worktrees.value?.firstOrNull { it.id == worktreeId } ?: return
             viewModelScope.launch {
-                outputs.events.emit(
+                outputs.events.send(
                     SessionListEvent.ConfirmRemoveWorktree(
                         sessionId = sessionId,
                         worktreeId = worktreeId,
@@ -705,7 +705,7 @@ class SessionListViewModel
             val path = worktrees.value?.firstOrNull { it.id == request.worktreeId }?.path
             val chats = chatsInWorktree(sessions.value, request.sessionId, path)
             if (chats.any { sessionCatalog.isStreaming(serverId, it) }) {
-                outputs.events.emit(
+                outputs.events.send(
                     SessionListEvent.ShowError(
                         context.getString(R.string.sessionlist_worktree_error_chat_busy),
                     ),
@@ -713,7 +713,7 @@ class SessionListViewModel
                 return
             }
             if (repos.launchableTargetRepository.getTarget(serverId) !is LaunchableTarget.GatewayAgent) {
-                outputs.events.emit(
+                outputs.events.send(
                     SessionListEvent.ShowError(
                         context.getString(R.string.sessionlist_worktree_error_remove_gateway_only),
                     ),

@@ -85,6 +85,22 @@ class ServerListViewModelTest {
     }
 
     @Test
+    fun connectAndOpenServer_beforeCollection_deliversNavigationWhenCollected() =
+        runTest(testDispatcher) {
+            val server = LaunchableTarget.Manual(ServerConfig(id = "server", name = "Server", host = "localhost"))
+            coEvery { launchSession.launch(any()) } returns AgentLaunchOutcome.Ready("Agent", emptyList())
+            val viewModel = createViewModel()
+
+            viewModel.connectAndOpenServer(server)
+            runCurrent()
+
+            viewModel.events.test {
+                val event = awaitItem() as ServerListEvent.NavigateToSessions
+                assertEquals(server.id, event.serverId)
+            }
+        }
+
+    @Test
     fun `connectAndOpenServer should reuse existing connection if same server is already connected`() =
         runTest(testDispatcher) {
             val serverId = UUID.randomUUID().toString()

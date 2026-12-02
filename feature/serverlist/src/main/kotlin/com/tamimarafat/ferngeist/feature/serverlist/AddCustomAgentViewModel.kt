@@ -14,12 +14,12 @@ import com.tamimarafat.ferngeist.gateway.gatewayErrorMessage
 import com.tamimarafat.ferngeist.gateway.refreshGatewaySourceIfNeeded
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -112,8 +112,8 @@ class AddCustomAgentViewModel
         private val _isSubmitting = MutableStateFlow(false)
         val isSubmitting: StateFlow<Boolean> = _isSubmitting.asStateFlow()
 
-        private val _events = MutableSharedFlow<AddCustomAgentEvent>()
-        val events: SharedFlow<AddCustomAgentEvent> = _events.asSharedFlow()
+        private val _events = Channel<AddCustomAgentEvent>(Channel.BUFFERED)
+        val events: Flow<AddCustomAgentEvent> = _events.receiveAsFlow()
 
         fun updateDisplayName(value: String) {
             _displayName.value = value
@@ -171,7 +171,7 @@ class AddCustomAgentViewModel
                                     hint = _hint.value.trim(),
                                 ),
                         )
-                    _events.emit(
+                    _events.send(
                         if (created.detected) {
                             AddCustomAgentEvent.Created
                         } else {
@@ -199,6 +199,6 @@ class AddCustomAgentViewModel
         }
 
         private suspend fun emitError(message: String) {
-            _events.emit(AddCustomAgentEvent.ShowError(message))
+            _events.send(AddCustomAgentEvent.ShowError(message))
         }
     }

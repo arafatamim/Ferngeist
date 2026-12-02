@@ -16,11 +16,11 @@ import com.tamimarafat.ferngeist.gateway.preferredIcon
 import com.tamimarafat.ferngeist.gateway.refreshGatewaySourceIfNeeded
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -56,8 +56,8 @@ class GatewayAgentsViewModel
         private val _uiState = MutableStateFlow(GatewayAgentsUiState())
         val uiState: StateFlow<GatewayAgentsUiState> = _uiState.asStateFlow()
 
-        private val _events = MutableSharedFlow<String>()
-        val events = _events.asSharedFlow()
+        private val _events = Channel<String>(Channel.BUFFERED)
+        val events = _events.receiveAsFlow()
 
         private val _pendingDelete = MutableStateFlow<CustomAgentDelete?>(null)
         val pendingDelete: StateFlow<CustomAgentDelete?> = _pendingDelete.asStateFlow()
@@ -141,7 +141,7 @@ class GatewayAgentsViewModel
                     )
                 gatewayAgentBindingRepository.addBinding(binding)
                 _uiState.value = state.copy(addedAgentIds = state.addedAgentIds + agent.id)
-                _events.emit("Added ${agent.displayName}")
+                _events.send("Added ${agent.displayName}")
             }
         }
 
@@ -197,7 +197,7 @@ class GatewayAgentsViewModel
                 // The gateway delete succeeded, so local bookkeeping must never turn success
                 // into a reported failure — or, worse, crash the process.
                 removeBindingsQuietly(agent.id, gateway.id)
-                _events.emit(resources.getString(R.string.serverlist_custom_agent_deleted, agent.displayName))
+                _events.send(resources.getString(R.string.serverlist_custom_agent_deleted, agent.displayName))
                 refresh()
             }
         }
@@ -208,13 +208,13 @@ class GatewayAgentsViewModel
                 refreshGatewaySourceIfNeeded(storedGateway, gatewayRepository, gatewaySourceRepository)
             } catch (_: GatewayCredentialExpiredException) {
                 gatewaySourceRepository.deleteGateway(storedGateway.id)
-                _events.emit(resources.getString(R.string.serverlist_custom_agent_error_credential_expired))
+                _events.send(resources.getString(R.string.serverlist_custom_agent_error_credential_expired))
                 null
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
                 // A transport fault while renewing is still a failed delete, not a crash.
-                _events.emit(resources.getString(R.string.serverlist_custom_agent_error_delete_failed))
+                _events.send(resources.getString(R.string.serverlist_custom_agent_error_delete_failed))
                 null
             }
 
@@ -240,7 +240,7 @@ class GatewayAgentsViewModel
                 if (!stopFirst && isAgentRunningError(error)) {
                     _pendingDelete.value = CustomAgentDelete.Running(agent)
                 } else {
-                    _events.emit(resources.getString(R.string.serverlist_custom_agent_error_delete_failed))
+                    _events.send(resources.getString(R.string.serverlist_custom_agent_error_delete_failed))
                 }
                 return false
             }

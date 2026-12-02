@@ -13,11 +13,11 @@ import com.tamimarafat.ferngeist.gateway.GatewayPairingPayloadParser
 import com.tamimarafat.ferngeist.gateway.GatewayRepository
 import com.tamimarafat.ferngeist.gateway.GatewayStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -62,8 +62,8 @@ class AddGatewayViewModel
         private val _uiState = MutableStateFlow(AddGatewayUiState())
         val uiState: StateFlow<AddGatewayUiState> = _uiState.asStateFlow()
 
-        private val _events = MutableSharedFlow<AddGatewayEvent>()
-        val events = _events.asSharedFlow()
+        private val _events = Channel<AddGatewayEvent>(Channel.BUFFERED)
+        val events = _events.receiveAsFlow()
 
         val isEditMode: Boolean = initialServerId != null
 
@@ -258,7 +258,7 @@ class AddGatewayViewModel
                 existingGateway = updatedGateway
             }.onSuccess {
                 _uiState.value = _uiState.value.copy(isSaving = false)
-                _events.emit(AddGatewayEvent.GatewaySaved)
+                _events.send(AddGatewayEvent.GatewaySaved)
             }.onFailure { error ->
                 _uiState.value = _uiState.value.copy(isSaving = false)
                 emitError("Could not save gateway: ${error.message ?: "unknown error"}")
@@ -328,7 +328,7 @@ class AddGatewayViewModel
                 )
             gatewaySourceRepository.addGateway(gateway)
             _uiState.value = _uiState.value.copy(isSaving = false)
-            _events.emit(AddGatewayEvent.GatewaySaved)
+            _events.send(AddGatewayEvent.GatewaySaved)
         }
 
         private fun loadExisting(id: String) {
@@ -340,7 +340,7 @@ class AddGatewayViewModel
                     _scheme.value = gateway.scheme
                     _host.value = gateway.host
                 } else if (isEditMode) {
-                    _events.emit(
+                    _events.send(
                         AddGatewayEvent.ShowError(
                             "Gateway could not be loaded. The credential may be corrupted. Please remove and re-pair.",
                         ),
@@ -350,7 +350,7 @@ class AddGatewayViewModel
         }
 
         private suspend fun emitError(message: String) {
-            _events.emit(AddGatewayEvent.ShowError(message))
+            _events.send(AddGatewayEvent.ShowError(message))
         }
 
         fun showMessage(message: String) {

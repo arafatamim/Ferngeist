@@ -30,17 +30,17 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -184,8 +184,8 @@ class ProjectViewModel
                     ) { keys -> keys.flatMap { it }.toSet() }
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
-        private val _events = MutableSharedFlow<SessionListEvent>()
-        val events = _events.asSharedFlow()
+        private val _events = Channel<SessionListEvent>(Channel.BUFFERED)
+        val events = _events.receiveAsFlow()
 
         private val _removingWorktreeIds = MutableStateFlow<Set<String>>(emptySet())
         val removingWorktreeIds: StateFlow<Set<String>> = _removingWorktreeIds.asStateFlow()
@@ -204,7 +204,7 @@ class ProjectViewModel
                             context = context,
                             serverId = it,
                             repos = repos,
-                            emitEvent = { event -> _events.emit(event) },
+                            emitEvent = { event -> _events.send(event) },
                             openChat = { _, path ->
                                 selectScope(WorktreeScope.Worktree(path))
                                 newChat()
@@ -264,7 +264,7 @@ class ProjectViewModel
 
         fun openChat(chat: ProjectChat) {
             viewModelScope.launch {
-                _events.emit(
+                _events.send(
                     SessionListEvent.NavigateToChat(
                         serverId = chat.target.id,
                         sessionId = chat.summary.id,
@@ -282,7 +282,7 @@ class ProjectViewModel
             if (targets.value.none { it.id == agent.id }) return
             if (agentStatuses.value[agent.id]?.launchAvailable == false) return
             viewModelScope.launch {
-                _events.emit(
+                _events.send(
                     SessionListEvent.NavigateToChat(
                         serverId = agent.id,
                         sessionId = NEW_SESSION_ARG,
@@ -322,7 +322,7 @@ class ProjectViewModel
         ) {
             val worktree = worktrees.value.firstOrNull { it.id == worktreeId } ?: return
             viewModelScope.launch {
-                _events.emit(
+                _events.send(
                     SessionListEvent.ConfirmRemoveWorktree(
                         sessionId = chat?.summary?.id,
                         worktreeId = worktreeId,
@@ -369,7 +369,7 @@ class ProjectViewModel
         ) {
             viewModelScope.launch(ioDispatcher) {
                 if (sessionCatalog.isStreaming(chat.target.id, chat.summary.id)) {
-                    _events.emit(
+                    _events.send(
                         SessionListEvent.ShowError(
                             context.getString(R.string.sessionlist_action_busy),
                         ),
@@ -378,7 +378,7 @@ class ProjectViewModel
                 }
                 runCatching { action() }.onFailure { error ->
                     if (error is CancellationException) throw error
-                    _events.emit(SessionListEvent.ShowError(context.getString(R.string.sessionlist_action_failed)))
+                    _events.send(SessionListEvent.ShowError(context.getString(R.string.sessionlist_action_failed)))
                 }
             }
         }
@@ -392,7 +392,7 @@ class ProjectViewModel
             val path = worktrees.value.firstOrNull { it.id == request.worktreeId }?.path ?: return
             val chats = chatsInScope(project.value?.chats.orEmpty(), WorktreeScope.Worktree(path))
             if (chats.any { sessionCatalog.isStreaming(it.target.id, it.summary.id) }) {
-                _events.emit(
+                _events.send(
                     SessionListEvent.ShowError(context.getString(R.string.sessionlist_worktree_error_chat_busy)),
                 )
                 return

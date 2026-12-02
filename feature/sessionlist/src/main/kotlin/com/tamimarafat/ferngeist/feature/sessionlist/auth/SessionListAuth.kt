@@ -66,7 +66,7 @@ internal class SessionListAuth(
             server.value
                 ?: withContext(ioDispatcher) { repos.launchableTargetRepository.getTarget(serverId) }
                 ?: run {
-                    outputs.events.emit(
+                    outputs.events.send(
                         SessionListEvent.ShowError(
                             "Server was removed before authentication could complete.",
                         ),
@@ -205,7 +205,7 @@ internal class SessionListAuth(
             // The stored copy decrypts but cannot be parsed, so this write's base was an
             // empty map. Continuing would destroy secrets the user still has; the stored
             // blob is left untouched for them to replace.
-            outputs.events.emit(
+            outputs.events.send(
                 SessionListEvent.ShowError(
                     error.message ?: "Saved environment values could not be read on this device.",
                 ),

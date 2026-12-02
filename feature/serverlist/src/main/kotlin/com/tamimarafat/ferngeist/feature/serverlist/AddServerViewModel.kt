@@ -6,11 +6,11 @@ import androidx.lifecycle.viewModelScope
 import com.tamimarafat.ferngeist.core.model.ServerConfig
 import com.tamimarafat.ferngeist.core.model.repository.ServerRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -45,8 +45,8 @@ class AddServerViewModel
         private val _preferredAuthMethodId = MutableStateFlow<String?>(null)
         val preferredAuthMethodId: StateFlow<String?> = _preferredAuthMethodId.asStateFlow()
 
-        private val _events = MutableSharedFlow<AddServerEvent>()
-        val events = _events.asSharedFlow()
+        private val _events = Channel<AddServerEvent>(Channel.BUFFERED)
+        val events = _events.receiveAsFlow()
 
         val isEditMode: Boolean = initialServerId != null
 
@@ -68,7 +68,7 @@ class AddServerViewModel
                     persistedPreferredAuthMethodId = server.preferredAuthMethodId
                     _preferredAuthMethodId.value = server.preferredAuthMethodId
                 } else if (isEditMode) {
-                    _events.emit(
+                    _events.send(
                         AddServerEvent.ShowError(
                             "Server could not be loaded. The credential may be corrupted. Please remove and re-add the server.",
                         ),
@@ -98,11 +98,11 @@ class AddServerViewModel
         fun saveServer() {
             viewModelScope.launch {
                 if (_name.value.isBlank()) {
-                    _events.emit(AddServerEvent.ShowError("Name is required"))
+                    _events.send(AddServerEvent.ShowError("Name is required"))
                     return@launch
                 }
                 if (_host.value.isBlank()) {
-                    _events.emit(AddServerEvent.ShowError("Host is required"))
+                    _events.send(AddServerEvent.ShowError("Host is required"))
                     return@launch
                 }
 
@@ -125,7 +125,7 @@ class AddServerViewModel
                     serverRepository.addServer(server)
                 }
 
-                _events.emit(AddServerEvent.ServerSaved)
+                _events.send(AddServerEvent.ServerSaved)
             }
         }
     }
