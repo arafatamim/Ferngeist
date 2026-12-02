@@ -30,6 +30,19 @@ class SessionRuntimeRestoreTest {
     @get:Rule val temporary = TemporaryFolder()
 
     @Test
+    fun `a turn whose stream dropped restores as unresolved, not ended`() =
+        runTest {
+            val original = SessionRuntime(sessionId = "ses_test")
+            original.onLocalPromptStarted("go", emptyList(), emptyList())
+            original.onEvent(AppSessionEvent.AgentMessage(contentBlock = ContentBlock.Text("partial")))
+            original.onEvent(AppSessionEvent.TurnComplete(AppSessionEvent.STOP_REASON_DROPPED), closesPrompt = true)
+
+            val restored = SessionRuntime(sessionId = "ses_test").apply { restore(original.savedState()) }
+
+            assertTrue("the agent may still run it; only an attach can say", restored.snapshot.value.turnUnresolved)
+        }
+
+    @Test
     fun embedded_reply_blob_survives_restore_without_bytes_in_saved_state() =
         runTest {
             val cache = BlobCache(temporary.root)
@@ -88,8 +101,10 @@ class SessionRuntimeRestoreTest {
             val restored = SessionRuntime(sessionId = "ses_test")
             restored.restore(original.savedState())
             // A monotonic time mark cannot cross processes, so the restored turn is untimed; what the
-            // gateway remembers is learnt by the attach a restore precedes.
-            val expected = original.snapshot.value.copy(turnStatusSince = null, dropsRepeatPrompts = null)
+            // gateway remembers is learnt by the attach a restore precedes. The process that ran the
+            // turn died, so whether the agent still does is unresolved until that attach.
+            val expected =
+                original.snapshot.value.copy(turnStatusSince = null, dropsRepeatPrompts = null, turnUnresolved = true)
             assertEquals(expected, restored.snapshot.value)
             assertTrue(restored.snapshot.value.isStreaming)
 

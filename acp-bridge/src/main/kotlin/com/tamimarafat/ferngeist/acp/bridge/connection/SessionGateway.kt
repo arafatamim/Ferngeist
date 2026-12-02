@@ -26,6 +26,8 @@ import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.CatchUpAttach
 import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.clientIdMeta
 import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.deliveredOnce
 import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.gatewayTurnDurationMs
+import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.readingReplyMeta
+import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.replyTurnActive
 import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.updateSeq
 import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent
 import com.tamimarafat.ferngeist.acp.bridge.session.CatchUpCursor
@@ -56,6 +58,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonElement
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -203,8 +206,8 @@ internal class SessionGateway(
             return (caughtUp ?: attachAndHydrate(client, rpc, sessionId, cwd)).also { succeeded = it != null }
         } finally {
             attachTimings.remove(sessionId, timing)
-            // A failed attach still applies a turn end the gateway reported; it closes nothing else.
-            if (!succeeded) bridge.runtime.settleAttach(turnRunning = true)
+            // A failed attach still applies a turn end the gateway reported; it learned nothing else.
+            if (!succeeded) bridge.runtime.settleAttach(turnRunning = null)
             reportAttachTiming(rpc, sessionId, timing, succeeded)
         }
     }
@@ -237,25 +240,29 @@ internal class SessionGateway(
                 if (rpc == SessionAttachRpc.LOAD) bridge.beginHydration()
 
                 val parameters = SessionCreationParameters(cwd = cwd, mcpServers = emptyList())
+                var replyMeta: JsonElement? = null
+                val readingReply = operationsFactory.readingReplyMeta { replyMeta = it }
                 val session =
                     when (rpc) {
                         SessionAttachRpc.LOAD ->
                             client.loadSession(
                                 sessionId = SessionId(sessionId),
                                 sessionParameters = parameters,
-                                operationsFactory = operationsFactory,
+                                operationsFactory = readingReply,
                             )
 
                         SessionAttachRpc.RESUME ->
                             client.resumeSession(
                                 sessionId = SessionId(sessionId),
                                 sessionParameters = parameters,
-                                operationsFactory = operationsFactory,
+                                operationsFactory = readingReply,
                             )
                     }
                 val registeredBridge = registerSession(session, cwd)
-                if (rpc == SessionAttachRpc.LOAD) registeredBridge.completeHydration()
-                registeredBridge.runtime.settleAttach(turnRunning = false)
+                // The gateway's word on the turn; a direct agent's reply has none, and closes it.
+                val running = replyTurnActive(replyMeta) == true
+                if (rpc == SessionAttachRpc.LOAD) registeredBridge.completeHydration(running)
+                registeredBridge.runtime.settleAttach(turnRunning = running)
                 registeredBridge
             }
         return result.getOrElse { error ->
@@ -500,10 +507,11 @@ internal class SessionGateway(
      * one pending would block the agent's tool call forever. A failure is recorded
      * and **propagates**. Swallowing it here left the UI
      * reporting a cancelled turn the agent never received, and made both of
-     * [AcpChatSessionFacade.cancelStreaming]'s failure branches unreachable.
+     * [AcpChatSessionFacade.cancelStreaming]'s failure branches unreachable. False when the
+     * session is not attached, so no cancel went out.
      */
-    suspend fun cancelSession(sessionId: String) {
-        val session = sessionRegistry.getSdkSession(sessionId) ?: return
+    suspend fun cancelSession(sessionId: String): Boolean {
+        val session = sessionRegistry.getSdkSession(sessionId) ?: return false
         // Mark before the RPC: the prompt stream can finish while cancel() is still
         // in flight, and it consumes this mark to report "cancelled". Marking after
         // the call would let that turn report itself failed and leave the mark behind.
@@ -527,6 +535,7 @@ internal class SessionGateway(
         elicitationFlow.cancelPendingForSession(sessionId).forEach { key ->
             emitToBridge(sessionId, AppSessionEvent.ElicitationResolved(key))
         }
+        return true
     }
 
     /**

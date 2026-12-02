@@ -41,7 +41,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.tamimarafat.ferngeist.core.model.ChatConnectionState
 import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.feature.chat.ChatState
 import com.tamimarafat.ferngeist.feature.chat.R
@@ -99,9 +98,9 @@ internal fun ChatMessageList(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 leadingItems(rows, window.loadOlder)
-                // A reconnect restores sessions while still Connecting, so a dropped turn reads
-                // live for that attempt only; a failed one shows its close again.
-                val reattaching = state.turnUnresolved && state.connectionState == ChatConnectionState.Connecting
+                // A turn runs that the reply does not show (a gateway turn, or one a drop left
+                // unresolved): its tail reads live, never closed.
+                val turnUnshown = state.turnRunning && state.messages.lastOrNull()?.isStreaming != true
                 // Every row is a turn, so any slot reuses any other; replies keep their remembered state by id.
                 items(items = rows.turns, key = { itemKey(it.first) }, contentType = { "turn" }) { turn ->
                     val key = itemKey(turn.first)
@@ -109,7 +108,7 @@ internal fun ChatMessageList(
                     TurnItem(
                         turn = turn,
                         isLast = isLast,
-                        awaitingHydration = isLast && (state.awaitingHydration || reattaching),
+                        awaitingHydration = isLast && (state.awaitingHydration || turnUnshown),
                         markdownDocuments = state.markdownDocuments,
                         workingTree = if (isLast) workingTree else emptyList(),
                         runway = runway.of(key, scroll.following),

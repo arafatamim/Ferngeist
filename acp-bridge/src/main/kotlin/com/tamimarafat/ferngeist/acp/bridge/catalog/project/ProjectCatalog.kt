@@ -151,6 +151,9 @@ class ProjectCatalog
 
         val turnStatuses: StateFlow<Map<String, TurnActivity>> = turnStatusCatalog.statuses
 
+        /** See [TurnStatusCatalog.gatewayStatuses]. */
+        val gatewayTurnStatuses: StateFlow<Map<String, TurnActivity>> = turnStatusCatalog.gatewayStatuses
+
         /** Chats with a turn in flight: [turnStatuses] seen through the flag readers that predate it. */
         val inProgressChatKeys: StateFlow<Set<String>> = turnStatusCatalog.activeChatKeys
 

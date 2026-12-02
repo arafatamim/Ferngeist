@@ -20,6 +20,7 @@ import com.tamimarafat.ferngeist.core.model.NEW_SESSION_ARG
 import com.tamimarafat.ferngeist.core.model.TurnStatus
 import com.tamimarafat.ferngeist.core.model.content
 import com.tamimarafat.ferngeist.core.model.text
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -317,6 +318,72 @@ class SessionCatchUpTest {
             assertEquals("replayed", bridge.replyText())
             assertFalse(bridge.snapshot.value.isStreaming)
             assertEquals(TurnStatus.ERROR, bridge.snapshot.value.turnStatus)
+        }
+
+    /** A plain load or resume reply, stamped with the gateway's turn state when [turnActive] is set. */
+    private fun attachReply(turnActive: Boolean?) =
+        if (turnActive == null) {
+            LOADED
+        } else {
+            """{"jsonrpc":"2.0","id":${'$'}ID,"result":{"_meta":{"ferngeist/catchUp":""" +
+                """{"epoch":"e1","headSeq":1,"turnActive":$turnActive,"gap":true}}}}"""
+        }
+
+    @Test
+    fun `a load reply reporting the turn running keeps the turn open in its reply`() =
+        runTest {
+            val transport = ScriptedTransport(mapOf("session/load" to listOf(chunk("partial", 1), attachReply(true))))
+            val gateway = attachOver(transport)
+
+            val bridge = gateway.attachSession(SessionAttachRpc.LOAD, "s1", "/w") as SessionBridge
+
+            val snapshot = bridge.snapshot.value
+            assertTrue(snapshot.isStreaming)
+            assertEquals(TurnStatus.WORKING, snapshot.turnStatus)
+            assertEquals(1, snapshot.messages.count { it.role == ChatMessage.Role.ASSISTANT })
+            assertTrue("the agent still writes this reply", snapshot.messages.last().isStreaming)
+        }
+
+    @Test
+    fun `a resume reply reporting no turn closes the restored turn`() =
+        runTest {
+            val transport = ScriptedTransport(mapOf("session/resume" to listOf(attachReply(false))))
+            val gateway = attachOver(transport, restoredMidTurn())
+
+            val bridge = gateway.attachSession(SessionAttachRpc.RESUME, "s1", "/w") as SessionBridge
+
+            assertFalse(bridge.snapshot.value.isStreaming)
+        }
+
+    @Test
+    fun `a resume reply without the gateway block closes the restored turn as before`() =
+        runTest {
+            // A direct agent: no gateway to say the turn runs on.
+            val transport = ScriptedTransport(mapOf("session/resume" to listOf(attachReply(null))))
+            val gateway = attachOver(transport, restoredMidTurn())
+
+            val bridge = gateway.attachSession(SessionAttachRpc.RESUME, "s1", "/w") as SessionBridge
+
+            assertFalse(bridge.snapshot.value.isStreaming)
+        }
+
+    @Test
+    fun `a cancelled attach does not reopen the turn`() =
+        runTest {
+            val runtime = SessionRuntime(sessionId = "s1")
+            runtime.onLocalPromptStarted("go", emptyList(), emptyList())
+            runtime.onEvent(AppSessionEvent.AgentMessage(contentBlock = ContentBlock.Text("partial")))
+            runtime.onEvent(AppSessionEvent.TurnComplete(AppSessionEvent.STOP_REASON_DROPPED), closesPrompt = true)
+            val gateway = newGateway(runtime)
+            installSdkClient(gateway, clientOver(FailingSendTransport(CancellationException("screen closed"))))
+
+            runCatching { gateway.attachSession(SessionAttachRpc.LOAD, "s1", "/w") }
+
+            assertFalse(
+                "an attach that never landed learned nothing about the turn",
+                runtime.snapshot.value.isStreaming,
+            )
+            assertTrue(runtime.snapshot.value.turnStatus != TurnStatus.WORKING)
         }
 
     @Test

@@ -96,6 +96,21 @@ internal data class RuntimeData(
         }
 }
 
+/**
+ * This turn opened again, for a gateway that still runs the turn a drop or a restore closed, so
+ * its next update lands in the reply it continues; null when it is already open. No start mark:
+ * the gateway's `turnStartedAt` is the start, a local one would time the outage.
+ */
+private fun RuntimeData.reopened(): RuntimeData? {
+    if (isStreaming && messages.lastOrNull()?.isStreaming == true) return null
+    return copy(
+        messages = SessionMessageReducer.reopenTrailingReply(messages),
+        isStreaming = true,
+        turnOutcome = TurnStatus.UNKNOWN,
+        turnSettled = false,
+    )
+}
+
 /** An update a catch-up replays in its place, so it is not applied out of order. */
 private fun RuntimeData.outOfCatchUpOrder(
     updateSeq: Long?,
@@ -208,14 +223,19 @@ class SessionRuntime(
             // so a loaded transcript can never carry a stray streaming flag — and derive the
             // snapshot flag from the messages instead of hard-coding it, keeping the two in sync.
             val finalizedMessages =
-                if (running) {
-                    SessionMessageReducer.finishStreaming(buffered.messages)
-                } else {
-                    failUnfinishedToolCalls(
-                        buffered.messages.map { message ->
-                            if (message.isStreaming) message.copy(isStreaming = false) else message
-                        },
-                    )
+                when {
+                    heldTurnEnd != null -> SessionMessageReducer.finishStreaming(buffered.messages)
+                    // The gateway still runs the turn: its reply goes on in the last bubble.
+                    turnRunning ->
+                        SessionMessageReducer.reopenTrailingReply(
+                            SessionMessageReducer.finishStreaming(buffered.messages),
+                        )
+                    else ->
+                        failUnfinishedToolCalls(
+                            buffered.messages.map { message ->
+                                if (message.isStreaming) message.copy(isStreaming = false) else message
+                            },
+                        )
                 }
             // A replay that brings no config keeps the attached session's: a gap refill
             // starts after attach already pushed it, and the raw load reply is not mapped.
@@ -294,12 +314,14 @@ class SessionRuntime(
 
     /**
      * Ends the attach: the turn end it held closes the turn now, after every update the attach
-     * replayed; without one, a turn no longer [turnRunning] closes unheard. [dropsRepeatPrompts]:
+     * replayed. Without one, [turnRunning] is the gateway's word on the turn: false closes it
+     * unheard, true reopens it, since the agent still writes its reply. Null, for an attach that
+     * never landed, learned nothing and leaves the turn as it is. [dropsRepeatPrompts]:
      * the gateway answered for a session it still holds, so it remembers the prompts it delivered.
      * [historyGap]: the attach missed updates it had no way to refill.
      */
     suspend fun settleAttach(
-        turnRunning: Boolean,
+        turnRunning: Boolean?,
         dropsRepeatPrompts: Boolean = false,
         historyGap: Boolean = false,
     ) {
@@ -310,8 +332,14 @@ class SessionRuntime(
                 this.dropsRepeatPrompts = dropsRepeatPrompts
                 this.historyGap = historyGap
                 // An idle attach proves no call is still running; an unheard resend close does not.
-                if (!turnRunning && heldTurnEnd == null) {
+                if (turnRunning == false && heldTurnEnd == null) {
                     live = live.copy(messages = failUnfinishedToolCalls(live.messages))
+                }
+                if (turnRunning == true && heldTurnEnd == null) {
+                    live.reopened()?.let { reopened ->
+                        live = reopened
+                        publishLive(loadState = _snapshot.value.loadState, error = _snapshot.value.error)
+                    }
                 }
                 // Settled either way: what the attach learned now speaks for the turn, or nothing will.
                 live = live.copy(turnUnresolved = false)
@@ -325,7 +353,7 @@ class SessionRuntime(
             }
         when {
             end != null -> onEvent(end)
-            !turnRunning -> onEvent(AppSessionEvent.TurnEndUnheard)
+            turnRunning == false -> onEvent(AppSessionEvent.TurnEndUnheard)
         }
     }
 

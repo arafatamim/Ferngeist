@@ -215,7 +215,7 @@ internal class ChatOfflineQueueController(
     suspend fun flushOfflineQueue() {
         flushMutex.withLock {
             while (!offlineQueue.isEmpty) {
-                val midTurn = state.first { !it.isStreaming || it.supportsSteering }.isStreaming
+                val midTurn = state.first { !it.turnRunning || it.supportsSteering }.turnRunning
                 val prompt = offlineQueue.snapshot().firstOrNull() ?: break
                 if (!prompt.dispatched) offlineQueue.dequeue()
                 when {
@@ -234,7 +234,7 @@ internal class ChatOfflineQueueController(
      * left FAILED for the user to resend. Never steered: only `session/prompt` carries its id.
      */
     private suspend fun settleDispatched(prompt: PendingPrompt) {
-        val settled = state.first { !it.isStreaming && it.dropsRepeatPrompts != null }
+        val settled = state.first { !it.turnRunning && it.dropsRepeatPrompts != null }
         val delivered = settled.messages.proveDelivered(prompt.clientId)
         offlineQueue.removeByClientId(prompt.clientId)
         when {
@@ -292,7 +292,7 @@ internal class ChatOfflineQueueController(
             offlineQueue.enqueueFirst(prompt)
             setPendingStatus(prompt.clientId, MessageDeliveryStatus.SENDING, MessageDeliveryStatus.QUEUED)
             persistQueue()
-            state.first { !it.isStreaming }
+            state.first { !it.turnRunning }
         } else {
             persistQueue()
         }
@@ -307,7 +307,7 @@ internal class ChatOfflineQueueController(
         val (merged, folded) = offlineQueue.foldThrough(clientId) ?: return
         update { copy(pendingMessages = pendingMessages.foldedInto(merged, folded)) }
         persistQueue()
-        if (state.value.isStreaming) coordinator.cancelStreaming()
+        if (state.value.turnRunning) coordinator.cancelStreaming()
         // Normally a flush is already waiting on the turn; this covers one that is not.
         flushOfflineQueue()
     }

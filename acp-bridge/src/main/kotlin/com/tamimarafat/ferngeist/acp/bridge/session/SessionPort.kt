@@ -44,8 +44,8 @@ interface SessionPort {
         extras: PromptExtras = PromptExtras(),
     )
 
-    /** Cancels the current agent turn (streaming). */
-    suspend fun cancel()
+    /** Cancels the current agent turn (streaming); false when no `session/cancel` could go out. */
+    suspend fun cancel(): Boolean
 
     /** Steers a prompt, including audio and resource links; the transcript changes when it is taken. */
     suspend fun steer(

@@ -113,10 +113,15 @@ internal class TurnStatusCatalog(
                 CatalogTurnActivity(statuses, completed, starts)
             }.distinctUntilChanged()
 
+    /** The gateways' streams alone, before this app's own runtimes are laid on top. */
+    private val streamedActivity: StateFlow<CatalogTurnActivity> =
+        combine(remote, targets, hub.openChatIds) { gateways, permitted, open ->
+            remoteActivity(gateways, permitted, open)
+        }.stateIn(scope, SharingStarted.Eagerly, CatalogTurnActivity())
+
     val activity: StateFlow<CatalogTurnActivity> =
-        combine(remote, targets, hub.openChatIds, localActivity) { gateways, permitted, open, local ->
+        combine(streamedActivity, targets, localActivity) { streamed, permitted, local ->
             val targetIds = permitted.mapTo(HashSet()) { it.id }
-            val streamed = remoteActivity(gateways, permitted, open)
             val statuses = streamed.statuses.toMutableMap()
             local.statuses.filterKeys { it.substringBefore('/') in targetIds }.forEach { (key, status) ->
                 val remoteNeedsAttention = statuses[key]?.status == TurnStatus.NEEDS_ATTENTION
@@ -131,6 +136,13 @@ internal class TurnStatusCatalog(
 
     val statuses: StateFlow<Map<String, TurnActivity>> =
         activity.map { it.statuses }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
+
+    /**
+     * What the gateways report, never this app's own runtimes: a chat reads it beside its runtime,
+     * so a runtime stuck on a turn cannot confirm itself through [statuses].
+     */
+    val gatewayStatuses: StateFlow<Map<String, TurnActivity>> =
+        streamedActivity.map { it.statuses }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
     private fun remoteActivity(
         gateways: Map<String, RemoteActivity>,

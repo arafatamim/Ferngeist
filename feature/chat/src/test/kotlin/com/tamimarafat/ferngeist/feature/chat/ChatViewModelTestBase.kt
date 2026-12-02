@@ -203,11 +203,13 @@ internal fun readySnapshot(
     messages: List<ChatMessage> = emptyList(),
     isStreaming: Boolean = false,
     dropsRepeatPrompts: Boolean? = false,
+    turnRunning: Boolean = isStreaming,
 ): ChatSessionSnapshot =
     ChatSessionSnapshot(
         loadState = ChatLoadState.READY,
         messages = messages,
         isStreaming = isStreaming,
+        turnRunning = turnRunning,
         configOptions = emptyList(),
         availableCommands = emptyList(),
         commandsAdvertised = false,

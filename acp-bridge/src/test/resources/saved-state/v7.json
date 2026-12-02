@@ -317,5 +317,6 @@
   "openReplyId": null,
   "turnDurationMs": null,
   "epoch": "ep-1",
-  "lastSeq": 10
+  "lastSeq": 10,
+  "turnUnresolved": false
 }

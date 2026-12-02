@@ -4,6 +4,7 @@ import com.agentclientprotocol.model.ContentBlock
 import com.tamimarafat.ferngeist.core.model.ChatElicitationRequest
 import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.TurnStatus
+import com.tamimarafat.ferngeist.core.model.content
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -34,6 +35,28 @@ class SessionTurnStatusTest {
             runtime.beginAttach()
             runtime.settleAttach(turnRunning = false)
             assertNull(runtime.snapshot.value.turnStatusSince)
+        }
+
+    @Test
+    fun `an attach that finds the turn running reopens it into the same reply`() =
+        runTest {
+            val runtime = runtime()
+            runtime.onLocalPromptStarted("go", emptyList(), emptyList())
+            runtime.onEvent(AppSessionEvent.AgentMessage(contentBlock = ContentBlock.Text("partial")))
+            runtime.onEvent(AppSessionEvent.TurnComplete(AppSessionEvent.STOP_REASON_DROPPED), closesPrompt = true)
+
+            runtime.beginAttach()
+            runtime.settleAttach(turnRunning = true)
+
+            val reopened = runtime.snapshot.value
+            assertTrue(reopened.isStreaming)
+            assertEquals(TurnStatus.WORKING, reopened.turnStatus)
+            assertTrue(reopened.messages.last().isStreaming)
+            runtime.onEvent(AppSessionEvent.AgentMessage(contentBlock = ContentBlock.Text(" more")))
+            val replies =
+                runtime.snapshot.value.messages
+                    .dropWhile { it.role == ChatMessage.Role.USER }
+            assertEquals(listOf("partial more"), replies.map { it.content })
         }
 
     private fun runtime() = SessionRuntime(sessionId = "ses_status")

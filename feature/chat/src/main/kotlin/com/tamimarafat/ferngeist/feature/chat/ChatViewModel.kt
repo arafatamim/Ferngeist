@@ -169,6 +169,8 @@ class ChatViewModel
                                     markdownDocuments = emptyMap(),
                                     isLoading = true,
                                     isStreaming = false,
+                                    turnUnresolved = false,
+                                    turnRunning = false,
                                     isSessionReady = false,
                                     error = null,
                                 )
@@ -184,6 +186,7 @@ class ChatViewModel
                                 copy(
                                     isLoading = false,
                                     isSessionReady = true,
+                                    stopRequested = false,
                                     error = null,
                                 )
                             }
@@ -194,6 +197,8 @@ class ChatViewModel
                                 copy(
                                     isLoading = false,
                                     isSessionReady = false,
+                                    turnUnresolved = false,
+                                    turnRunning = turnRunning && (!turnUnresolved || isStreaming),
                                     error = message,
                                 )
                             }
@@ -220,6 +225,13 @@ class ChatViewModel
 
                         override suspend fun onModelUpdated() {
                             emitEffect(ChatEffect.ShowMessage("Model updated"))
+                        }
+
+                        override val stopRequested: Boolean
+                            get() = state.value.stopRequested
+
+                        override suspend fun onStopSent() {
+                            updateState { copy(stopRequested = turnRunning && isSessionReady) }
                         }
 
                         override suspend fun onCapabilitiesChanged(capabilities: ChatAgentCapabilities) {
@@ -437,12 +449,7 @@ class ChatViewModel
                                 } else {
                                     false
                                 },
-                            isStreaming =
-                                if (connectionState is ChatConnectionState.Connected) {
-                                    isStreaming
-                                } else {
-                                    false
-                                },
+                            stopRequested = false,
                         )
                     }
                 }
@@ -807,6 +814,8 @@ private fun ChatState.withSnapshot(
         pendingElicitations = snapshot.pendingElicitations,
         dropsRepeatPrompts = snapshot.dropsRepeatPrompts,
         turnUnresolved = snapshot.turnUnresolved,
+        turnRunning = snapshot.turnRunning,
+        stopRequested = stopRequested && snapshot.turnRunning,
         isLoading =
             !loadErrorStands &&
                 (

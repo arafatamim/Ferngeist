@@ -8,6 +8,7 @@ import com.tamimarafat.ferngeist.acp.bridge.connection.gateway.LaunchRepositorie
 import com.tamimarafat.ferngeist.acp.bridge.connection.testHttpClient
 import com.tamimarafat.ferngeist.acp.bridge.hub.ChatConnectionSurface
 import com.tamimarafat.ferngeist.acp.bridge.hub.ChatRegistration
+import com.tamimarafat.ferngeist.acp.bridge.session.SessionLoadState
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionSnapshot
 import com.tamimarafat.ferngeist.core.model.ChatFileContents
 import com.tamimarafat.ferngeist.core.model.GatewayAgentBinding
@@ -16,6 +17,8 @@ import com.tamimarafat.ferngeist.core.model.GatewayWorkspaceConnection
 import com.tamimarafat.ferngeist.core.model.LaunchableTarget
 import com.tamimarafat.ferngeist.core.model.NEW_SESSION_ARG
 import com.tamimarafat.ferngeist.core.model.PromptExtras
+import com.tamimarafat.ferngeist.core.model.TurnActivity
+import com.tamimarafat.ferngeist.core.model.TurnStatus
 import com.tamimarafat.ferngeist.core.model.artifact.ChatArtifactMetadata
 import com.tamimarafat.ferngeist.core.model.git.ProjectGitTarget
 import com.tamimarafat.ferngeist.core.model.repository.GatewaySourceRepository
@@ -44,6 +47,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -72,6 +76,9 @@ class AcpChatSessionFacadeTest {
     private class RecordingSurface : ChatConnectionSurface {
         val abandoned = mutableListOf<AcpConnection>()
 
+        /** What the hub restored for the chat from before the process died. */
+        var saved: SessionSnapshot? = null
+
         override fun acquireChatManager(serverId: String): AcpConnection = TODO("unused in facade attendance tests")
 
         override fun abandon(manager: AcpConnection) {
@@ -85,7 +92,7 @@ class AcpChatSessionFacadeTest {
         override suspend fun lastSnapshot(
             serverId: String,
             sessionId: String,
-        ): SessionSnapshot? = null
+        ): SessionSnapshot? = saved
 
         override fun register(
             serverId: String,
@@ -390,6 +397,7 @@ class AcpChatSessionFacadeTest {
                 ),
             opening = ChatOpening(serverId = "srv", sessionId = "__new__", cwd = "/work"),
             hub = surface,
+            gatewayTurns = MutableStateFlow(emptyMap()),
         )
 
     /** A facade whose session is created and authenticated over [transport]'s SDK wire. */
@@ -411,6 +419,33 @@ class AcpChatSessionFacadeTest {
         assertNotNull(facade.sessionSnapshot.value)
         return facade
     }
+
+    @Test
+    fun `a turn the gateway still runs paints as running over an idle restored chat`() =
+        runTest {
+            val surface = RecordingSurface().apply { saved = SessionSnapshot("s1", loadState = SessionLoadState.READY) }
+            val gatewayTurns = MutableStateFlow(mapOf("srv/s1" to TurnActivity(TurnStatus.WORKING)))
+            val facade =
+                AcpChatSessionFacade(
+                    scope = backgroundScope,
+                    connectionManager = newManager(backgroundScope),
+                    repositories = LaunchRepositories(FakeGatewayRepo(), FakeGatewaySources(), FakeLaunchableTargets()),
+                    opening = ChatOpening(serverId = "srv", sessionId = "s1", cwd = "/work"),
+                    hub = surface,
+                    gatewayTurns = gatewayTurns,
+                )
+
+            assertTrue(facade.cachedSnapshot()!!.turnRunning)
+            surface.saved = checkNotNull(surface.saved).copy(turnUnresolved = true)
+            assertFalse("the gateway confirmed it", checkNotNull(facade.cachedSnapshot()).turnUnresolved)
+            gatewayTurns.value = emptyMap()
+            assertTrue("the cache alone cannot confirm it", checkNotNull(facade.cachedSnapshot()).turnUnresolved)
+            surface.saved = checkNotNull(surface.saved).copy(turnUnresolved = false)
+            gatewayTurns.value = mapOf("srv/s1" to TurnActivity(TurnStatus.FINISHED))
+            assertFalse(facade.cachedSnapshot()!!.turnRunning)
+            gatewayTurns.value = mapOf("srv/other" to TurnActivity(TurnStatus.WORKING))
+            assertFalse("another chat's turn is not this one's", facade.cachedSnapshot()!!.turnRunning)
+        }
 
     @Test
     fun `invalid prompt response surfaces the agent message with a useful classification`() =
@@ -586,6 +621,7 @@ class AcpChatSessionFacadeTest {
                     repositories = LaunchRepositories(repo, FakeGatewaySources(), targets),
                     opening = ChatOpening(serverId = "srv", sessionId = "s1", cwd = "/work"),
                     hub = RecordingSurface(),
+                    gatewayTurns = MutableStateFlow(emptyMap()),
                 )
             val failures = mutableListOf<String>()
             val collector = backgroundScope.launch { facade.loadFailed.collect { failures += it } }
@@ -612,6 +648,7 @@ class AcpChatSessionFacadeTest {
                     repositories = LaunchRepositories(repo, FakeGatewaySources(), targets),
                     opening = ChatOpening(serverId = "srv", sessionId = NEW_SESSION_ARG, cwd = "/work"),
                     hub = RecordingSurface(),
+                    gatewayTurns = MutableStateFlow(emptyMap()),
                 )
 
             backgroundScope.launch { facade.loadSession() }

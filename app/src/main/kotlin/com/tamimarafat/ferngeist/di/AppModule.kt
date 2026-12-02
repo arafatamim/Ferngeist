@@ -6,9 +6,11 @@ import androidx.room.Room
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.tamimarafat.ferngeist.AppForegroundState
+import com.tamimarafat.ferngeist.acp.bridge.catalog.project.ProjectCatalog
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpNetwork
 import com.tamimarafat.ferngeist.acp.bridge.connection.AndroidConnectivityObserver
 import com.tamimarafat.ferngeist.acp.bridge.connection.ConnectivityObserver
+import com.tamimarafat.ferngeist.acp.bridge.connection.gateway.LaunchRepositories
 import com.tamimarafat.ferngeist.acp.bridge.facade.AcpChatSessionFacadeFactory
 import com.tamimarafat.ferngeist.acp.bridge.facade.GatewayProjectGitReaderFactory
 import com.tamimarafat.ferngeist.acp.bridge.hub.ChatConnectionHub
@@ -19,7 +21,6 @@ import com.tamimarafat.ferngeist.core.common.blob.BlobCache
 import com.tamimarafat.ferngeist.core.model.ChatSessionFacadeFactory
 import com.tamimarafat.ferngeist.core.model.git.ProjectGitReaderFactory
 import com.tamimarafat.ferngeist.core.model.repository.GatewaySourceRepository
-import com.tamimarafat.ferngeist.core.model.repository.LaunchableTargetRepository
 import com.tamimarafat.ferngeist.data.database.FerngeistDatabase
 import com.tamimarafat.ferngeist.data.database.crypto.CredentialEncryptor
 import com.tamimarafat.ferngeist.data.database.migration14To15
@@ -160,18 +161,14 @@ object AppModule {
     @Provides
     @Singleton
     fun provideChatSessionFacadeFactory(
-        launchableTargetRepository: LaunchableTargetRepository,
-        gatewaySourceRepository: GatewaySourceRepository,
-        gatewayRepository: GatewayRepository,
+        repositories: LaunchRepositories,
         hub: ChatConnectionHub,
-        @IoDispatcher ioDispatcher: CoroutineDispatcher,
+        projectCatalog: ProjectCatalog,
     ): ChatSessionFacadeFactory =
         AcpChatSessionFacadeFactory(
             hub = hub,
-            launchableTargetRepository = launchableTargetRepository,
-            gatewaySourceRepository = gatewaySourceRepository,
-            gatewayRepository = gatewayRepository,
-            ioDispatcher = ioDispatcher,
+            gatewayTurns = projectCatalog.gatewayTurnStatuses,
+            repositories = repositories,
         )
 
     /** Keeps every paired gateway subscribed to this device's Web Push notifications. */

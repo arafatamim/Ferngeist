@@ -251,7 +251,7 @@ internal fun ChatComposerBar(
     // Stop is destructive, so it never takes the FAB: it sits in the toolbar. The expanded
     // composer keeps send primary for every agent mid-turn: the prompt queues and either steers
     // into the running turn or waits for it to end.
-    val queueing = showStopAction
+    val queueing = state.turnRunning
     val inlineHint =
         mentionState.inlineHint(messageText.text, messageText.selection)
             ?: activeCommandInputHint(messageText.text, state.availableCommands)?.let { "[$it]" }

@@ -4,13 +4,10 @@ import com.tamimarafat.ferngeist.acp.bridge.connection.gateway.LaunchRepositorie
 import com.tamimarafat.ferngeist.acp.bridge.hub.ChatConnectionSurface
 import com.tamimarafat.ferngeist.core.model.ChatSessionFacade
 import com.tamimarafat.ferngeist.core.model.ChatSessionFacadeFactory
+import com.tamimarafat.ferngeist.core.model.TurnActivity
 import com.tamimarafat.ferngeist.core.model.chatIdFor
-import com.tamimarafat.ferngeist.core.model.repository.GatewaySourceRepository
-import com.tamimarafat.ferngeist.core.model.repository.LaunchableTargetRepository
-import com.tamimarafat.ferngeist.gateway.GatewayRepository
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * ACP-backed implementation of [ChatSessionFacadeFactory].
@@ -26,19 +23,10 @@ import kotlinx.coroutines.Dispatchers
  */
 class AcpChatSessionFacadeFactory(
     private val hub: ChatConnectionSurface,
-    launchableTargetRepository: LaunchableTargetRepository,
-    gatewaySourceRepository: GatewaySourceRepository,
-    gatewayRepository: GatewayRepository,
-    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /** See [com.tamimarafat.ferngeist.acp.bridge.catalog.project.ProjectCatalog.gatewayTurnStatuses]. */
+    private val gatewayTurns: StateFlow<Map<String, TurnActivity>>,
+    private val repositories: LaunchRepositories,
 ) : ChatSessionFacadeFactory {
-    private val repositories =
-        LaunchRepositories(
-            gatewayRepository = gatewayRepository,
-            gatewaySourceRepository = gatewaySourceRepository,
-            launchableTargetRepository = launchableTargetRepository,
-            ioDispatcher = ioDispatcher,
-        )
-
     override fun create(
         scope: CoroutineScope,
         serverId: String,
@@ -55,6 +43,7 @@ class AcpChatSessionFacadeFactory(
             opening =
                 ChatOpening(serverId = serverId, sessionId = sessionId, cwd = cwd),
             hub = hub,
+            gatewayTurns = gatewayTurns,
         )
     }
 }

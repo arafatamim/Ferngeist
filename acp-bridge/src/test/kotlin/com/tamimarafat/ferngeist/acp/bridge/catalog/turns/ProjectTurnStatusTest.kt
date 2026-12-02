@@ -9,6 +9,7 @@ import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionRuntime
 import com.tamimarafat.ferngeist.core.model.SessionSummary
 import com.tamimarafat.ferngeist.core.model.TurnStatus
+import com.tamimarafat.ferngeist.core.model.chatIdFor
 import com.tamimarafat.ferngeist.core.model.launchConsentKey
 import com.tamimarafat.ferngeist.gateway.turns.GatewayTurnStream
 import com.tamimarafat.ferngeist.gateway.turns.GatewayTurnStreamFrame
@@ -35,6 +36,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
@@ -190,6 +192,25 @@ class ProjectTurnStatusTest : ProjectCatalogFixture() {
             val row = catalog.homeSessions.first().single()
             assertTrue(requireNotNull(row.summary.updatedAt) > started)
             assertEquals(TurnStatus.WORKING, row.activity.status)
+        }
+
+    @Test
+    fun `a chat's own running turn is not reported back to it as the gateway's`() =
+        runTest {
+            val hub = newHub()
+            val runtime = SessionRuntime(sessionId = "prompt")
+            hub.registerChat(serverId = claude.id, sessionId = "prompt", snapshot = runtime.snapshot)
+            val (catalog, frames) = streaming(hub = hub)
+            val key = chatIdFor(claude.id, "prompt")
+
+            runtime.onLocalPromptStarted("go", emptyList(), emptyList())
+            runCurrent()
+            assertEquals(TurnStatus.WORKING, catalog.turnStatuses.value[key]?.status)
+            assertNull("only the gateway's stream speaks for the gateway", catalog.gatewayTurnStatuses.value[key])
+
+            frames.send(snapshotFrame(gatewayTurn("claude", "prompt", "running")))
+            runCurrent()
+            assertEquals(TurnStatus.WORKING, catalog.gatewayTurnStatuses.value[key]?.status)
         }
 
     @Test

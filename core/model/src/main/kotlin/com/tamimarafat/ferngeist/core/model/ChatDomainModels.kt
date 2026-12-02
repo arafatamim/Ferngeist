@@ -362,10 +362,15 @@ data class ChatSessionSnapshot(
     /** The last attach missed updates the agent cannot replay: the transcript may have a hole. */
     val historyGap: Boolean = false,
     /**
-     * The last turn's stream dropped under this client, so the agent may still be running it; cleared
-     * once a reattach settles what became of it.
+     * The last turn may still be running after this client lost its stream. This flag marks
+     * uncertainty until a reattach settles the turn or the gateway confirms it is active.
      */
     val turnUnresolved: Boolean = false,
+    /**
+     * A turn runs for this chat, as far as anyone knows: this client streams it, its stream dropped
+     * unresolved, or the gateway that holds the prompt reports it. What the chat waits on and stops.
+     */
+    val turnRunning: Boolean = false,
 )
 
 /**
@@ -556,8 +561,8 @@ interface ChatSessionInteraction {
         extras: PromptExtras = PromptExtras(),
     ): Boolean
 
-    /** Requests a streaming cancel from the transport. */
-    suspend fun cancelStreaming()
+    /** Requests a streaming cancel from the transport; true once it went out, so the turn is stopping. */
+    suspend fun cancelStreaming(): Boolean
 
     /** Steers a prompt, including audio and resource links, into the running turn. */
     suspend fun steerMessage(

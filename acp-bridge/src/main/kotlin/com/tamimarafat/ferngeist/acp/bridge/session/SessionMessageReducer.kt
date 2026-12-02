@@ -131,6 +131,16 @@ object SessionMessageReducer {
                 ReducerResult(messages = messages, toolCallIndex = toolCallIndex)
         }
 
+    /**
+     * Reopens the reply a turn the gateway still runs goes on writing: the trailing assistant
+     * message, which the drop or the load closed, or a new one after the user's prompt.
+     */
+    fun reopenTrailingReply(messages: List<ChatMessage>): List<ChatMessage> {
+        val last = messages.lastOrNull()
+        if (last?.role != ChatMessage.Role.ASSISTANT) return startStreaming(messages)
+        return messages.dropLast(1) + last.copy(isStreaming = true)
+    }
+
     fun startStreaming(messages: List<ChatMessage>): List<ChatMessage> {
         // Idempotent: avoid stacking placeholder bubbles when called repeatedly
         if (messages.isNotEmpty() &&

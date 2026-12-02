@@ -81,9 +81,26 @@ internal fun CatchUpCursor.toResumeMeta(): JsonObject =
         }
     }
 
+/** The gateway's catch-up block in an attach reply's `_meta`; null in an agent's own reply. */
+private fun catchUpBlock(meta: JsonElement?): JsonObject? = (meta as? JsonObject)?.get(CATCH_UP_KEY) as? JsonObject
+
+/**
+ * Whether the gateway still runs a turn, by a plain load or resume reply's `_meta`; null when the
+ * reply has no gateway block (a direct agent, or a gateway too old to say).
+ */
+internal fun replyTurnActive(meta: JsonElement?): Boolean? =
+    catchUpBlock(meta)?.get("turnActive")?.jsonPrimitive?.booleanOrNull
+
+/** This factory, also handing each attach reply's `_meta` to [onReply]: the SDK passes the reply only here. */
+internal fun ClientOperationsFactory.readingReplyMeta(onReply: (JsonElement?) -> Unit): ClientOperationsFactory =
+    ClientOperationsFactory { id, response ->
+        onReply(response._meta)
+        createClientOperations(id, response)
+    }
+
 /** The catch-up block of a resume reply's `_meta`; an agent's own reply has none, which is a gap. */
 private fun parseCatchUpReply(meta: JsonElement?): CatchUpReply {
-    val block = (meta as? JsonObject)?.get(CATCH_UP_KEY) as? JsonObject
+    val block = catchUpBlock(meta)
     return CatchUpReply(
         epoch = block?.get("epoch")?.jsonPrimitive?.contentOrNull,
         turnActive = block?.get("turnActive")?.jsonPrimitive?.booleanOrNull == true,
@@ -142,12 +159,7 @@ private suspend fun Client.resumeCatchingUp(
     log: (String) -> Unit,
 ): CaughtUp? {
     var replyMeta: JsonElement? = null
-    // The SDK hands the reply only to the operations factory, so it is read there.
-    val readingReply =
-        ClientOperationsFactory { id, response ->
-            replyMeta = response._meta
-            operationsFactory.createClientOperations(id, response)
-        }
+    val readingReply = operationsFactory.readingReplyMeta { replyMeta = it }
     val parameters = SessionCreationParameters(cwd = cwd, mcpServers = emptyList(), _meta = cursor.toResumeMeta())
     return runCatching { resumeSession(SessionId(sessionId), parameters, readingReply) }
         .onFailure { error ->

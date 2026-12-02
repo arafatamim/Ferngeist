@@ -54,6 +54,8 @@ internal data class SavedSessionState(
     val turnDurationMs: Long?,
     val epoch: String?,
     val lastSeq: Long,
+    // Defaulted: a file saved before this field existed still reads, so the version stays.
+    val turnUnresolved: Boolean = false,
 )
 
 // Defaults are encoded: ids and timestamps default to fresh values on decode.
@@ -96,10 +98,12 @@ private fun RuntimeData.toSaved() =
         turnDurationMs = turnDurationMs,
         epoch = epoch,
         lastSeq = lastSeq,
+        turnUnresolved = turnUnresolved,
     )
 
 // A permission prompt is dropped: its request died with the process, and the gateway re-sends
-// the ones still open.
+// the ones still open. A turn saved streaming is unresolved: the process that ran it died, and
+// only an attach can tell whether the agent still does.
 private fun SavedSessionState.toRuntimeData() =
     RuntimeData(
         messages = messages.map { it.withoutPermissionPrompts() },
@@ -120,6 +124,7 @@ private fun SavedSessionState.toRuntimeData() =
         turnDurationMs = turnDurationMs,
         epoch = epoch,
         lastSeq = lastSeq,
+        turnUnresolved = turnUnresolved || isStreaming,
     )
 
 private fun ChatMessage.withoutPermissionPrompts(): ChatMessage {

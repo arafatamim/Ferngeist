@@ -63,7 +63,7 @@ class SessionCancelledTurnTest {
 
             runtime.beginAttach()
             // What a failed attach settles with (SessionGateway.attachLocked's finally).
-            runtime.settleAttach(turnRunning = true)
+            runtime.settleAttach(turnRunning = null)
 
             assertEquals(
                 "a reconnect that never lands must not keep the turn live",

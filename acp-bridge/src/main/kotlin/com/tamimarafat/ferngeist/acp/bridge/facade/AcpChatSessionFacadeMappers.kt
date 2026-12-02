@@ -67,7 +67,11 @@ internal fun mapCapabilities(caps: AgentCapabilities): ChatAgentCapabilities =
         supportsSteering = caps.supportsSteering(),
     )
 
-internal fun mapSnapshot(snapshot: SessionSnapshot): ChatSessionSnapshot =
+/** [gatewayTurnActive]: the gateway holding this chat's prompt reports a turn running. */
+internal fun mapSnapshot(
+    snapshot: SessionSnapshot,
+    gatewayTurnActive: Boolean = false,
+): ChatSessionSnapshot =
     ChatSessionSnapshot(
         loadState = mapLoadState(snapshot.loadState),
         messages = snapshot.messages,
@@ -83,7 +87,8 @@ internal fun mapSnapshot(snapshot: SessionSnapshot): ChatSessionSnapshot =
         pendingElicitations = snapshot.pendingElicitations,
         dropsRepeatPrompts = snapshot.dropsRepeatPrompts,
         historyGap = snapshot.historyGap,
-        turnUnresolved = snapshot.turnUnresolved,
+        turnUnresolved = snapshot.turnUnresolved && !gatewayTurnActive,
+        turnRunning = snapshot.isStreaming || snapshot.turnUnresolved || gatewayTurnActive,
         usage =
             snapshot.usage?.let {
                 UsageState(

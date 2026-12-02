@@ -37,6 +37,13 @@ data class ChatState(
     val awaitingHydration: Boolean = false,
     /** See [com.tamimarafat.ferngeist.core.model.ChatSessionSnapshot.turnUnresolved]. */
     val turnUnresolved: Boolean = false,
+    /** See [com.tamimarafat.ferngeist.core.model.ChatSessionSnapshot.turnRunning]. */
+    val turnRunning: Boolean = false,
+    /**
+     * A stop reached the agent and the turn has yet to end: the stop action is spent. Cleared when
+     * the turn ends, the connection changes or an attach settles, so a stop is never lost for good.
+     */
+    val stopRequested: Boolean = false,
     /** See [com.tamimarafat.ferngeist.core.model.ChatSessionSnapshot.dropsRepeatPrompts]. */
     val dropsRepeatPrompts: Boolean? = false,
     val connectionState: ChatConnectionState = ChatConnectionState.Disconnected,
@@ -76,3 +83,10 @@ data class ChatState(
     /** The agent's display name: the initial its mark falls back to when it has no logo. */
     val agentName: String? = null,
 )
+
+/**
+ * A stop can reach the agent: offline the turn still shows as running, since the agent may be,
+ * but a stop needs an attached session to carry it.
+ */
+internal val ChatState.canStop: Boolean
+    get() = turnRunning && !stopRequested && isSessionReady

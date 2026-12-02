@@ -225,9 +225,11 @@ class SessionBridge(
         return outcome
     }
 
-    override suspend fun cancel() {
-        connectionManager?.sessions?.cancelSession(sessionId)
-        runtime.onLocalCancel()
+    override suspend fun cancel(): Boolean {
+        // Nothing was asked of the agent without an attached session, so the turn is not stopping.
+        val sent = connectionManager?.sessions?.cancelSession(sessionId) == true
+        if (sent) runtime.onLocalCancel()
+        return sent
     }
 
     /**

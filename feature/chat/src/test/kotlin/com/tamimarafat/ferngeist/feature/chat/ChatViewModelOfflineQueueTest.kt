@@ -815,8 +815,9 @@ private class CancellingFacade : TestFacade() {
         return true
     }
 
-    override suspend fun cancelStreaming() {
+    override suspend fun cancelStreaming(): Boolean {
         cancels++
+        return true
     }
 }
 

@@ -13,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 
 /**
  * Thin adapter that wraps [ChatSessionFacade] and exposes a callback-based
@@ -51,7 +52,14 @@ internal class ChatSessionCoordinator(
 
         /** Updates UI capability flags (images, embedded context, etc.). */
         suspend fun onCapabilitiesChanged(capabilities: ChatAgentCapabilities)
+
+        val stopRequested: Boolean
+
+        /** A stop reached the agent: the turn is stopping, so the stop is spent until it ends. */
+        suspend fun onStopSent()
     }
+
+    private val stopMutex = Mutex()
 
     init {
         // Connection state -> facade recovery decisions (StateFlow)
@@ -155,9 +163,14 @@ internal class ChatSessionCoordinator(
         facade.reconnect()
     }
 
-    /** Requests a streaming cancellation. */
+    /** Requests a streaming cancellation; one that did not go out leaves the stop available. */
     suspend fun cancelStreaming() {
-        facade.cancelStreaming()
+        if (!stopMutex.tryLock()) return
+        try {
+            if (!callbacks.stopRequested && facade.cancelStreaming()) callbacks.onStopSent()
+        } finally {
+            stopMutex.unlock()
+        }
     }
 
     /** Updates a session configuration option. */

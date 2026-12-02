@@ -166,8 +166,9 @@ open class FakeChatSessionFacade(
         return false
     }
 
-    override suspend fun cancelStreaming() {
+    override suspend fun cancelStreaming(): Boolean {
         emitOperationError()
+        return false
     }
 
     override suspend fun setConfigOption(

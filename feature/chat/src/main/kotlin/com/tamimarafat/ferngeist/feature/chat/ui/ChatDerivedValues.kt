@@ -22,6 +22,7 @@ import com.tamimarafat.ferngeist.core.model.displayValueLabel
 import com.tamimarafat.ferngeist.feature.chat.ChatScrollSnapshot
 import com.tamimarafat.ferngeist.feature.chat.ChatState
 import com.tamimarafat.ferngeist.feature.chat.R
+import com.tamimarafat.ferngeist.feature.chat.canStop
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.selectOptionFor
 import com.tamimarafat.ferngeist.feature.chat.ui.scroll.ChatScrollHandle
 import com.tamimarafat.ferngeist.feature.chat.ui.scroll.rememberChatScrollState
@@ -207,8 +208,8 @@ private fun rememberChatConfigDerived(
 
     // --- Streaming / stop flags ---
     val hasStreamingBubble = state.messages.lastOrNull()?.isStreaming == true
-    val activelyStreaming = state.isStreaming || hasStreamingBubble
-    val showStopAction = state.isStreaming && hasStreamingBubble
+    val activelyStreaming = state.turnRunning || hasStreamingBubble
+    val showStopAction = state.canStop
 
     // --- Composer mode button ---
     val showModeButton = modeOption != null

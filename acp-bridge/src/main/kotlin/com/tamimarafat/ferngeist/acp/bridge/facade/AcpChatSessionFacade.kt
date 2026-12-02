@@ -2,6 +2,7 @@ package com.tamimarafat.ferngeist.acp.bridge.facade
 
 import com.agentclientprotocol.model.AgentCapabilities
 import com.agentclientprotocol.model.ToolCallContent
+import com.tamimarafat.ferngeist.acp.bridge.catalog.turns.activeTurnStatuses
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpAuthChallenge
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpConnection
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpConnectionConfig
@@ -41,7 +42,9 @@ import com.tamimarafat.ferngeist.core.model.LaunchableTarget
 import com.tamimarafat.ferngeist.core.model.NEW_SESSION_ARG
 import com.tamimarafat.ferngeist.core.model.PromptExtras
 import com.tamimarafat.ferngeist.core.model.SteerOutcome
+import com.tamimarafat.ferngeist.core.model.TurnActivity
 import com.tamimarafat.ferngeist.core.model.artifact.ChatArtifactReader
+import com.tamimarafat.ferngeist.core.model.chatIdFor
 import com.tamimarafat.ferngeist.gateway.GatewayCredentialExpiredException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -51,11 +54,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
+
+/** How long a chat's session load or attach may take before it is reported failed. */
+private const val SESSION_LOAD_TIMEOUT_MS = 60_000L
 
 /** The session a chat opens with: which server and session, and where it runs. */
 data class ChatOpening(
@@ -83,7 +91,8 @@ class AcpChatSessionFacade(
     private val repositories: LaunchRepositories,
     private val opening: ChatOpening,
     private val hub: ChatConnectionSurface,
-    private val sessionLoadTimeoutMs: Long = 60_000L,
+    /** The gateways' own turn status by chat id, without this app's runtimes; see [mapSnapshot]. */
+    private val gatewayTurns: StateFlow<Map<String, TurnActivity>>,
 ) : ChatSessionFacade {
     private val serverId: String = opening.serverId
     private val initialSessionId: String = opening.sessionId
@@ -111,18 +120,22 @@ class AcpChatSessionFacade(
     override val sessionSnapshot: StateFlow<ChatSessionSnapshot?> = _sessionSnapshot.asStateFlow()
 
     // Paint cache: the chat's runtime in the hub, restored from what it saved before the process
-    // died. A cached paint is history, never live state: a stale streaming flag is cleared. The
-    // live bridge republishes its true snapshot on reattach, so a real in-flight turn re-arms it
-    // at once, while a turn whose owner died can never strand the UI on STOP.
+    // died. A cached paint is history, never live state: a stale streaming flag is cleared, while a
+    // turn the process died in stays unresolved until the attach settles it. The live bridge
+    // republishes its true snapshot on reattach, so a real in-flight turn re-arms it at once, while
+    // a turn whose owner died can never strand the UI on STOP.
     override suspend fun cachedSnapshot(): ChatSessionSnapshot? =
         hub.lastSnapshot(serverId, initialSessionId)?.let { saved ->
-            mapSnapshot(saved).let { paint ->
+            mapSnapshot(saved, gatewayTurnActive(initialSessionId)).let { paint ->
                 paint.copy(
                     isStreaming = false,
                     messages = paint.messages.map { if (it.isStreaming) it.copy(isStreaming = false) else it },
                 )
             }
         }
+
+    private fun gatewayTurnActive(sessionId: String): Boolean =
+        gatewayTurns.value[chatIdFor(serverId, sessionId)]?.status in activeTurnStatuses
 
     private val _agentCapabilities =
         MutableStateFlow(ChatAgentCapabilities())
@@ -176,7 +189,7 @@ class AcpChatSessionFacade(
         SessionLoadCoordinator(
             connectionManager = connectionManager,
             opening = opening,
-            sessionLoadTimeoutMs = sessionLoadTimeoutMs,
+            sessionLoadTimeoutMs = SESSION_LOAD_TIMEOUT_MS,
             currentCapabilitiesProvider = { currentAcpCapabilities ?: connectionManager.agentCapabilities.value },
             onAttachBridge = ::attachSessionBridge,
             onSessionReady = { _sessionReady.emit(Unit) },
@@ -218,7 +231,7 @@ class AcpChatSessionFacade(
      * 2. Tries [AcpConnection.sessions] for an already-open bridge.
      * 3. If the agent advertises `session/load`, calls
      *    [com.tamimarafat.ferngeist.acp.bridge.connection.SessionGateway.attachSession]
-     *    with a [sessionLoadTimeoutMs] deadline.
+     *    with a [SESSION_LOAD_TIMEOUT_MS] deadline.
      *
      * A failure is reported as-is: the gateway owns session recovery, so there is
      * no fresh-session fallback here.
@@ -417,18 +430,15 @@ class AcpChatSessionFacade(
         extras: PromptExtras,
     ): SteerOutcome = sessionBridge?.steer(text, images, files, clientId, extras) ?: SteerOutcome.NOT_CONSUMED
 
-    /** Cancels the current streaming turn. */
-    override suspend fun cancelStreaming() {
-        val bridge = sessionBridge
-        if (bridge == null) {
-            _operationError.emit(
-                ChatOperationError("Session is not ready. Please retry in a moment.", false),
-            )
-            return
+    /** Cancels the current streaming turn; true once `session/cancel` went out. */
+    override suspend fun cancelStreaming(): Boolean {
+        val sent = sessionBridge?.let { bridge -> runCatching { bridge.cancel() } }
+        when {
+            sent == null || sent.getOrNull() == false ->
+                _operationError.emit(ChatOperationError("Session is not ready. Please retry in a moment.", false))
+            sent.isFailure -> _operationError.emit(ChatOperationError("Failed to cancel the current turn", false))
         }
-        if (runCatching { bridge.cancel() }.isFailure) {
-            _operationError.emit(ChatOperationError("Failed to cancel the current turn", false))
-        }
+        return sent?.getOrNull() == true
     }
 
     /**
@@ -776,7 +786,10 @@ class AcpChatSessionFacade(
         bridgeObserverJobs =
             listOf(
                 scope.launch {
-                    bridge.snapshot.collect { snapshot -> _sessionSnapshot.value = mapSnapshot(snapshot) }
+                    val chatId = chatIdFor(serverId, bridge.sessionId)
+                    val gatewayRunning =
+                        gatewayTurns.map { it[chatId]?.status in activeTurnStatuses }.distinctUntilChanged()
+                    combine(bridge.snapshot, gatewayRunning, ::mapSnapshot).collect { _sessionSnapshot.value = it }
                 },
                 scope.launch {
                     bridge.modelSelectionEvents.collect { event ->
