@@ -1,5 +1,6 @@
 package com.tamimarafat.ferngeist.feature.chat.deps
 
+import com.tamimarafat.ferngeist.core.common.blob.BlobCache
 import com.tamimarafat.ferngeist.core.model.repository.ChatCatalog
 import com.tamimarafat.ferngeist.core.model.repository.ChatListings
 import com.tamimarafat.ferngeist.core.model.repository.LaunchableTargetRepository
@@ -33,4 +34,5 @@ data class ChatLocalStores
         val recentSelections: RecentSelectionStore,
         val phoneTurns: PhoneTurnClock,
         val artifactCache: ArtifactCache,
+        val blobCache: BlobCache,
     )

@@ -13,6 +13,8 @@ import java.util.concurrent.TimeUnit
 class BlobCache(
     private val root: File,
 ) : EmbeddedBlobStore {
+    private val lock = Any()
+
     /** Writes a complete blob and returns its opaque key, or null when it exceeds the budget. */
     override fun put(base64: String): String? =
         synchronized(lock) {
@@ -38,22 +40,24 @@ class BlobCache(
         block: (File) -> T,
     ): T? =
         synchronized(lock) {
-            prune()
-            if (!keyPattern.matches(key)) return@synchronized null
-            val file = File(root, key)
-            if (!file.isFile) return@synchronized null
+            val file = availableFile(key) ?: return@synchronized null
             file.setLastModified(System.currentTimeMillis())
             block(file)
         }
 
-    fun contains(key: String): Boolean =
-        synchronized(lock) {
-            prune()
-            keyPattern.matches(key) && File(root, key).isFile
-        }
+    fun contains(key: String): Boolean = synchronized(lock) { availableFile(key) != null }
 
     /** Removes expired or over-budget entries even when no transcript is opened. */
-    override fun clean() = synchronized(lock) { prune() }
+    fun clean() = synchronized(lock) { prune() }
+
+    private fun availableFile(key: String): File? {
+        if (!keyPattern.matches(key)) return null
+        val file = File(root, key)
+        if (!file.isFile) return null
+        if (file.lastModified() >= System.currentTimeMillis() - maxAgeMs) return file
+        file.delete()
+        return null
+    }
 
     private fun decode(
         base64: String,
@@ -104,7 +108,6 @@ class BlobCache(
         const val MAX_ENCODED_LENGTH =
             ((BLOB_CACHE_BUDGET_BYTES + BINARY_GROUP_SIZE - 1) / BINARY_GROUP_SIZE) * BASE64_GROUP_SIZE
         val maxAgeMs = TimeUnit.DAYS.toMillis(14)
-        val lock = Any()
         val keyPattern = Regex("[0-9a-f-]{36}")
     }
 }

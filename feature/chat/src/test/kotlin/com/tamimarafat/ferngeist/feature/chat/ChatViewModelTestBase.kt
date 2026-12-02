@@ -9,6 +9,7 @@ import com.tamimarafat.ferngeist.acp.bridge.connection.AcpNetwork
 import com.tamimarafat.ferngeist.acp.bridge.facade.HubChatPresence
 import com.tamimarafat.ferngeist.acp.bridge.hub.ChatConnectionHub
 import com.tamimarafat.ferngeist.acp.bridge.hub.ChatRegistration
+import com.tamimarafat.ferngeist.core.common.blob.BlobCache
 import com.tamimarafat.ferngeist.core.model.ChatLoadState
 import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.ChatPresence
@@ -131,6 +132,7 @@ internal fun testStores(
         recentSelectionStore,
         PhoneTurnClock(InMemoryPreferencesDataStore(), Json),
         ArtifactCache(createTempDirectory("artifacts").toFile()),
+        BlobCache(createTempDirectory("reply-blobs").toFile()),
     )
 
 internal class InMemoryPreferencesDataStore : DataStore<Preferences> {

@@ -41,6 +41,7 @@ import com.tamimarafat.ferngeist.feature.chat.ChatState
 import com.tamimarafat.ferngeist.feature.chat.ChatViewModel
 import com.tamimarafat.ferngeist.feature.chat.OnSwitchSession
 import com.tamimarafat.ferngeist.feature.chat.activity.ActiveElsewhereDialog
+import com.tamimarafat.ferngeist.feature.chat.artifact.ui.localBlobCache
 import com.tamimarafat.ferngeist.feature.chat.selection.localQuoteSelection
 import com.tamimarafat.ferngeist.feature.chat.selection.quoteDraft
 import com.tamimarafat.ferngeist.feature.chat.ui.audio.localAudioPlaybackController
@@ -157,6 +158,7 @@ fun ChatScreen(
     val audioPlayback = rememberAudioPlaybackController(sessionId, viewModel.artifactIo)
     CompositionLocalProvider(
         localAudioPlaybackController provides audioPlayback,
+        localBlobCache provides viewModel.blobCache,
         localQuoteSelection provides { selected ->
             val draft = screenState.mutations.messageText
             draft.edit { replace(0, length, quoteDraft(toString(), selected)) }

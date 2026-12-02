@@ -1,6 +1,7 @@
 package com.tamimarafat.ferngeist.di
 
 import android.content.Context
+import android.util.Log
 import androidx.room.Room
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -40,8 +41,10 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.IOException
 import javax.inject.Singleton
 
 @Module
@@ -108,26 +111,49 @@ object AppModule {
         connectivityObserver: ConnectivityObserver,
     ): AcpNetwork = AcpNetwork(httpClient, connectivityObserver)
 
+    @Provides
+    @Singleton
+    fun provideBlobCache(
+        @ApplicationContext context: Context,
+        applicationScope: CoroutineScope,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher,
+    ): BlobCache =
+        BlobCache(File(context.cacheDir, BLOB_CACHE_DIRECTORY)).also { cache ->
+            applicationScope.launch(ioDispatcher) {
+                try {
+                    cache.clean()
+                } catch (error: IOException) {
+                    Log.w("BlobCache", "Could not clean the reply attachment cache", error)
+                }
+            }
+        }
+
+    @Provides
+    fun provideHubPersistence(
+        @ApplicationContext context: Context,
+        appForegroundState: AppForegroundState,
+        blobCache: BlobCache,
+    ): HubPersistence =
+        HubPersistence(
+            File(context.filesDir, "chat-state"),
+            appForegroundState.isForeground,
+            blobCache = blobCache,
+        )
+
     /** Tracks every open chat's connection; owns every ACP manager lifetime in the process. */
     @Provides
     @Singleton
     fun provideChatConnectionHub(
-        @ApplicationContext context: Context,
         network: AcpNetwork,
         gatewayRepository: GatewayRepository,
         applicationScope: CoroutineScope,
-        appForegroundState: AppForegroundState,
+        persistence: HubPersistence,
     ): ChatConnectionHub =
         ChatConnectionHub(
             network = network,
             gatewayRepository = gatewayRepository,
             scope = applicationScope,
-            persistence =
-                HubPersistence(
-                    File(context.filesDir, "chat-state"),
-                    appForegroundState.isForeground,
-                    blobCache = BlobCache(File(context.cacheDir, BLOB_CACHE_DIRECTORY)),
-                ),
+            persistence = persistence,
         )
 
     /** Supplies the chat-session facade factory backed by ACP. */

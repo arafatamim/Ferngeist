@@ -1,6 +1,5 @@
 package com.tamimarafat.ferngeist.acp.bridge.hub
 
-import android.util.Log
 import com.agentclientprotocol.annotations.UnstableApi
 import com.agentclientprotocol.model.PlanEntry
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpConnection
@@ -35,7 +34,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.ComparableTimeMark
 
@@ -247,15 +245,6 @@ class ChatConnectionHub(
             scope.launch {
                 it.chatStates.prune()
                 it.restoreOpenChats(::restoreEntries)
-            }
-        }
-        persistence?.blobCache?.let { cache ->
-            scope.launch(ioDispatcher) {
-                try {
-                    cache.clean()
-                } catch (error: IOException) {
-                    Log.w("ChatConnectionHub", "Could not clean the reply attachment cache", error)
-                }
             }
         }
     }

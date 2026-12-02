@@ -18,12 +18,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.tamimarafat.ferngeist.core.common.blob.BLOB_CACHE_BUDGET_BYTES
-import com.tamimarafat.ferngeist.core.common.blob.BLOB_CACHE_DIRECTORY
 import com.tamimarafat.ferngeist.core.common.blob.BlobCache
 import com.tamimarafat.ferngeist.core.model.CachedBlob
 import com.tamimarafat.ferngeist.feature.chat.R
@@ -38,13 +38,15 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
+internal val localBlobCache = staticCompositionLocalOf<BlobCache> { error("No reply attachment cache provided") }
+
 @Composable
 internal fun EmbeddedBlobCard(
     blob: CachedBlob,
     io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     val context = LocalContext.current
-    val cache = remember(context) { BlobCache(File(context.cacheDir, BLOB_CACHE_DIRECTORY)) }
+    val cache = localBlobCache.current
     val scope = rememberCoroutineScope()
     var failed by remember(blob) { mutableStateOf(blob.key == null) }
     var loading by remember { mutableStateOf(false) }

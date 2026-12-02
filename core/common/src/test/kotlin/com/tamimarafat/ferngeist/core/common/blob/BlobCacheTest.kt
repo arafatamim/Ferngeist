@@ -4,6 +4,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -40,6 +41,27 @@ class BlobCacheTest {
         cache.clean()
         assertNull(cache.use(key) { it.readBytes() })
         assertFalse(temporary.root.listFiles()!!.any { it.isFile })
+    }
+
+    @Test
+    fun `reads expire only the requested blob`() {
+        val cache = BlobCache(temporary.root)
+        val checked = cache.put(encoded("check"))!!
+        val opened = cache.put(encoded("open"))!!
+        val unrelated = cache.put(encoded("unrelated"))!!
+        val expiredAt = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(15)
+        val checkedFile = temporary.root.resolve(checked)
+        val openedFile = temporary.root.resolve(opened)
+        val unrelatedFile = temporary.root.resolve(unrelated)
+        assertTrue(checkedFile.setLastModified(expiredAt))
+        assertTrue(openedFile.setLastModified(expiredAt))
+        assertTrue(unrelatedFile.setLastModified(expiredAt))
+
+        assertFalse(cache.contains(checked))
+        assertNull(cache.use(opened) { it.length() })
+        assertFalse(checkedFile.exists())
+        assertFalse(openedFile.exists())
+        assertTrue(unrelatedFile.exists())
     }
 
     @Test
