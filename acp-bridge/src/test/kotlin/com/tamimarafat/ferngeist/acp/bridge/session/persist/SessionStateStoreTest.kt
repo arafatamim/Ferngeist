@@ -13,6 +13,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.io.OutputStream
 import java.nio.file.Files
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -24,8 +25,12 @@ class SessionStateStoreTest {
         dir.deleteRecursively()
     }
 
-    private fun TestScope.store(maxChats: Int = 32) =
-        SessionStateStore(dir, maxChats, ioDispatcher = UnconfinedTestDispatcher(testScheduler))
+    private fun TestScope.store(
+        maxChats: Int = 32,
+        maxBytes: Long = 8L * 1024 * 1024,
+    ) = SessionStateStore(dir, maxChats, maxBytes, ioDispatcher = UnconfinedTestDispatcher(testScheduler))
+
+    private fun text(state: String): (OutputStream) -> Unit = { it.write(state.encodeToByteArray()) }
 
     private fun TestScope.save(
         store: SessionStateStore,
@@ -33,7 +38,7 @@ class SessionStateStoreTest {
         state: String,
     ) {
         val ready = MutableStateFlow(SessionSnapshot(chatId, loadState = SessionLoadState.READY))
-        val saving = backgroundScope.launch { store.keepSaved(chatId, ready, MutableStateFlow(true)) { state } }
+        val saving = backgroundScope.launch { store.keepSaved(chatId, ready, MutableStateFlow(true)) { text(state) } }
         runCurrent()
         saving.cancel()
     }
@@ -64,13 +69,26 @@ class SessionStateStoreTest {
         }
 
     @Test
+    fun `a state past the byte budget is not saved and drops the chat's older state`() =
+        runTest {
+            val store = store(maxBytes = 4)
+            save(store, "srv/s1", "1234")
+            assertEquals("1234", store.read("srv/s1"))
+
+            save(store, "srv/s1", "12345")
+
+            assertNull(store.read("srv/s1"))
+            assertEquals("no partial file stays behind", emptyList<String>(), dir.list()!!.toList())
+        }
+
+    @Test
     fun `a streaming chat is saved only when its turn ends or the app backgrounds`() =
         runTest {
             val snapshot =
                 MutableStateFlow(SessionSnapshot("s1", loadState = SessionLoadState.READY, isStreaming = true))
             val foreground = MutableStateFlow(true)
             var saves = 0
-            backgroundScope.launch { store().keepSaved("srv/s1", snapshot, foreground) { "${++saves}" } }
+            backgroundScope.launch { store().keepSaved("srv/s1", snapshot, foreground) { text("${++saves}") } }
             runCurrent()
 
             snapshot.value = snapshot.value.copy(title = "chunk")

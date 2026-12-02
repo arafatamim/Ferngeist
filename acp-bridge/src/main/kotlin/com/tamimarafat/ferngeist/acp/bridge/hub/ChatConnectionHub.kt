@@ -495,7 +495,7 @@ class ChatConnectionHub(
         val snapshot = registration.snapshot ?: return
         saveJobs[chatId] =
             scope.launch {
-                persistence?.keepSaved(chatId, snapshot) { runtimes.savedState(chatId) }
+                persistence?.keepSaved(chatId, snapshot) { runtimes.stateWriter(chatId) }
             }
     }
 

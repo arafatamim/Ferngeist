@@ -12,8 +12,11 @@ import com.tamimarafat.ferngeist.acp.bridge.session.mergedTextRuns
 import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.TurnStatus
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.encodeToStream
+import java.io.OutputStream
 
 /**
  * Bump when [SavedSessionState]'s shape or a field's meaning changes incompatibly: the version is
@@ -56,11 +59,15 @@ internal data class SavedSessionState(
 // Defaults are encoded: ids and timestamps default to fresh values on decode.
 private val savedStateJson = Json { encodeDefaults = true }
 
-/** This runtime's live state as a [SavedSessionState] file's text. */
-internal fun SessionRuntime.savedState(): String = savedStateJson.encodeToString(state.toSaved())
+/**
+ * Writes this runtime's live state to [out] as a [SavedSessionState] file's text. Streamed: a long
+ * chat's state never exists whole in memory as one string.
+ */
+@OptIn(ExperimentalSerializationApi::class)
+internal fun SessionRuntime.writeSavedState(out: OutputStream) = savedStateJson.encodeToStream(state.toSaved(), out)
 
 /**
- * Installs a [savedState] from an earlier process. Throws
+ * Installs a [writeSavedState] text from an earlier process. Throws
  * [kotlinx.serialization.SerializationException] when [saved] is not a saved state.
  */
 internal suspend fun SessionRuntime.restore(saved: String) {

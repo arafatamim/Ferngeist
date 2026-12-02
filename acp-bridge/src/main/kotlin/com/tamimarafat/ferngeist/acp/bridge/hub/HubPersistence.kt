@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
+import java.io.OutputStream
 
 /**
  * Keeps the hub's chats across process death, in [dir]: each chat's state, saved as it settles,
@@ -39,10 +40,10 @@ class HubPersistence(
         openChats.value = chats
     }
 
-    /** Saves [chatId]'s state, read by [state], when [snapshot] settles; see [SessionStateStore.keepSaved]. */
+    /** Saves [chatId]'s state, written by [state], when [snapshot] settles; see [SessionStateStore.keepSaved]. */
     internal suspend fun keepSaved(
         chatId: String,
         snapshot: StateFlow<SessionSnapshot>,
-        state: suspend () -> String?,
+        state: suspend () -> ((OutputStream) -> Unit)?,
     ) = chatStates.keepSaved(chatId, snapshot, appInForeground, state)
 }
