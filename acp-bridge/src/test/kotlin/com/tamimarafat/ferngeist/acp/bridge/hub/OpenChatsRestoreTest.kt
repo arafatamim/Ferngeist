@@ -173,6 +173,28 @@ class OpenChatsRestoreTest {
             dir.deleteRecursively()
         }
 
+    @Test
+    fun `a removed server's chats close and their saved state goes, other servers' stay`() =
+        runTest {
+            val dir = Files.createTempDirectory("chat-state").toFile()
+            val hub = hubOver(dir)
+            listOf("gone", "kept").forEach { server ->
+                val runtime = hub.runtimeFor(server, "s1")
+                runtime.onEvent(AppSessionEvent.SessionInfoUpdated(title = server, updatedAt = null))
+                hub.registerChat(serverId = server, sessionId = "s1", snapshot = runtime.snapshot)
+            }
+            advanceUntilIdle()
+
+            hub.retainServers(setOf("kept"))
+            advanceUntilIdle()
+
+            assertEquals(setOf(chatIdFor("kept", "s1")), hub.trackedChatIds.value)
+            val restarted = hubOver(dir)
+            assertNull(restarted.lastSnapshot("gone", "s1"))
+            assertEquals("kept", restarted.lastSnapshot("kept", "s1")?.title)
+            dir.deleteRecursively()
+        }
+
     /** A new hub over the same [dir] is the app after a process kill: each process builds its own persistence. */
     private fun TestScope.hubOver(
         dir: File,

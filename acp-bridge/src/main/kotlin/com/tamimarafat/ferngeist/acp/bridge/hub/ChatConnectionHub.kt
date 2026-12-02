@@ -234,6 +234,9 @@ class ChatConnectionHub(
 
     private val saveJobs = HashMap<String, Job>()
 
+    // The launchable targets last seen, once seen; see [retainServers].
+    @Volatile private var retainedServers: Set<String>? = null
+
     init {
         scope.launch {
             connectedManagerValues(filter = { true }, select = { it.chatId }).collect {
@@ -262,7 +265,7 @@ class ChatConnectionHub(
      * switcher, tap target and active-chats count read the same.
      */
     private fun restoreEntries(saved: List<OpenChat>) {
-        saved.forEach { chat ->
+        saved.filter { chat -> retainedServers?.contains(chat.serverId) != false }.forEach { chat ->
             entries.getOrPut(chatIdFor(chat.serverId, chat.sessionId)) {
                 coldEntry(chat.serverId, chat.sessionId, chat.cwd, chat.lastFocusedMs, openScreens = 0)
                     .copy(restored = true)
@@ -705,6 +708,17 @@ class ChatConnectionHub(
             entry.manager?.let { it.release() }
             republish()
         }
+    }
+
+    /**
+     * Drops the chats of every server not in [serverIds], whose agent or gateway is gone: tracked
+     * ones close locally, since nothing is left to reattach to, and their saved states go. Open
+     * chats restored later skip those servers too.
+     */
+    suspend fun retainServers(serverIds: Set<String>) {
+        retainedServers = serverIds
+        entries.values.filter { it.serverId !in serverIds }.forEach { close(it.chatId) }
+        runtimes.retainServers(serverIds)
     }
 
     private fun allManagers(): List<AcpConnection> =

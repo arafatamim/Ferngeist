@@ -2,6 +2,7 @@ package com.tamimarafat.ferngeist.acp.bridge.session.persist
 
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionLoadState
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionSnapshot
+import com.tamimarafat.ferngeist.core.model.chatIdFor
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +16,7 @@ import java.io.File
 import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.net.URLDecoder
 import java.net.URLEncoder
 
 /**
@@ -44,6 +46,19 @@ class SessionStateStore(
     suspend fun delete(chatId: String) {
         withContext(ioDispatcher) { file(chatId).delete() }
     }
+
+    /** Deletes the saved states of chats on servers not in [serverIds], older format versions included. */
+    suspend fun retainServers(serverIds: Set<String>) {
+        withContext(ioDispatcher) {
+            dir
+                .listFiles { file -> file.name.endsWith(SUFFIX) }
+                ?.filterNot { isChatOf(it.chatId(), serverIds) }
+                ?.forEach { it.delete() }
+        }
+    }
+
+    /** The chat id a state file is named after, past its `v<version>-` prefix. */
+    private fun File.chatId() = URLDecoder.decode(name.substringAfter('-').removeSuffix(SUFFIX), "UTF-8")
 
     /** Prunes now; saves prune too, but stale states must also go when nothing saves. */
     suspend fun prune() {
@@ -131,6 +146,12 @@ private const val MAX_STATE_BYTES = 8L * 1024 * 1024
 private const val STALE_STATE_MS = 7L * 24 * 60 * 60 * 1000
 private const val ORPHAN_TEMP_MS = 60L * 60 * 1000
 private const val TEMP_SUFFIX = ".tmp"
+
+/** Whether [chatId] names a chat on one of [serverIds]; prefix-matched, so a session id may hold `/`. */
+internal fun isChatOf(
+    chatId: String,
+    serverIds: Set<String>,
+) = serverIds.any { chatId.startsWith(chatIdFor(it, "")) }
 
 /** Fails the write that takes it past [maxBytes], so an oversized state stops encoding there. */
 private class BoundedOutputStream(

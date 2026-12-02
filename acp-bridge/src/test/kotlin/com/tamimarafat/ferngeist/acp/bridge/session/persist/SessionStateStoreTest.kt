@@ -109,6 +109,21 @@ class SessionStateStoreTest {
             assertEquals(listOf(live.name), dir.list()!!.toList())
         }
 
+    @Test
+    fun `retaining servers drops only the removed servers' states, older formats included`() =
+        runTest {
+            val store = store()
+            save(store, "srv/s1", "1")
+            save(store, "srv2/s1", "2")
+            val olderFormat = File(dir, "v1-srv%2Fs0.json").apply { writeText("0") }
+
+            store.retainServers(setOf("srv2"))
+
+            assertNull(store.read("srv/s1"))
+            assertEquals(false, olderFormat.exists())
+            assertEquals("2", store.read("srv2/s1"))
+        }
+
     private fun stateFile(encodedChatId: String) = dir.listFiles()!!.single { it.name.endsWith("-$encodedChatId.json") }
 
     @Test

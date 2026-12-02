@@ -77,7 +77,7 @@ class ProjectCatalog
         repositories: LaunchRepositories,
         store: ProjectSnapshotStore,
         private val scope: CoroutineScope,
-        hub: ChatConnectionHub,
+        private val hub: ChatConnectionHub,
         @param:ProjectDiscoveryConsent private val consent: Flow<@JvmSuppressWildcards Set<String>>,
     ) : ChatCatalog {
         private val gatewayProjects = gateway.projects
@@ -171,6 +171,15 @@ class ProjectCatalog
                         refresh(gatewayId, force = true).join()
                     }
                 }
+            }
+            scope.launch(ioDispatcher) {
+                // Whatever removed an agent or gateway (the user, an expired pairing, an unreadable
+                // credential), its chats go with it.
+                launchableTargetRepository
+                    .getTargets()
+                    .map { targets -> targets.mapTo(HashSet()) { it.id } }
+                    .distinctUntilChanged()
+                    .collect { hub.retainServers(it) }
             }
         }
 

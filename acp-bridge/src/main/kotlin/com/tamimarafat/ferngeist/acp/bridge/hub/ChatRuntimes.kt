@@ -3,6 +3,7 @@ package com.tamimarafat.ferngeist.acp.bridge.hub
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionRuntime
 import com.tamimarafat.ferngeist.acp.bridge.session.deviceRuntime
 import com.tamimarafat.ferngeist.acp.bridge.session.persist.SessionStateStore
+import com.tamimarafat.ferngeist.acp.bridge.session.persist.isChatOf
 import com.tamimarafat.ferngeist.acp.bridge.session.persist.restore
 import com.tamimarafat.ferngeist.acp.bridge.session.persist.writeSavedState
 import com.tamimarafat.ferngeist.core.model.blob.EmbeddedBlobStore
@@ -56,6 +57,12 @@ internal class ChatRuntimes(
     suspend fun forget(chatId: String) {
         mutex.withLock { runtimes.remove(chatId) }
         store?.delete(chatId)
+    }
+
+    /** Drops the runtimes and saved states of chats on servers not in [serverIds]. */
+    suspend fun retainServers(serverIds: Set<String>) {
+        mutex.withLock { runtimes.keys.removeAll { !isChatOf(it, serverIds) } }
+        store?.retainServers(serverIds)
     }
 
     private suspend fun restored(
