@@ -23,8 +23,8 @@ import java.net.URLEncoder
  *
  * The format version is part of the file name, so a state saved by an older layout is never
  * read: it only costs that chat a full load, and pruning deletes it. Only the [maxChats] most
- * recently saved chats are kept, and only states within [maxBytes]: past it, a chat's file
- * costs more flash and memory than the full load it saves.
+ * recently saved chats are kept, none unsaved for [STALE_STATE_MS], and only states within
+ * [maxBytes]: past it, a chat's file costs more flash and memory than the full load it saves.
  */
 class SessionStateStore(
     private val dir: File,
@@ -43,6 +43,11 @@ class SessionStateStore(
 
     suspend fun delete(chatId: String) {
         withContext(ioDispatcher) { file(chatId).delete() }
+    }
+
+    /** Prunes now; saves prune too, but stale states must also go when nothing saves. */
+    suspend fun prune() {
+        withContext(ioDispatcher) { pruneFiles() }
     }
 
     /**
@@ -86,16 +91,22 @@ class SessionStateStore(
         } catch (_: StateTooLarge) {
             file.delete()
         }
-        prune()
+        pruneFiles()
     }
 
-    // Only state files: the hub's open-chat list shares this directory and must never be pruned.
-    private fun prune() {
-        dir
-            .listFiles { file -> file.name.endsWith(SUFFIX) }
-            ?.sortedByDescending { it.lastModified() }
-            ?.drop(maxChats)
-            ?.forEach { it.delete() }
+    // Only state and temp files: the hub's open-chat list shares this directory and must never be pruned.
+    private fun pruneFiles() {
+        val now = System.currentTimeMillis()
+        val files = dir.listFiles().orEmpty()
+        // A live write takes seconds; a temp file this old lost its process mid-write.
+        files
+            .filter { it.name.endsWith(TEMP_SUFFIX) && now - it.lastModified() > ORPHAN_TEMP_MS }
+            .forEach { it.delete() }
+        files
+            .filter { it.name.endsWith(SUFFIX) }
+            .sortedByDescending { it.lastModified() }
+            .filterIndexed { rank, state -> rank >= maxChats || now - state.lastModified() > STALE_STATE_MS }
+            .forEach { it.delete() }
     }
 
     private fun file(chatId: String) =
@@ -117,6 +128,8 @@ class SessionStateStore(
 }
 
 private const val MAX_STATE_BYTES = 8L * 1024 * 1024
+private const val STALE_STATE_MS = 7L * 24 * 60 * 60 * 1000
+private const val ORPHAN_TEMP_MS = 60L * 60 * 1000
 private const val TEMP_SUFFIX = ".tmp"
 
 /** Fails the write that takes it past [maxBytes], so an oversized state stops encoding there. */

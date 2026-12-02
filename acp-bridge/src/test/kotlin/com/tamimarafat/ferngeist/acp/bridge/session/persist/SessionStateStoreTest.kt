@@ -13,6 +13,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.io.File
 import java.io.OutputStream
 import java.nio.file.Files
 
@@ -82,6 +83,35 @@ class SessionStateStoreTest {
         }
 
     @Test
+    fun `a state unsaved for a week is pruned even when nothing saves`() =
+        runTest {
+            val store = store()
+            save(store, "srv/old", "old")
+            save(store, "srv/new", "new")
+            stateFile("srv%2Fold").setLastModified(System.currentTimeMillis() - 8 * DAY_MS)
+            stateFile("srv%2Fnew").setLastModified(System.currentTimeMillis() - 6 * DAY_MS)
+
+            store.prune()
+
+            assertNull(store.read("srv/old"))
+            assertEquals("new", store.read("srv/new"))
+        }
+
+    @Test
+    fun `a temp file orphaned by a killed write is pruned, a live one is not`() =
+        runTest {
+            val orphan = File(dir, "state1.tmp").apply { writeText("x") }
+            orphan.setLastModified(System.currentTimeMillis() - 2 * HOUR_MS)
+            val live = File(dir, "state2.tmp").apply { writeText("x") }
+
+            store().prune()
+
+            assertEquals(listOf(live.name), dir.list()!!.toList())
+        }
+
+    private fun stateFile(encodedChatId: String) = dir.listFiles()!!.single { it.name.endsWith("-$encodedChatId.json") }
+
+    @Test
     fun `a streaming chat is saved only when its turn ends or the app backgrounds`() =
         runTest {
             val snapshot =
@@ -103,4 +133,9 @@ class SessionStateStoreTest {
             runCurrent()
             assertEquals("the turn end saves", 2, saves)
         }
+
+    private companion object {
+        const val HOUR_MS = 60L * 60 * 1000
+        const val DAY_MS = 24 * HOUR_MS
+    }
 }

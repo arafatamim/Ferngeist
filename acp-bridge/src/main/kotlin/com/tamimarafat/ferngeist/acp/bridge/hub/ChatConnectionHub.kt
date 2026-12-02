@@ -240,7 +240,12 @@ class ChatConnectionHub(
                 _connectedChatIds.value = it
             }
         }
-        persistence?.let { scope.launch { it.restoreOpenChats(::restoreEntries) } }
+        persistence?.let {
+            scope.launch {
+                it.chatStates.prune()
+                it.restoreOpenChats(::restoreEntries)
+            }
+        }
         persistence?.blobCache?.let { cache ->
             scope.launch(ioDispatcher) {
                 try {
