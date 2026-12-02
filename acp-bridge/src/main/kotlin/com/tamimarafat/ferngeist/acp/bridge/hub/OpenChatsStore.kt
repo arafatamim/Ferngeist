@@ -37,7 +37,7 @@ internal class OpenChatsStore(
     suspend fun save(chats: List<OpenChat>) {
         withContext(ioDispatcher) {
             try {
-                file.replaceAtomically(Json.encodeToString(chats))
+                file.replaceAtomically { it.write(Json.encodeToString(chats).encodeToByteArray()) }
             } catch (_: IOException) {
                 // Rewritten by the next change.
             }

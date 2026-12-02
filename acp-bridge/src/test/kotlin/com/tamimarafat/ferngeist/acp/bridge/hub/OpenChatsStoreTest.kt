@@ -35,7 +35,10 @@ class OpenChatsStoreTest {
             // Past the 32-chat cap, so every save prunes.
             repeat(33) { id ->
                 val ready = MutableStateFlow(SessionSnapshot("s$id", loadState = SessionLoadState.READY))
-                val saving = backgroundScope.launch { chatStates.keepSaved("srv/s$id", ready, foreground) { "$id" } }
+                val saving =
+                    backgroundScope.launch {
+                        chatStates.keepSaved("srv/s$id", ready, foreground) { { it.write("$id".encodeToByteArray()) } }
+                    }
                 runCurrent()
                 saving.cancel()
             }

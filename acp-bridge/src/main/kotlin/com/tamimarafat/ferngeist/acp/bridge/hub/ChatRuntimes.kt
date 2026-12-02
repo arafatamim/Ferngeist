@@ -4,13 +4,14 @@ import com.tamimarafat.ferngeist.acp.bridge.session.SessionRuntime
 import com.tamimarafat.ferngeist.acp.bridge.session.deviceRuntime
 import com.tamimarafat.ferngeist.acp.bridge.session.persist.SessionStateStore
 import com.tamimarafat.ferngeist.acp.bridge.session.persist.restore
-import com.tamimarafat.ferngeist.acp.bridge.session.persist.savedState
+import com.tamimarafat.ferngeist.acp.bridge.session.persist.writeSavedState
 import com.tamimarafat.ferngeist.core.model.blob.EmbeddedBlobStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
+import java.io.OutputStream
 
 /**
  * One [SessionRuntime] per chat, which each of the chat's connections attaches to: restored from
@@ -47,8 +48,9 @@ internal class ChatRuntimes(
             runtimes[chatId] ?: restored(chatId, sessionId)?.also { keep(chatId, it) }
         }
 
-    /** [chatId]'s state for [store] to save, or null once the chat is gone. */
-    suspend fun savedState(chatId: String): String? = mutex.withLock { runtimes[chatId] }?.savedState()
+    /** Writes [chatId]'s state for [store] to save, or null once the chat is gone. */
+    suspend fun stateWriter(chatId: String): ((OutputStream) -> Unit)? =
+        mutex.withLock { runtimes[chatId] }?.let { runtime -> runtime::writeSavedState }
 
     /** Drops [chatId]'s runtime and its saved state. */
     suspend fun forget(chatId: String) {

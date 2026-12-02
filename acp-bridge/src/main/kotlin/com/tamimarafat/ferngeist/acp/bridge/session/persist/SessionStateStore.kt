@@ -12,7 +12,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FilterOutputStream
 import java.io.IOException
+import java.io.OutputStream
 import java.net.URLEncoder
 
 /**
@@ -21,17 +23,19 @@ import java.net.URLEncoder
  *
  * The format version is part of the file name, so a state saved by an older layout is never
  * read: it only costs that chat a full load, and pruning deletes it. Only the [maxChats] most
- * recently saved chats are kept.
+ * recently saved chats are kept, and only states within [maxBytes]: past it, a chat's file
+ * costs more flash and memory than the full load it saves.
  */
 class SessionStateStore(
     private val dir: File,
     private val maxChats: Int = 32,
+    private val maxBytes: Long = MAX_STATE_BYTES,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     suspend fun read(chatId: String): String? =
         withContext(ioDispatcher) {
             try {
-                file(chatId).takeIf { it.exists() }?.readText()
+                file(chatId).takeIf { it.exists() && it.length() <= maxBytes }?.readText()
             } catch (_: IOException) {
                 null
             }
@@ -51,7 +55,7 @@ class SessionStateStore(
         chatId: String,
         snapshot: StateFlow<SessionSnapshot>,
         appInForeground: StateFlow<Boolean>,
-        save: suspend () -> String?,
+        save: suspend () -> ((OutputStream) -> Unit)?,
     ) {
         val settled =
             snapshot
@@ -68,12 +72,20 @@ class SessionStateStore(
         }
     }
 
-    /** Replaces [chatId]'s state atomically: a reader sees the old file or the new one, never half. */
+    /**
+     * Replaces [chatId]'s state atomically: a reader sees the old file or the new one, never half.
+     * A state past [maxBytes] removes the old file instead, so the chat does a full load.
+     */
     private fun write(
         chatId: String,
-        state: String,
+        state: (OutputStream) -> Unit,
     ) {
-        file(chatId).replaceAtomically(state)
+        val file = file(chatId)
+        try {
+            file.replaceAtomically { out -> state(BoundedOutputStream(out, maxBytes)) }
+        } catch (_: StateTooLarge) {
+            file.delete()
+        }
         prune()
     }
 
@@ -104,11 +116,51 @@ class SessionStateStore(
     }
 }
 
-/** Replaces this file's text atomically: a reader sees the old file or the new one, never half. */
-internal fun File.replaceAtomically(text: String) {
+private const val MAX_STATE_BYTES = 8L * 1024 * 1024
+private const val TEMP_SUFFIX = ".tmp"
+
+/** Fails the write that takes it past [maxBytes], so an oversized state stops encoding there. */
+private class BoundedOutputStream(
+    out: OutputStream,
+    private val maxBytes: Long,
+) : FilterOutputStream(out) {
+    private var written = 0L
+
+    override fun write(b: Int) {
+        count(1)
+        out.write(b)
+    }
+
+    override fun write(
+        b: ByteArray,
+        off: Int,
+        len: Int,
+    ) {
+        count(len)
+        out.write(b, off, len)
+    }
+
+    private fun count(bytes: Int) {
+        written += bytes
+        if (written > maxBytes) throw StateTooLarge()
+    }
+}
+
+private class StateTooLarge : IOException("saved state exceeds its byte budget")
+
+/**
+ * Replaces this file with what [write] writes, atomically: a reader sees the old file or the new
+ * one, never half. A failed [write] leaves the old file and no temp file behind.
+ */
+internal fun File.replaceAtomically(write: (OutputStream) -> Unit) {
     // The temp file sits beside the target, so the rename stays on one filesystem.
     val dir = checkNotNull(absoluteFile.parentFile).apply { mkdirs() }
-    val temp = File.createTempFile("state", ".tmp", dir)
-    temp.writeText(text)
-    if (!temp.renameTo(this)) temp.delete()
+    val temp = File.createTempFile("state", TEMP_SUFFIX, dir)
+    var replaced = false
+    try {
+        temp.outputStream().use(write)
+        replaced = temp.renameTo(this)
+    } finally {
+        if (!replaced) temp.delete()
+    }
 }
