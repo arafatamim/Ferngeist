@@ -96,8 +96,6 @@ interface ChatCatalog : ChatListings {
         serverId: String,
         sessionId: String,
     )
-
-    suspend fun clearSessions(serverId: String)
 }
 
 /** Turn times kept for a while, since a session's replay carries none. */
@@ -114,6 +112,8 @@ interface TurnTimingRepository {
         key: TurnKey,
         timing: TurnTiming,
     )
+
+    suspend fun retainTargets(ids: Set<String>)
 }
 
 interface LaunchableTargetSessionSettingsRepository {
@@ -124,5 +124,5 @@ interface LaunchableTargetSessionSettingsRepository {
         cwd: String,
     )
 
-    suspend fun deleteSettings(targetId: String)
+    suspend fun retainTargets(ids: Set<String>)
 }

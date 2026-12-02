@@ -30,9 +30,7 @@ import com.tamimarafat.ferngeist.gateway.GatewayConnectResponse
 import com.tamimarafat.ferngeist.gateway.GatewayCredentialExpiredException
 import com.tamimarafat.ferngeist.gateway.GatewayRequestException
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
@@ -77,8 +75,10 @@ class SessionCatalog(
     private val sessionRepository: ChatCatalog,
     private val authEnvValueStore: AuthEnvValueStore,
     private val scope: CoroutineScope,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val clearScrollState: suspend (serverId: String, sessionId: String) -> Unit,
 ) {
+    private val ioDispatcher = repositories.ioDispatcher
+
     /** Outcome of a session-list listing attempt. */
     sealed interface ListSessionsResult {
         /**
@@ -362,6 +362,7 @@ class SessionCatalog(
             hub.close(chatIdFor(serverId, sessionId), endpoint = null)
         }
         sessionRepository.deleteSession(serverId, sessionId)
+        clearScrollState(serverId, sessionId)
         return known
     }
 

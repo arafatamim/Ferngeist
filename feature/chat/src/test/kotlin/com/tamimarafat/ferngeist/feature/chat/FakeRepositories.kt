@@ -1,5 +1,7 @@
 package com.tamimarafat.ferngeist.feature.chat
 
+import com.tamimarafat.ferngeist.core.model.store.TargetDataAccess
+import com.tamimarafat.ferngeist.core.model.store.TargetDataLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +31,10 @@ class InMemoryChatScrollStateStore : ChatScrollStateStore {
     ) {
         entries.remove(serverId to sessionId)
     }
+
+    override suspend fun retainTargets(ids: Set<String>) {
+        entries.keys.removeAll { (serverId, _) -> serverId !in ids }
+    }
 }
 
 /** In-memory switcher hint store for tests; unseen until marked. */
@@ -54,7 +60,7 @@ class FakeRecentSelectionStore : RecentSelectionStore {
         entries.update { it + (key to listOf(value) + it[key].orEmpty().minus(value)) }
     }
 
-    override suspend fun clearByPrefix(prefix: String) {
-        entries.update { map -> map.filterKeys { !it.startsWith(prefix) } }
-    }
+    override suspend fun retainTargets(ids: Set<String>) = Unit
 }
+
+internal fun testTargetData() = TargetDataAccess(TargetDataLock(), { true }, { true })

@@ -16,6 +16,7 @@ import com.tamimarafat.ferngeist.core.model.LaunchableTarget
 import com.tamimarafat.ferngeist.core.model.SessionSummary
 import com.tamimarafat.ferngeist.core.model.TurnActivity
 import com.tamimarafat.ferngeist.core.model.launchConsentKey
+import com.tamimarafat.ferngeist.feature.serverlist.consent.AgentLaunchConsentStore
 import com.tamimarafat.ferngeist.gateway.GatewayRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -129,7 +130,7 @@ class ServerListViewModel
     @Inject
     constructor(
         private val repos: ServerRepositories,
-        private val stores: ServerLocalStores,
+        private val agentLaunchConsentStore: AgentLaunchConsentStore,
         private val agentLauncher: AgentLauncher,
         private val projectCatalog: ProjectCatalog,
         private val gatewayPairingRepository: GatewayRepository,
@@ -295,7 +296,7 @@ class ServerListViewModel
             val consentKey = server.binding.launchConsentKey
             val hasConsent =
                 withContext(ioDispatcher) {
-                    stores.agentLaunchConsentStore.hasConsent(consentKey)
+                    agentLaunchConsentStore.hasConsent(consentKey)
                 }
             if (hasConsent) return true
             _uiState.update {
@@ -481,7 +482,7 @@ class ServerListViewModel
                     }
                 val consentKey = gatewayTarget.binding.launchConsentKey
                 withContext(ioDispatcher) {
-                    stores.agentLaunchConsentStore.setConsent(consentKey, true)
+                    agentLaunchConsentStore.setConsent(consentKey, true)
                 }
                 // Bypass the fetch throttle so the gateway reports the just-consented agent now.
                 projectCatalog.refresh(force = true)
@@ -509,19 +510,6 @@ class ServerListViewModel
         fun deleteServer(serverId: String) {
             viewModelScope.launch {
                 withContext(ioDispatcher) {
-                    val target = repos.launchableTargetRepository.getTarget(serverId)
-                    if (target is LaunchableTarget.GatewayAgent) {
-                        val consentKey = target.binding.launchConsentKey
-                        stores.agentLaunchConsentStore.clearByPrefix(consentKey)
-                    }
-                    stores.authEnvValueStore.deleteValues(serverId)
-                    stores.recentCwdStore.clear(serverId)
-                    // Prefix-based cleanup: clearByPrefix removes all entries whose DataStore key
-                    // starts with the given prefix. Trailing ":" prevents cross-server ID matches.
-                    stores.recentSelectionStore.clearByPrefix("config_option:$serverId:")
-                    stores.recentSelectionStore.clearByPrefix("commands:$serverId:")
-                    repos.sessionRepository.clearSessions(serverId)
-                    repos.sessionSettingsRepository.deleteSettings(serverId)
                     repos.launchableTargetRepository.deleteTarget(serverId)
                 }
                 // If we were connected to this server, disconnect

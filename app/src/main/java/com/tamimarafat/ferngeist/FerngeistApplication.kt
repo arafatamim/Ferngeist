@@ -7,6 +7,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import com.tamimarafat.ferngeist.AppForegroundState
 import com.tamimarafat.ferngeist.acp.bridge.catalog.project.ProjectCatalog
 import com.tamimarafat.ferngeist.acp.bridge.hub.ChatConnectionHub
+import com.tamimarafat.ferngeist.cleanup.TargetDataCleanup
 import com.tamimarafat.ferngeist.notification.ChatNotifications
 import com.tamimarafat.ferngeist.notification.ensureNotificationChannels
 import com.tamimarafat.ferngeist.push.PushNotifier
@@ -56,6 +57,9 @@ class FerngeistApplication : Application() {
 
     @Inject
     internal lateinit var pushNotifier: PushNotifier
+
+    @Inject
+    internal lateinit var targetDataCleanup: TargetDataCleanup
 
     private val appScope = newAppScope()
     private var serviceStopBackstop: Job? = null
@@ -120,6 +124,7 @@ class FerngeistApplication : Application() {
                 if (foreground) chatConnectionHub.probeConnections()
             }
         }
+        appScope.launch(Dispatchers.Main) { targetDataCleanup.observe() }
         refreshProjectsWhenVisible()
     }
 

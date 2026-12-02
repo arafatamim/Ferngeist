@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import java.io.IOException
 import javax.inject.Inject
@@ -77,7 +78,7 @@ class ProjectCatalog
         repositories: LaunchRepositories,
         store: ProjectSnapshotStore,
         private val scope: CoroutineScope,
-        private val hub: ChatConnectionHub,
+        hub: ChatConnectionHub,
         @param:ProjectDiscoveryConsent private val consent: Flow<@JvmSuppressWildcards Set<String>>,
     ) : ChatCatalog {
         private val gatewayProjects = gateway.projects
@@ -98,6 +99,9 @@ class ProjectCatalog
             }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
         private val snapshots = cache.state
+        private var retainedGatewayIds: Set<String>? = null
+
+        @Volatile private var retainedTargetIds: Set<String>? = null
         private val inFlight = HashMap<String, Job>()
         private val lastFetchAt = HashMap<String, Long>()
 
@@ -172,15 +176,6 @@ class ProjectCatalog
                     }
                 }
             }
-            scope.launch(ioDispatcher) {
-                // Whatever removed an agent or gateway (the user, an expired pairing, an unreadable
-                // credential), its chats go with it.
-                launchableTargetRepository
-                    .getTargets()
-                    .map { targets -> targets.mapTo(HashSet()) { it.id } }
-                    .distinctUntilChanged()
-                    .collect { hub.retainServers(it) }
-            }
         }
 
         /** Shows [summary], just created on [serverId], in its project before the agent next lists it. */
@@ -191,6 +186,7 @@ class ProjectCatalog
             val target = consentedTargets.value.firstOrNull { it.id == serverId }
             deleted.update { it - catalogChatKey(target, serverId, summary.id) }
             created.update {
+                if (target == null && retainedTargetIds?.contains(serverId) == false) return@update it
                 it +
                     (
                         serverId to
@@ -234,8 +230,9 @@ class ProjectCatalog
             sessions: List<SessionSummary>,
         ) {
             snapshots.filterNotNull().first()
-            val target = launchableTargetRepository.getTarget(serverId) as? LaunchableTarget.GatewayAgent
             cache.writes.withLock {
+                val registered = launchableTargetRepository.getTarget(serverId) ?: return
+                val target = registered as? LaunchableTarget.GatewayAgent
                 val key = agentKey(serverId)
                 val previous = snapshots.value?.get(key) ?: ProjectSnapshot()
                 val ids = sessions.map { it.id }.toSet()
@@ -272,9 +269,9 @@ class ProjectCatalog
             sessionId: String,
         ) {
             snapshots.filterNotNull().first()
-            val target = launchableTargetRepository.getTarget(serverId)
-            deleted.update { it + catalogChatKey(target, serverId, sessionId) }
             cache.writes.withLock {
+                val target = launchableTargetRepository.getTarget(serverId) ?: return
+                deleted.update { it + catalogChatKey(target, serverId, sessionId) }
                 val gateway = target as? LaunchableTarget.GatewayAgent
                 if (gateway != null) {
                     val key = gateway.gatewaySource.id
@@ -320,13 +317,29 @@ class ProjectCatalog
             retireCreated(serverId, setOf(sessionId))
         }
 
-        override suspend fun clearSessions(serverId: String) {
-            snapshots.filterNotNull().first()
-            cache.writes.withLock {
-                cache.forget(agentKey(serverId))
-                created.update { it - serverId }
+        /**
+         * Whatever removed a target (the user, an expired pairing, an unreadable credential),
+         * its cached listings go with it. Duplicate bindings can still share a gateway listing.
+         */
+        suspend fun retainTargets(
+            ids: Set<String>,
+            gatewayAgents: Map<String, Set<String>>,
+        ): Unit =
+            withContext(ioDispatcher) {
+                snapshots.filterNotNull().first()
+                cache.writes.withLock {
+                    retainedTargetIds = ids
+                    retainedGatewayIds = gatewayAgents.keys
+                    cache.retainTargets(ids.mapTo(HashSet(), ::agentKey), gatewayAgents)
+                    created.update { chats -> chats.filterKeys { it in ids } }
+                    deleted.update { chats ->
+                        chats.filterTo(HashSet()) { (gatewayId, agentId, _) ->
+                            if (gatewayId.isEmpty()) agentId in ids else agentId in gatewayAgents[gatewayId].orEmpty()
+                        }
+                    }
+                }
+                turnStatusCatalog.retain(gatewayAgents.keys)
             }
-        }
 
         private fun retireCreated(
             serverId: String,
@@ -349,13 +362,8 @@ class ProjectCatalog
             scope.launch(ioDispatcher) {
                 if (consent.first().isEmpty()) return@launch
                 // A fetch merges into the hydrated snapshot; starting from nothing would drop the cache.
-                val hydrated = snapshots.filterNotNull().first()
+                snapshots.filterNotNull().first()
                 val gateways = gatewaySourceRepository.getGateways().first()
-                val targets = launchableTargetRepository.getTargets().first()
-                val retained = gateways.map { it.id }.toSet() + targets.map { agentKey(it.id) }
-                cache.writes.withLock { (hydrated.keys - retained).forEach(cache::forget) }
-                val paired = gateways.map { it.id }.toSet()
-                turnStatusCatalog.retain(paired)
                 gateways
                     .filter { gatewaySourceId == null || it.id == gatewaySourceId }
                     .mapNotNull { startFetch(it, force) }
@@ -409,11 +417,8 @@ class ProjectCatalog
             } catch (error: GatewayRequestException) {
                 if (error.statusCode == HTTP_NOT_FOUND) {
                     cache.writes.withLock {
-                        val previous = snapshots.value?.get(gateway.id)
-                        if (previous?.suppressed?.values?.any { it.isNotEmpty() } == true) {
-                            cache.publish(gateway.id, previous.copy(agents = emptyMap(), checkouts = null))
-                        } else {
-                            cache.forget(gateway.id)
+                        if (retainedGatewayIds?.contains(gateway.id) != false) {
+                            cache.clearMissingGatewaySnapshot(gateway.id)
                         }
                     }
                 }
@@ -431,10 +436,14 @@ class ProjectCatalog
             line: GatewayProjectLine,
             targets: List<LaunchableTarget.GatewayAgent>,
         ) {
-            // A consent revoked mid-stream stops the lines that already arrived too.
-            val bound = targets.filter { it.hasLaunchConsent(consentedKeys.value) }
-            if (line is GatewayProjectLine.Agent && bound.none { it.binding.agentId == line.agentId }) return
             cache.writes.withLock {
+                if (retainedGatewayIds?.contains(gateway.id) == false) return
+                // A target removed or consent revoked mid-stream stops lines that already arrived too.
+                val bound =
+                    targets.filter { target ->
+                        retainedTargetIds?.contains(target.id) != false && target.hasLaunchConsent(consentedKeys.value)
+                    }
+                if (line is GatewayProjectLine.Agent && bound.none { it.binding.agentId == line.agentId }) return
                 val previous = snapshots.value?.get(gateway.id) ?: ProjectSnapshot()
                 if (line is GatewayProjectLine.Checkouts && line.missingRepos.isNotEmpty()) {
                     val paths =

@@ -130,7 +130,7 @@ internal fun testStores(
         pendingPromptStore,
         switcherHintStore,
         recentSelectionStore,
-        PhoneTurnClock(InMemoryPreferencesDataStore(), Json),
+        PhoneTurnClock(InMemoryPreferencesDataStore(), Json, testTargetData()),
         ArtifactCache(createTempDirectory("artifacts").toFile()),
         BlobCache(createTempDirectory("reply-blobs").toFile()),
     )
@@ -145,6 +145,10 @@ internal class InMemoryPreferencesDataStore : DataStore<Preferences> {
 
 internal class InMemoryTurnTimingRepository : TurnTimingRepository {
     val timings = HashMap<Pair<String, String>, MutableMap<TurnKey, TurnTiming>>()
+
+    override suspend fun retainTargets(ids: Set<String>) {
+        timings.keys.removeAll { (serverId, _) -> serverId !in ids }
+    }
 
     override suspend fun getTimings(
         serverId: String,

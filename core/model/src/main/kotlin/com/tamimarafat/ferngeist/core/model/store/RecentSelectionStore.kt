@@ -10,15 +10,6 @@ interface RecentSelectionStore {
         value: String,
     )
 
-    /**
-     * Removes all stored entries whose full DataStore key starts with [prefix].
-     *
-     * Full key format: `"recent_selection:" + prefix`
-     *
-     * Callers MUST include a trailing delimiter in [prefix] (e.g. `"commands:$serverId:"`)
-     * to prevent a server ID like `abc` from also clearing keys for `abcd`.
-     *
-     * @see [DataStoreRecentSelectionStore.clearByPrefix] for the `startsWith` implementation.
-     */
-    suspend fun clearByPrefix(prefix: String)
+    /** Drops the selections for targets no longer registered. */
+    suspend fun retainTargets(ids: Set<String>)
 }

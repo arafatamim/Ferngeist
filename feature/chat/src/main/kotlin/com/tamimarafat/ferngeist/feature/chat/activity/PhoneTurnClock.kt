@@ -9,9 +9,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.TurnKey
+import com.tamimarafat.ferngeist.core.model.store.TargetDataAccess
 import com.tamimarafat.ferngeist.feature.chat.promptKeys
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.concurrent.ConcurrentHashMap
@@ -38,18 +38,20 @@ private data class PhoneTurn(
 class PhoneTurnClock(
     private val dataStore: DataStore<Preferences>,
     private val json: Json,
+    private val targetData: TargetDataAccess,
 ) {
     @Inject
     constructor(
         @ApplicationContext context: Context,
         json: Json,
-    ) : this(context.phoneTurnDataStore, json)
+        targetData: TargetDataAccess,
+    ) : this(context.phoneTurnDataStore, json, targetData)
 
     private val turns = ConcurrentHashMap<Pair<String, String>, PhoneTurn>()
 
     /** Loads what an earlier process stored; safe to race [record] and [observe]. */
     suspend fun restore() {
-        stored(dataStore.data.first()).forEach(::merge)
+        dataStore.edit { prefs -> stored(prefs).forEach(::merge) }
     }
 
     suspend fun record(
@@ -57,7 +59,7 @@ class PhoneTurnClock(
         sessionId: String,
         updatedAt: Long,
         prompts: Set<TurnKey>,
-    ) {
+    ) = targetData.write(serverId) {
         merge(PhoneTurn(serverId, sessionId, updatedAt, prompts.toList()))
         persist(now = updatedAt)
     }
@@ -71,14 +73,24 @@ class PhoneTurnClock(
         val before = turns[serverId to sessionId] ?: return
         val updatedAt = latestOwnTurnEnd(before, messages)
         if (updatedAt == before.updatedAt) return
-        merge(before.copy(updatedAt = updatedAt, prompts = emptyList()))
-        persist(now)
+        targetData.write(serverId) {
+            merge(before.copy(updatedAt = updatedAt, prompts = emptyList()))
+            persist(now)
+        }
     }
 
     fun lastTurn(
         serverId: String,
         sessionId: String,
     ): Long? = turns[serverId to sessionId]?.updatedAt
+
+    suspend fun retainTargets(ids: Set<String>) {
+        dataStore.edit { prefs ->
+            stored(prefs).filter { it.serverId in ids }.forEach(::merge)
+            turns.keys.removeIf { (serverId, _) -> serverId !in ids }
+            write(prefs, turns.values.toList())
+        }
+    }
 
     private fun merge(turn: PhoneTurn) {
         turns.merge(turn.serverId to turn.sessionId, turn) { old, new ->

@@ -13,5 +13,5 @@ interface AgentLaunchConsentStore {
         granted: Boolean,
     )
 
-    suspend fun clearByPrefix(prefix: String)
+    suspend fun retainTargets(consentKeys: Set<String>)
 }

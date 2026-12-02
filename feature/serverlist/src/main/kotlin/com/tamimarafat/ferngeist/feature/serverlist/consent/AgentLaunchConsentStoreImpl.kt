@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
 import com.tamimarafat.ferngeist.core.common.IoDispatcher
+import com.tamimarafat.ferngeist.core.model.store.TargetDataAccess
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
@@ -22,6 +23,7 @@ class AgentLaunchConsentStoreImpl
     constructor(
         @ApplicationContext private val context: Context,
         @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+        private val targetData: TargetDataAccess,
     ) : AgentLaunchConsentStore {
         private val dataStore get() = context.consentDataStore
 
@@ -40,21 +42,23 @@ class AgentLaunchConsentStoreImpl
             key: String,
             granted: Boolean,
         ) {
-            withContext(ioDispatcher) {
-                dataStore.edit { prefs ->
-                    prefs[booleanPreferencesKey(consentKeyName(key))] = granted
+            targetData.writeConsent(key) {
+                withContext(ioDispatcher) {
+                    dataStore.edit { prefs ->
+                        prefs[booleanPreferencesKey(consentKeyName(key))] = granted
+                    }
                 }
             }
         }
 
-        override suspend fun clearByPrefix(prefix: String) {
+        override suspend fun retainTargets(consentKeys: Set<String>) {
             withContext(ioDispatcher) {
                 dataStore.edit { prefs ->
-                    val prefixed = consentKeyName(prefix)
+                    val retained = consentKeys.mapTo(HashSet(), ::consentKeyName)
                     prefs
                         .asMap()
                         .keys
-                        .filter { it.name.startsWith(prefixed) }
+                        .filter { it.name.startsWith(CONSENT_PREFIX) && it.name !in retained }
                         .forEach { prefs.remove(it) }
                 }
             }

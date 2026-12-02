@@ -28,6 +28,7 @@ import com.tamimarafat.ferngeist.feature.chat.configOptionRecentsKey
 import com.tamimarafat.ferngeist.feature.chat.newTestHub
 import com.tamimarafat.ferngeist.feature.chat.testRepositories
 import com.tamimarafat.ferngeist.feature.chat.testStores
+import com.tamimarafat.ferngeist.feature.chat.testTargetData
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
@@ -92,7 +93,7 @@ class ModelEffortSheetTest {
                         ),
                     ),
             )
-        val recents = DataStoreRecentSelectionStore(RuntimeEnvironment.getApplication(), Json)
+        val recents = DataStoreRecentSelectionStore(RuntimeEnvironment.getApplication(), Json, testTargetData())
         val historyKey = configOptionRecentsKey("test-server", option.id)
         runBlocking { recents.addSelection(historyKey, "Haiku") }
         val viewModel = viewModelWithSilentAgent(recents)

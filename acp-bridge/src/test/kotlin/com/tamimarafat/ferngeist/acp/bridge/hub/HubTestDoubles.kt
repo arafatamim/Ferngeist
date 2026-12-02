@@ -394,16 +394,12 @@ internal class FakeSessionRepo : ChatCatalog {
         rows.remove(key(serverId, sessionId))
     }
 
-    override suspend fun clearSessions(serverId: String) {
-        rows.keys.removeAll { it.startsWith("$serverId/") }
-    }
-
     override suspend fun recordListing(
         serverId: String,
         sessions: List<SessionSummary>,
     ) {
         replaceCount++
-        clearSessions(serverId)
+        rows.keys.removeAll { it.startsWith("$serverId/") }
         sessions.forEach { chatCreated(serverId, it) }
     }
 }
@@ -443,8 +439,8 @@ internal class FakeAuthEnvValueStore : AuthEnvValueStore {
 
     override suspend fun getValues(serverId: String): Map<String, String> = stored[serverId].orEmpty()
 
-    override suspend fun deleteValues(serverId: String) {
-        stored.remove(serverId)
+    override suspend fun retainTargets(ids: Set<String>) {
+        stored.keys.retainAll(ids)
     }
 
     override suspend fun updateValues(

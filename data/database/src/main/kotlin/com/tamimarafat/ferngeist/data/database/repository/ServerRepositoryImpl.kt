@@ -2,6 +2,7 @@ package com.tamimarafat.ferngeist.data.database.repository
 
 import com.tamimarafat.ferngeist.core.model.ServerConfig
 import com.tamimarafat.ferngeist.core.model.repository.ServerRepository
+import com.tamimarafat.ferngeist.core.model.store.TargetDataLock
 import com.tamimarafat.ferngeist.data.database.crypto.CredentialEncryptor
 import com.tamimarafat.ferngeist.data.database.dao.ServerDao
 import com.tamimarafat.ferngeist.data.database.entity.ServerEntity
@@ -18,6 +19,7 @@ class ServerRepositoryImpl(
     private val serverDao: ServerDao,
     private val credentialEncryptor: CredentialEncryptor,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val targetDataLock: TargetDataLock,
 ) : ServerRepository {
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
@@ -32,7 +34,7 @@ class ServerRepositoryImpl(
 
     override suspend fun addServer(config: ServerConfig) {
         withContext(ioDispatcher) {
-            serverDao.insertServer(config.toEntity())
+            targetDataLock.withLock { serverDao.insertServer(config.toEntity()) }
         }
     }
 

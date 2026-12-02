@@ -13,13 +13,8 @@ import com.tamimarafat.ferngeist.core.model.GatewaySource
 import com.tamimarafat.ferngeist.core.model.LaunchableTarget
 import com.tamimarafat.ferngeist.core.model.NEW_SESSION_ARG
 import com.tamimarafat.ferngeist.core.model.ServerConfig
-import com.tamimarafat.ferngeist.core.model.repository.ChatCatalog
 import com.tamimarafat.ferngeist.core.model.repository.GatewaySourceRepository
 import com.tamimarafat.ferngeist.core.model.repository.LaunchableTargetRepository
-import com.tamimarafat.ferngeist.core.model.repository.LaunchableTargetSessionSettingsRepository
-import com.tamimarafat.ferngeist.core.model.store.AuthEnvValueStore
-import com.tamimarafat.ferngeist.core.model.store.RecentCwdStore
-import com.tamimarafat.ferngeist.core.model.store.RecentSelectionStore
 import com.tamimarafat.ferngeist.feature.serverlist.consent.AgentLaunchConsentStore
 import com.tamimarafat.ferngeist.gateway.GatewayRepository
 import com.tamimarafat.ferngeist.gateway.GatewayRequestException
@@ -55,16 +50,11 @@ class ServerListViewModelTest {
     private val gatewayPairingRepository = mockk<GatewayRepository>()
     private val gatewaySourceRepository = mockk<GatewaySourceRepository>(relaxed = true)
     private val launchableTargetRepository = mockk<LaunchableTargetRepository>(relaxed = true)
-    private val sessionRepository = mockk<ChatCatalog>(relaxed = true)
     private val agentLauncher = mockk<AgentLauncher>()
     private val projectCatalog =
         mockk<ProjectCatalog> { every { state } returns MutableStateFlow(ProjectCatalogState(isReady = true)) }
     private val launchSession = mockk<AgentLaunchSession>(relaxed = true)
-    private val authEnvValueStore = mockk<AuthEnvValueStore>(relaxed = true)
     private val agentLaunchConsentStore = mockk<AgentLaunchConsentStore>(relaxed = true)
-    private val sessionSettingsRepository = mockk<LaunchableTargetSessionSettingsRepository>(relaxed = true)
-    private val recentCwdStore = mockk<RecentCwdStore>(relaxed = true)
-    private val recentSelectionStore = mockk<RecentSelectionStore>(relaxed = true)
     private val connectionStateFlow = MutableStateFlow<ChatConnectionState>(ChatConnectionState.Disconnected)
     private val eventsFlow = MutableSharedFlow<AgentLaunchEvent>()
 
@@ -367,10 +357,8 @@ class ServerListViewModelTest {
             ServerRepositories(
                 launchableTargetRepository,
                 gatewaySourceRepository,
-                sessionRepository,
-                sessionSettingsRepository,
             ),
-            ServerLocalStores(authEnvValueStore, agentLaunchConsentStore, recentCwdStore, recentSelectionStore),
+            agentLaunchConsentStore,
             agentLauncher,
             projectCatalog,
             gatewayPairingRepository,

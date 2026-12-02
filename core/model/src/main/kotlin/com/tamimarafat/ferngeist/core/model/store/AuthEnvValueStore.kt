@@ -27,7 +27,7 @@ class AuthEnvValuesUnreadableException(
 interface AuthEnvValueStore {
     suspend fun getValues(serverId: String): Map<String, String>
 
-    suspend fun deleteValues(serverId: String)
+    suspend fun retainTargets(ids: Set<String>)
 
     /**
      * Merges [envValues] for [envVarNames] into the stored values.

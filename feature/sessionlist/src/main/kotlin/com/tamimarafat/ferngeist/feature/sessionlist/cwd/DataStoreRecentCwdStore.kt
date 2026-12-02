@@ -4,12 +4,15 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.tamimarafat.ferngeist.core.model.store.TargetDataAccess
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
+
+private const val CWD_KEY_PREFIX = "recent_cwd_"
 
 private val Context.recentCwdDataStore by preferencesDataStore(name = "recent_cwds")
 
@@ -26,6 +29,7 @@ class DataStoreRecentCwdStore
     constructor(
         @ApplicationContext private val context: Context,
         private val json: Json,
+        private val targetData: TargetDataAccess,
     ) : RecentCwdStore {
         override fun getRecentCwds(targetId: String): Flow<List<String>> =
             context.recentCwdDataStore.data.map { prefs ->
@@ -40,14 +44,16 @@ class DataStoreRecentCwdStore
         ) {
             val normalized = cwd.trim()
             if (normalized.isBlank()) return
-            context.recentCwdDataStore.edit { prefs ->
-                val key = stringPreferencesKey(keyFor(targetId))
-                val current =
-                    prefs[key]
-                        ?.let { json.decodeFromString<List<String>>(it) }
-                        .orEmpty()
-                val updated = (listOf(normalized) + current.filter { it != normalized }).take(10)
-                prefs[key] = json.encodeToString(updated)
+            targetData.write(targetId) {
+                context.recentCwdDataStore.edit { prefs ->
+                    val key = stringPreferencesKey(keyFor(targetId))
+                    val current =
+                        prefs[key]
+                            ?.let { json.decodeFromString<List<String>>(it) }
+                            .orEmpty()
+                    val updated = (listOf(normalized) + current.filter { it != normalized }).take(10)
+                    prefs[key] = json.encodeToString(updated)
+                }
             }
         }
 
@@ -66,11 +72,16 @@ class DataStoreRecentCwdStore
             }
         }
 
-        override suspend fun clear(targetId: String) {
+        override suspend fun retainTargets(ids: Set<String>) {
+            val retained = ids.mapTo(HashSet(), ::keyFor)
             context.recentCwdDataStore.edit { prefs ->
-                prefs.remove(stringPreferencesKey(keyFor(targetId)))
+                prefs
+                    .asMap()
+                    .keys
+                    .filter { it.name.startsWith(CWD_KEY_PREFIX) && it.name !in retained }
+                    .forEach { prefs.remove(it) }
             }
         }
 
-        private fun keyFor(targetId: String): String = "recent_cwd_$targetId"
+        private fun keyFor(targetId: String): String = "$CWD_KEY_PREFIX$targetId"
     }

@@ -10,6 +10,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.tamimarafat.ferngeist.core.common.IoDispatcher
 import com.tamimarafat.ferngeist.core.model.store.AuthEnvValueStore
 import com.tamimarafat.ferngeist.core.model.store.AuthEnvValuesUnreadableException
+import com.tamimarafat.ferngeist.core.model.store.TargetDataAccess
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
@@ -27,6 +28,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val FILE_NAME = "auth_env_values"
+private const val SERVER_KEY_PREFIX = "server:"
 
 private val Context.encryptedDataStore by preferencesDataStore(name = FILE_NAME)
 
@@ -39,6 +41,7 @@ class EncryptedAuthEnvValueStore
         @ApplicationContext private val context: Context,
         private val json: Json,
         @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+        private val targetData: TargetDataAccess,
     ) : AuthEnvValueStore {
         private val cipherProvider = AndroidKeystoreCipherProvider()
 
@@ -49,10 +52,15 @@ class EncryptedAuthEnvValueStore
                 decodeValues(cipherProvider.decrypt(encrypted))
             }
 
-        override suspend fun deleteValues(serverId: String): Unit =
+        override suspend fun retainTargets(ids: Set<String>): Unit =
             withContext(ioDispatcher) {
                 context.encryptedDataStore.edit { prefs ->
-                    prefs.remove(stringPreferencesKey(storageKey(serverId)))
+                    val retained = ids.mapTo(HashSet(), ::storageKey)
+                    prefs
+                        .asMap()
+                        .keys
+                        .filter { it.name.startsWith(SERVER_KEY_PREFIX) && it.name !in retained }
+                        .forEach { prefs.remove(it) }
                 }
             }
 
@@ -61,34 +69,36 @@ class EncryptedAuthEnvValueStore
             envVarNames: Set<String>,
             envValues: Map<String, String>,
         ): Unit =
-            withContext(ioDispatcher) {
-                val storeKey = storageKey(serverId)
-                val preferencesKey = stringPreferencesKey(storeKey)
-                val existingEncrypted = context.encryptedDataStore.data.first()[preferencesKey]
-                val existing =
-                    if (existingEncrypted != null) {
-                        decodeValuesOrNull(cipherProvider.decrypt(existingEncrypted))
-                            ?: throw AuthEnvValuesUnreadableException(serverId)
-                    } else {
-                        emptyMap()
-                    }
-                val mergedValues =
-                    existing.toMutableMap().apply {
-                        envVarNames.forEach(::remove)
-                        envValues.forEach { (name, value) ->
-                            val sanitized = value.trim()
-                            if (sanitized.isNotEmpty()) {
-                                put(name, sanitized)
+            targetData.write(serverId) {
+                withContext(ioDispatcher) {
+                    val storeKey = storageKey(serverId)
+                    val preferencesKey = stringPreferencesKey(storeKey)
+                    val existingEncrypted = context.encryptedDataStore.data.first()[preferencesKey]
+                    val existing =
+                        if (existingEncrypted != null) {
+                            decodeValuesOrNull(cipherProvider.decrypt(existingEncrypted))
+                                ?: throw AuthEnvValuesUnreadableException(serverId)
+                        } else {
+                            emptyMap()
+                        }
+                    val mergedValues =
+                        existing.toMutableMap().apply {
+                            envVarNames.forEach(::remove)
+                            envValues.forEach { (name, value) ->
+                                val sanitized = value.trim()
+                                if (sanitized.isNotEmpty()) {
+                                    put(name, sanitized)
+                                }
                             }
                         }
-                    }
 
-                context.encryptedDataStore.edit { prefs ->
-                    if (mergedValues.isEmpty()) {
-                        prefs.remove(preferencesKey)
-                    } else {
-                        val serialized = json.encodeToString(valueSerializer, mergedValues)
-                        prefs[preferencesKey] = cipherProvider.encrypt(serialized)
+                    context.encryptedDataStore.edit { prefs ->
+                        if (mergedValues.isEmpty()) {
+                            prefs.remove(preferencesKey)
+                        } else {
+                            val serialized = json.encodeToString(valueSerializer, mergedValues)
+                            prefs[preferencesKey] = cipherProvider.encrypt(serialized)
+                        }
                     }
                 }
             }
@@ -113,7 +123,7 @@ class EncryptedAuthEnvValueStore
             }
         }
 
-        private fun storageKey(serverId: String): String = "server:$serverId"
+        private fun storageKey(serverId: String): String = "$SERVER_KEY_PREFIX$serverId"
 
         private companion object {
             private val valueSerializer = MapSerializer(String.serializer(), String.serializer())

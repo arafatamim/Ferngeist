@@ -18,4 +18,7 @@ interface TurnTimingDao {
 
     @Query("DELETE FROM turn_timings WHERE finishedAt < :before")
     suspend fun deleteFinishedBefore(before: Long)
+
+    @Query("DELETE FROM turn_timings WHERE serverId NOT IN (:ids)")
+    suspend fun deleteOutsideTargets(ids: Set<String>)
 }

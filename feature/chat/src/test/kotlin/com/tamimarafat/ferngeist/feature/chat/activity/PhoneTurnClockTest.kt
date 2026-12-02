@@ -8,6 +8,7 @@ import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.TurnKey
 import com.tamimarafat.ferngeist.core.model.TurnTiming
 import com.tamimarafat.ferngeist.feature.chat.promptKeys
+import com.tamimarafat.ferngeist.feature.chat.testTargetData
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -25,7 +26,7 @@ class PhoneTurnClockTest {
 
     private lateinit var dataStore: DataStore<Preferences>
 
-    private fun clock() = PhoneTurnClock(dataStore, Json)
+    private fun clock() = PhoneTurnClock(dataStore, Json, testTargetData())
 
     private fun userMessage(
         text: String,

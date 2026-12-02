@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.tamimarafat.ferngeist.core.model.store.TargetDataAccess
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -35,14 +36,8 @@ private val Context.recentSelectionDataStore by preferencesDataStore(name = "fer
  *
  * ### Key format convention
  *
- * Callers construct keys with a trailing `:` after each scoping level so that
- * [clearByPrefix] — which uses `startsWith` — does not accidentally match
- * entries belonging to a different server or option.
- *
- * | Context | Example key | Clear prefix | Why trailing `:` |
- * |---------|-------------|--------------|-----------------|
- * | Commands per server | `"commands:$serverId:"` | `"commands:$serverId:"` | Prevents `abc` from clearing `abcd`'s commands |
- * | Config option per server+option | `"config_option:$serverId:$optionId"` | `"config_option:$serverId:"` | The `$optionId` (a UUID) already acts as delimiter |
+ * The delimiter after a target ID keeps cleanup scoped to that target even
+ * when one ID is a prefix of another.
  *
  * ### Storage layout
  *
@@ -60,6 +55,7 @@ class DataStoreRecentSelectionStore
     constructor(
         @ApplicationContext private val context: Context,
         private val json: Json,
+        private val targetData: TargetDataAccess,
     ) : RecentSelectionStore {
         override fun getRecentSelections(key: String): Flow<List<String>> =
             context.recentSelectionDataStore.data.map { prefs ->
@@ -78,34 +74,40 @@ class DataStoreRecentSelectionStore
             key: String,
             value: String,
         ) {
-            context.recentSelectionDataStore.edit { prefs ->
-                val prefKey = stringPreferencesKey(STORE_KEY_PREFIX + key)
-                val current =
-                    prefs[prefKey]
-                        ?.let { json.decodeFromString<List<String>>(it) }
-                        .orEmpty()
-                val updated = (listOf(value) + current.filter { it != value }).take(MAX_RECENT)
-                prefs[prefKey] = json.encodeToString(updated)
+            targetData.write(selectionTargetId(STORE_KEY_PREFIX + key) ?: return) {
+                context.recentSelectionDataStore.edit { prefs ->
+                    val prefKey = stringPreferencesKey(STORE_KEY_PREFIX + key)
+                    val current =
+                        prefs[prefKey]
+                            ?.let { json.decodeFromString<List<String>>(it) }
+                            .orEmpty()
+                    val updated = (listOf(value) + current.filter { it != value }).take(MAX_RECENT)
+                    prefs[prefKey] = json.encodeToString(updated)
+                }
             }
         }
 
-        /**
-         * Removes every DataStore key whose full name starts with [STORE_KEY_PREFIX] + [prefix].
-         *
-         * This is intentionally prefix-based rather than exact-key: when deleting a server we need
-         * to wipe all its config-option keys without enumerating every option ID.
-         *
-         * **Requires** callers to include a trailing delimiter in [prefix] to prevent
-         * cross-server collisions. See [RecentSelectionStore.clearByPrefix].
-         */
-        override suspend fun clearByPrefix(prefix: String) {
+        /** Removes command and config-option recents without enumerating option IDs. */
+        override suspend fun retainTargets(ids: Set<String>) {
             context.recentSelectionDataStore.edit { prefs ->
-                val fullPrefix = STORE_KEY_PREFIX + prefix
-                val toRemove = prefs.asMap().keys.filter { it.name.startsWith(fullPrefix) }
-                toRemove.forEach { prefs.remove(it) }
+                prefs
+                    .asMap()
+                    .keys
+                    .filter { key ->
+                        val target = selectionTargetId(key.name)
+                        target != null && target !in ids
+                    }.forEach { prefs.remove(it) }
             }
         }
     }
+
+private fun selectionTargetId(name: String): String? {
+    if (!name.startsWith(STORE_KEY_PREFIX)) return null
+    val key = name.removePrefix(STORE_KEY_PREFIX)
+    val namespace = key.substringBefore(':')
+    if (namespace != "commands" && namespace != "config_option") return null
+    return key.substringAfter(':').substringBefore(':')
+}
 
 @Module
 @InstallIn(SingletonComponent::class)

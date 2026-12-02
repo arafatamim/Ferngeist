@@ -2,6 +2,7 @@ package com.tamimarafat.ferngeist.data.database.repository
 
 import com.tamimarafat.ferngeist.core.model.GatewaySource
 import com.tamimarafat.ferngeist.core.model.repository.GatewaySourceRepository
+import com.tamimarafat.ferngeist.core.model.store.TargetDataLock
 import com.tamimarafat.ferngeist.data.database.crypto.CredentialEncryptor
 import com.tamimarafat.ferngeist.data.database.dao.GatewaySourceDao
 import com.tamimarafat.ferngeist.data.database.entity.GatewaySourceEntity
@@ -18,6 +19,7 @@ class GatewaySourceRepositoryImpl(
     private val gatewayDao: GatewaySourceDao,
     private val credentialEncryptor: CredentialEncryptor,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val targetDataLock: TargetDataLock,
 ) : GatewaySourceRepository {
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
@@ -32,7 +34,7 @@ class GatewaySourceRepositoryImpl(
 
     override suspend fun addGateway(gateway: GatewaySource) {
         withContext(ioDispatcher) {
-            gatewayDao.insertGateway(gateway.toEntity())
+            targetDataLock.withLock { gatewayDao.insertGateway(gateway.toEntity()) }
         }
     }
 

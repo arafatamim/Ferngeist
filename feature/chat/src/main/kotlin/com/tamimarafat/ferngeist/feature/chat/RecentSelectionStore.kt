@@ -7,8 +7,7 @@ typealias RecentSelectionStore = com.tamimarafat.ferngeist.core.model.store.Rece
 
 internal const val COMMAND_RECENTS_MIN_COUNT = 10
 
-// Trailing colon is required by clearByPrefix (startsWith check).
-// Without it, serverId "abc" would also wipe recents for serverId "abcd".
+// The trailing colon delimits the target ID for retention.
 internal fun commandRecentsKey(serverId: String): String = "commands:$serverId:"
 
 internal fun List<ChatCommand>.recentCommands(names: List<String>): List<ChatCommand> =
@@ -16,7 +15,7 @@ internal fun List<ChatCommand>.recentCommands(names: List<String>): List<ChatCom
 
 /**
  * Where one config option's recent picks live. The trailing-colon server segment is what lets
- * deleting a server clear them with `clearByPrefix("config_option:$serverId:")`.
+ * deleting a server clear all its config-option recents together.
  */
 internal fun configOptionRecentsKey(
     serverId: String,

@@ -60,8 +60,6 @@ class FakeChatCatalog : ChatCatalog {
         sessionId: String,
     ) = Unit
 
-    override suspend fun clearSessions(serverId: String) = Unit
-
     override suspend fun recordListing(
         serverId: String,
         sessions: List<SessionSummary>,

@@ -25,6 +25,6 @@ interface RecentCwdStore {
         cwd: String,
     )
 
-    /** Removes all entries for [targetId]. */
-    suspend fun clear(targetId: String)
+    /** Removes all entries for targets outside [ids]. */
+    suspend fun retainTargets(ids: Set<String>)
 }

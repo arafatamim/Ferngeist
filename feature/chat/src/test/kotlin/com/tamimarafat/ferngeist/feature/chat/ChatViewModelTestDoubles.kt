@@ -416,6 +416,10 @@ class InMemoryPendingPromptStore(
 ) : PendingPromptStore {
     private val entries = initial.toMutableMap()
 
+    override suspend fun retainTargets(ids: Set<String>) {
+        entries.keys.removeAll { (serverId, _) -> serverId !in ids }
+    }
+
     override suspend fun restore(
         serverId: String,
         sessionId: String,

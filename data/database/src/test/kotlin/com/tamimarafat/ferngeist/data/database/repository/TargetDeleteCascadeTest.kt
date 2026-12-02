@@ -2,6 +2,7 @@ package com.tamimarafat.ferngeist.data.database.repository
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.tamimarafat.ferngeist.core.model.store.TargetDataLock
 import com.tamimarafat.ferngeist.data.database.FerngeistDatabase
 import com.tamimarafat.ferngeist.data.database.crypto.CredentialEncryptor
 import com.tamimarafat.ferngeist.data.database.entity.GatewayAgentBindingEntity
@@ -41,13 +42,15 @@ class TargetDeleteCascadeTest {
         // These paths only call delete() on the encryptor, which is a DataStore write;
         // the Keystore-backed encrypt/decrypt is never reached, so the real one is fine.
         val encryptor = CredentialEncryptor(ApplicationProvider.getApplicationContext())
-        servers = ServerRepositoryImpl(database.serverDao(), encryptor)
+        val dataLock = TargetDataLock()
+        servers = ServerRepositoryImpl(database.serverDao(), encryptor, targetDataLock = dataLock)
         gateways =
             GatewaySourceRepositoryImpl(
                 database.gatewaySourceDao(),
                 encryptor,
+                targetDataLock = dataLock,
             )
-        bindings = GatewayAgentBindingRepositoryImpl(database.gatewayAgentBindingDao())
+        bindings = GatewayAgentBindingRepositoryImpl(database.gatewayAgentBindingDao(), dataLock)
     }
 
     @After

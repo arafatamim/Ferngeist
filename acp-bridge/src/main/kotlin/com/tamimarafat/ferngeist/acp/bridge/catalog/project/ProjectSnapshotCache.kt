@@ -22,6 +22,32 @@ internal class ProjectSnapshotCache(
         scope.launch(ioDispatcher) { snapshots.value = store.readAll() }
     }
 
+    fun retainTargets(
+        listingKeys: Set<String>,
+        gatewayAgents: Map<String, Set<String>>,
+    ) {
+        snapshots.value.orEmpty().forEach { (key, snapshot) ->
+            val agents = gatewayAgents[key]
+            when {
+                agents != null -> {
+                    val retained = snapshot.retainAgents(agents)
+                    if (retained != snapshot) publish(key, retained)
+                }
+                key !in listingKeys -> forget(key)
+            }
+        }
+    }
+
+    fun clearMissingGatewaySnapshot(gatewayId: String) {
+        val previous = snapshots.value?.get(gatewayId)
+        // Deletion suppression still applies if the gateway starts serving projects again.
+        if (previous?.suppressed?.values?.any { it.isNotEmpty() } == true) {
+            publish(gatewayId, previous.copy(agents = emptyMap(), checkouts = null))
+        } else {
+            forget(gatewayId)
+        }
+    }
+
     // Callers hold writes across their read-modify-publish operation.
     fun publish(
         key: String,
@@ -36,3 +62,10 @@ internal class ProjectSnapshotCache(
         snapshots.update { it?.minus(key) }
     }
 }
+
+private fun ProjectSnapshot.retainAgents(agents: Set<String>): ProjectSnapshot =
+    copy(
+        agents = this.agents.filterKeys { it in agents },
+        suppressed = suppressed.filterKeys { it in agents },
+        statuses = statuses.filterKeys { it in agents },
+    )

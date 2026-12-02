@@ -15,6 +15,7 @@ import com.tamimarafat.ferngeist.feature.chat.FakeRecentSelectionStore
 import com.tamimarafat.ferngeist.feature.chat.InMemoryPreferencesDataStore
 import com.tamimarafat.ferngeist.feature.chat.commandRecentsKey
 import com.tamimarafat.ferngeist.feature.chat.testStores
+import com.tamimarafat.ferngeist.feature.chat.testTargetData
 import com.tamimarafat.ferngeist.feature.chat.ui.ChatScreenMutations
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.fullscreen.ComposerMode
 import com.tamimarafat.ferngeist.feature.chat.ui.rememberSendHandlers
@@ -46,12 +47,12 @@ class GuardedSendTest : ChatViewModelTestBase() {
         runTest {
             val dataStore = InMemoryPreferencesDataStore()
             val listed = System.currentTimeMillis()
-            PhoneTurnClock(dataStore, Json).record("server", "chat", listed, emptySet())
+            PhoneTurnClock(dataStore, Json, testTargetData()).record("server", "chat", listed, emptySet())
             val viewModel =
                 createViewModel(
                     savedStateHandle =
                         SavedStateHandle(mapOf("serverId" to "server", "sessionId" to "chat", "updatedAt" to listed)),
-                    stores = testStores().copy(phoneTurns = PhoneTurnClock(dataStore, Json)),
+                    stores = testStores().copy(phoneTurns = PhoneTurnClock(dataStore, Json, testTargetData())),
                 )
             val mutations = mutations()
             val (send, _) =

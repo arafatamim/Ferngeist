@@ -15,6 +15,6 @@ interface LaunchableTargetSessionSettingsDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSettings(settings: LaunchableTargetSessionSettingsEntity)
 
-    @Query("DELETE FROM launchable_target_session_settings WHERE targetId = :targetId")
-    suspend fun deleteSettingsByTargetId(targetId: String)
+    @Query("DELETE FROM launchable_target_session_settings WHERE targetId NOT IN (:ids)")
+    suspend fun deleteSettingsOutsideTargets(ids: Set<String>)
 }

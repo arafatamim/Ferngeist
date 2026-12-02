@@ -59,11 +59,12 @@ class SessionCatalogTest {
                     gatewayRepository = repo,
                     gatewaySourceRepository = FakeGatewaySources(),
                     launchableTargetRepository = targets,
+                    ioDispatcher = dispatcher,
                 ),
             sessionRepository = sessionRepository,
             authEnvValueStore = authEnvValueStore,
             scope = CoroutineScope(dispatcher),
-            ioDispatcher = dispatcher,
+            clearScrollState = { _, _ -> },
         )
     }
 

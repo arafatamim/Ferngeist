@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.tamimarafat.ferngeist.core.common.IoDispatcher
 import com.tamimarafat.ferngeist.core.model.QueuedPromptRecord
+import com.tamimarafat.ferngeist.core.model.store.TargetDataAccess
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -19,6 +20,8 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
+
+private const val PENDING_KEY_PREFIX = "pending."
 
 private val Context.pendingPromptDataStore by preferencesDataStore(name = "ferngeist_pending_prompts")
 
@@ -41,6 +44,8 @@ interface PendingPromptStore {
         sessionId: String,
         records: List<QueuedPromptRecord>,
     )
+
+    suspend fun retainTargets(ids: Set<String>)
 }
 
 /**
@@ -64,6 +69,7 @@ class DataStorePendingPromptStore
         @ApplicationContext private val context: Context,
         private val json: Json,
         @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+        private val targetData: TargetDataAccess,
     ) : PendingPromptStore {
         override suspend fun restore(
             serverId: String,
@@ -83,23 +89,37 @@ class DataStorePendingPromptStore
             sessionId: String,
             records: List<QueuedPromptRecord>,
         ) {
-            withContext(ioDispatcher) {
-                context.pendingPromptDataStore.edit { prefs ->
-                    val prefKey = stringPreferencesKey(queueKey(serverId, sessionId))
-                    if (records.isEmpty()) {
-                        // A drained queue leaves no residue behind.
-                        prefs.remove(prefKey)
-                    } else {
-                        prefs[prefKey] = json.encodeToString(records)
+            targetData.write(serverId) {
+                withContext(ioDispatcher) {
+                    context.pendingPromptDataStore.edit { prefs ->
+                        val prefKey = stringPreferencesKey(queueKey(serverId, sessionId))
+                        if (records.isEmpty()) {
+                            // A drained queue leaves no residue behind.
+                            prefs.remove(prefKey)
+                        } else {
+                            prefs[prefKey] = json.encodeToString(records)
+                        }
                     }
                 }
+            }
+        }
+
+        override suspend fun retainTargets(ids: Set<String>) {
+            context.pendingPromptDataStore.edit { prefs ->
+                prefs
+                    .asMap()
+                    .keys
+                    .filter { key ->
+                        key.name.startsWith(PENDING_KEY_PREFIX) &&
+                            key.name.removePrefix(PENDING_KEY_PREFIX).substringBefore('.') !in ids
+                    }.forEach { prefs.remove(it) }
             }
         }
 
         private fun queueKey(
             serverId: String,
             sessionId: String,
-        ): String = "pending.$serverId.$sessionId"
+        ): String = "$PENDING_KEY_PREFIX$serverId.$sessionId"
     }
 
 @Module
