@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.tamimarafat.ferngeist.core.common.IoDispatcher
+import com.tamimarafat.ferngeist.core.common.store.retainTargetKeys
 import com.tamimarafat.ferngeist.core.model.QueuedPromptRecord
 import com.tamimarafat.ferngeist.core.model.store.TargetDataAccess
 import dagger.Binds
@@ -106,13 +107,7 @@ class DataStorePendingPromptStore
 
         override suspend fun retainTargets(ids: Set<String>) {
             context.pendingPromptDataStore.edit { prefs ->
-                prefs
-                    .asMap()
-                    .keys
-                    .filter { key ->
-                        key.name.startsWith(PENDING_KEY_PREFIX) &&
-                            key.name.removePrefix(PENDING_KEY_PREFIX).substringBefore('.') !in ids
-                    }.forEach { prefs.remove(it) }
+                prefs.retainTargetKeys(PENDING_KEY_PREFIX, ids) { it.substringBefore('.') }
             }
         }
 

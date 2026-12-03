@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
 import com.tamimarafat.ferngeist.core.common.IoDispatcher
+import com.tamimarafat.ferngeist.core.common.store.retainTargetKeys
 import com.tamimarafat.ferngeist.core.model.store.TargetDataAccess
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -53,14 +54,7 @@ class AgentLaunchConsentStoreImpl
 
         override suspend fun retainTargets(consentKeys: Set<String>) {
             withContext(ioDispatcher) {
-                dataStore.edit { prefs ->
-                    val retained = consentKeys.mapTo(HashSet(), ::consentKeyName)
-                    prefs
-                        .asMap()
-                        .keys
-                        .filter { it.name.startsWith(CONSENT_PREFIX) && it.name !in retained }
-                        .forEach { prefs.remove(it) }
-                }
+                dataStore.edit { prefs -> prefs.retainTargetKeys(CONSENT_PREFIX, consentKeys) }
             }
         }
 

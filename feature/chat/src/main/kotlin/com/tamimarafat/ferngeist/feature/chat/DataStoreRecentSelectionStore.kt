@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.tamimarafat.ferngeist.core.common.store.retainTargetKeys
 import com.tamimarafat.ferngeist.core.model.store.TargetDataAccess
 import dagger.Binds
 import dagger.Module
@@ -74,7 +75,7 @@ class DataStoreRecentSelectionStore
             key: String,
             value: String,
         ) {
-            targetData.write(selectionTargetId(STORE_KEY_PREFIX + key) ?: return) {
+            targetData.write(selectionTargetId(key) ?: return) {
                 context.recentSelectionDataStore.edit { prefs ->
                     val prefKey = stringPreferencesKey(STORE_KEY_PREFIX + key)
                     val current =
@@ -90,20 +91,12 @@ class DataStoreRecentSelectionStore
         /** Removes command and config-option recents without enumerating option IDs. */
         override suspend fun retainTargets(ids: Set<String>) {
             context.recentSelectionDataStore.edit { prefs ->
-                prefs
-                    .asMap()
-                    .keys
-                    .filter { key ->
-                        val target = selectionTargetId(key.name)
-                        target != null && target !in ids
-                    }.forEach { prefs.remove(it) }
+                prefs.retainTargetKeys(STORE_KEY_PREFIX, ids, ::selectionTargetId)
             }
         }
     }
 
-private fun selectionTargetId(name: String): String? {
-    if (!name.startsWith(STORE_KEY_PREFIX)) return null
-    val key = name.removePrefix(STORE_KEY_PREFIX)
+private fun selectionTargetId(key: String): String? {
     val namespace = key.substringBefore(':')
     if (namespace != "commands" && namespace != "config_option") return null
     return key.substringAfter(':').substringBefore(':')

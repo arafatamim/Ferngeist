@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.tamimarafat.ferngeist.core.common.store.retainTargetKeys
 import com.tamimarafat.ferngeist.core.model.store.TargetDataAccess
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -73,14 +74,7 @@ class DataStoreRecentCwdStore
         }
 
         override suspend fun retainTargets(ids: Set<String>) {
-            val retained = ids.mapTo(HashSet(), ::keyFor)
-            context.recentCwdDataStore.edit { prefs ->
-                prefs
-                    .asMap()
-                    .keys
-                    .filter { it.name.startsWith(CWD_KEY_PREFIX) && it.name !in retained }
-                    .forEach { prefs.remove(it) }
-            }
+            context.recentCwdDataStore.edit { prefs -> prefs.retainTargetKeys(CWD_KEY_PREFIX, ids) }
         }
 
         private fun keyFor(targetId: String): String = "$CWD_KEY_PREFIX$targetId"

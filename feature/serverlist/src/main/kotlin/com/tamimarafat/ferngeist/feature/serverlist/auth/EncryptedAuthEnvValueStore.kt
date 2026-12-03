@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.tamimarafat.ferngeist.core.common.IoDispatcher
+import com.tamimarafat.ferngeist.core.common.store.retainTargetKeys
 import com.tamimarafat.ferngeist.core.model.store.AuthEnvValueStore
 import com.tamimarafat.ferngeist.core.model.store.AuthEnvValuesUnreadableException
 import com.tamimarafat.ferngeist.core.model.store.TargetDataAccess
@@ -54,14 +55,7 @@ class EncryptedAuthEnvValueStore
 
         override suspend fun retainTargets(ids: Set<String>): Unit =
             withContext(ioDispatcher) {
-                context.encryptedDataStore.edit { prefs ->
-                    val retained = ids.mapTo(HashSet(), ::storageKey)
-                    prefs
-                        .asMap()
-                        .keys
-                        .filter { it.name.startsWith(SERVER_KEY_PREFIX) && it.name !in retained }
-                        .forEach { prefs.remove(it) }
-                }
+                context.encryptedDataStore.edit { prefs -> prefs.retainTargetKeys(SERVER_KEY_PREFIX, ids) }
             }
 
         override suspend fun updateValues(

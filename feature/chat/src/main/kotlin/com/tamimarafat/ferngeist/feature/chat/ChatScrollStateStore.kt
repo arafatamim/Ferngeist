@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.tamimarafat.ferngeist.core.common.IoDispatcher
+import com.tamimarafat.ferngeist.core.common.store.removeKeys
+import com.tamimarafat.ferngeist.core.common.store.retainTargetKeys
 import com.tamimarafat.ferngeist.core.model.store.TargetDataAccess
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -107,11 +109,7 @@ class DataStoreChatScrollStateStore
                 context.chatScrollDataStore.edit { prefs ->
                     removedSessions.add(serverId to sessionId)
                     val sessionKey = "$SCROLL_KEY_PREFIX$serverId.$sessionId"
-                    prefs
-                        .asMap()
-                        .keys
-                        .filter { it.name.substringBeforeLast('.') == sessionKey }
-                        .forEach { prefs.remove(it) }
+                    prefs.removeKeys { it.substringBeforeLast('.') == sessionKey }
                 }
             }
         }
@@ -120,13 +118,7 @@ class DataStoreChatScrollStateStore
             withContext(ioDispatcher) {
                 context.chatScrollDataStore.edit { prefs ->
                     removedSessions.removeAll { (serverId, _) -> serverId !in ids }
-                    prefs
-                        .asMap()
-                        .keys
-                        .filter { key ->
-                            key.name.startsWith(SCROLL_KEY_PREFIX) &&
-                                key.name.removePrefix(SCROLL_KEY_PREFIX).substringBefore('.') !in ids
-                        }.forEach { prefs.remove(it) }
+                    prefs.retainTargetKeys(SCROLL_KEY_PREFIX, ids) { it.substringBefore('.') }
                 }
             }
         }

@@ -126,7 +126,7 @@ class AcpChatSessionFacade(
     // a turn whose owner died can never strand the UI on STOP.
     override suspend fun cachedSnapshot(): ChatSessionSnapshot? =
         hub.lastSnapshot(serverId, initialSessionId)?.let { saved ->
-            mapSnapshot(saved, gatewayTurnActive(initialSessionId)).let { paint ->
+            mapSnapshot(saved, gatewayTurns.value.turnActive(initialSessionId)).let { paint ->
                 paint.copy(
                     isStreaming = false,
                     messages = paint.messages.map { if (it.isStreaming) it.copy(isStreaming = false) else it },
@@ -134,8 +134,8 @@ class AcpChatSessionFacade(
             }
         }
 
-    private fun gatewayTurnActive(sessionId: String): Boolean =
-        gatewayTurns.value[chatIdFor(serverId, sessionId)]?.status in activeTurnStatuses
+    private fun Map<String, TurnActivity>.turnActive(sessionId: String): Boolean =
+        this[chatIdFor(serverId, sessionId)]?.status in activeTurnStatuses
 
     private val _agentCapabilities =
         MutableStateFlow(ChatAgentCapabilities())
@@ -786,9 +786,7 @@ class AcpChatSessionFacade(
         bridgeObserverJobs =
             listOf(
                 scope.launch {
-                    val chatId = chatIdFor(serverId, bridge.sessionId)
-                    val gatewayRunning =
-                        gatewayTurns.map { it[chatId]?.status in activeTurnStatuses }.distinctUntilChanged()
+                    val gatewayRunning = gatewayTurns.map { it.turnActive(bridge.sessionId) }.distinctUntilChanged()
                     combine(bridge.snapshot, gatewayRunning, ::mapSnapshot).collect { _sessionSnapshot.value = it }
                 },
                 scope.launch {
