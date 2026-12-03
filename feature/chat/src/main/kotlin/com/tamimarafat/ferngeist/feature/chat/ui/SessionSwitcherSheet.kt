@@ -146,6 +146,13 @@ private fun <T> switcherShiftSpring() =
 private val switcherCountBoxMinWidth = 24.dp
 private val switcherCountBoxMinHeight = 20.dp
 private val switcherCountBoxCorner = 5.dp
+
+/**
+ * Epilogue's ascent leaves the digit's ink ~1.7dp above the box's centre when the line is
+ * centred; this pushes the glyph back onto the optical centre.
+ */
+private val switcherCountOpticalOffset = 1.5.dp
+
 private const val SWITCHER_FIRST_HOP_DP = -12f
 private const val SWITCHER_SECOND_HOP_DP = -7f
 private const val SWITCHER_HOP_PHASE_MS = 120
@@ -462,7 +469,12 @@ private fun SwitcherCountContent(
                         .border(2.dp, LocalContentColor.current, RoundedCornerShape(switcherCountBoxCorner))
                         .padding(horizontal = 6.dp, vertical = 2.dp),
             ) {
-                Text(text = count.toString(), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    modifier = Modifier.offset(y = switcherCountOpticalOffset),
+                )
             }
         }
     }
