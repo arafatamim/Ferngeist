@@ -19,6 +19,7 @@ import com.tamimarafat.ferngeist.core.common.IoDispatcher
 import com.tamimarafat.ferngeist.core.common.blob.BLOB_CACHE_DIRECTORY
 import com.tamimarafat.ferngeist.core.common.blob.BlobCache
 import com.tamimarafat.ferngeist.core.model.ChatSessionFacadeFactory
+import com.tamimarafat.ferngeist.core.model.SessionHintProvider
 import com.tamimarafat.ferngeist.core.model.git.ProjectGitReaderFactory
 import com.tamimarafat.ferngeist.core.model.repository.GatewaySourceRepository
 import com.tamimarafat.ferngeist.data.database.FerngeistDatabase
@@ -28,6 +29,7 @@ import com.tamimarafat.ferngeist.data.database.migration15To16
 import com.tamimarafat.ferngeist.data.database.migration16To17
 import com.tamimarafat.ferngeist.data.database.migration17To18
 import com.tamimarafat.ferngeist.data.database.migration18To19
+import com.tamimarafat.ferngeist.feature.chat.genui.chart.ChartHintProvider
 import com.tamimarafat.ferngeist.gateway.GatewayRepository
 import com.tamimarafat.ferngeist.gateway.gatewayHttpClient
 import com.tamimarafat.ferngeist.push.AndroidUnifiedPushClient
@@ -141,6 +143,11 @@ object AppModule {
             blobCache = blobCache,
         )
 
+    /** The first-prompt hint every new session's bridge carries. */
+    @Provides
+    @Singleton
+    fun provideSessionHintProvider(chartHint: ChartHintProvider): SessionHintProvider = chartHint
+
     /** Tracks every open chat's connection; owns every ACP manager lifetime in the process. */
     @Provides
     @Singleton
@@ -149,12 +156,14 @@ object AppModule {
         gatewayRepository: GatewayRepository,
         applicationScope: CoroutineScope,
         persistence: HubPersistence,
+        hintProvider: SessionHintProvider,
     ): ChatConnectionHub =
         ChatConnectionHub(
             network = network,
             gatewayRepository = gatewayRepository,
             scope = applicationScope,
             persistence = persistence,
+            hintProvider = hintProvider,
         )
 
     /** Supplies the chat-session facade factory backed by ACP. */

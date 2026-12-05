@@ -737,6 +737,7 @@ private inline fun ColumnScope.AssistantProseBlock(
         document = document,
         reveal = reveal,
         host = host,
+        streaming = isStreaming,
     )
     Spacer(modifier = Modifier.height(8.dp))
     val settled by remember(reveal) { derivedStateOf { reveal.isSettled } }
@@ -881,6 +882,9 @@ internal class BubbleReveals(
  * the wrong number of lines jitters just as much. Rendering the text itself means the height
  * is already correct when the parse swaps in, and the swap is then a formatting change within
  * an unchanged line count.
+ *
+ * @param streaming true while the message is still growing, so a fence that has no closing
+ *   delimiter yet is not finalised by a settled run's missing reveal.
  */
 @Composable
 internal fun RenderedMarkdown(
@@ -889,6 +893,7 @@ internal fun RenderedMarkdown(
     host: MarkdownHost,
     modifier: Modifier = Modifier,
     reveal: RunReveal? = null,
+    streaming: Boolean = false,
 ) {
     if (reveal != null && reveal.animates) {
         val reducedMotion = rememberReducedMotion()
@@ -900,6 +905,7 @@ internal fun RenderedMarkdown(
             host = host,
             modifier = modifier.fillMaxWidth(),
             reveal = reveal?.takeIf { it.animates },
+            streaming = streaming,
         )
     } else if (reveal == null || !reveal.animates) {
         // The parse has not landed yet. Render the text plainly so the bubble occupies its

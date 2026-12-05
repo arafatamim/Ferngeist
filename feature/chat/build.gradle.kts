@@ -37,6 +37,14 @@ android {
         unitTests {
             isReturnDefaultValues = true
             isIncludeAndroidResources = true
+            // Opt-in Stage 0 scoring (ChartTranscriptScoreTest): the test JVM does not see Gradle's -D
+            // flags, and the transcripts are an input so a new run is not skipped as up to date.
+            providers.systemProperty("chart.transcripts").orNull?.let { transcripts ->
+                all { test ->
+                    test.systemProperty("chart.transcripts", file(transcripts).absolutePath)
+                    test.inputs.dir(transcripts)
+                }
+            }
         }
     }
 }
@@ -53,6 +61,8 @@ dependencies {
     implementation(projects.core.model)
     implementation(projects.core.common)
     implementation(projects.core.git)
+    // The OpenUI Lang client: a `openui` fence is parsed and evaluated here, rendered below.
+    implementation(projects.genui)
     // ACP model types surface in the chat domain itself (`ToolCallContent.Diff` for git
     // diffs, `ToolKind`/`ToolCallStatus` for tool rendering), so the SDK model module is a
     // direct dependency rather than one inherited from the ACP bridge.
@@ -89,6 +99,9 @@ dependencies {
 
     // Diff
     implementation(libs.diff.kotlin)
+
+    // Charts: axes, category-label placement and horizontal scrolling come from the library.
+    implementation(libs.vico.compose.m3)
 
     // Commit author avatars; core/common supplies the network fetcher.
     implementation(libs.coil.compose)

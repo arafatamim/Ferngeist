@@ -1,0 +1,141 @@
+{
+  "id": "ferngeist",
+  "version": "1.0.0",
+  "root": "Card",
+  "schema": {
+    "properties": {
+      "Card": { "$ref": "#/$defs/Card" },
+      "Stack": { "$ref": "#/$defs/Stack" },
+      "Text": { "$ref": "#/$defs/Text" },
+      "Metric": { "$ref": "#/$defs/Metric" },
+      "Tag": { "$ref": "#/$defs/Tag" },
+      "Table": { "$ref": "#/$defs/Table" },
+      "Col": { "$ref": "#/$defs/Col" },
+      "Chart": { "$ref": "#/$defs/Chart" }
+    },
+    "$defs": {
+      "Card": {
+        "type": "object",
+        "description": "A titled container",
+        "properties": {
+          "title": { "type": "string" },
+          "children": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                { "$ref": "#/$defs/Card" },
+                { "$ref": "#/$defs/Stack" },
+                { "$ref": "#/$defs/Text" },
+                { "$ref": "#/$defs/Metric" },
+                { "$ref": "#/$defs/Tag" },
+                { "$ref": "#/$defs/Table" },
+                { "$ref": "#/$defs/Chart" }
+              ]
+            }
+          }
+        },
+        "required": ["title"]
+      },
+      "Stack": {
+        "type": "object",
+        "description": "Lays out its children in a column or a row",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                { "$ref": "#/$defs/Card" },
+                { "$ref": "#/$defs/Stack" },
+                { "$ref": "#/$defs/Text" },
+                { "$ref": "#/$defs/Metric" },
+                { "$ref": "#/$defs/Tag" },
+                { "$ref": "#/$defs/Table" },
+                { "$ref": "#/$defs/Chart" }
+              ]
+            }
+          },
+          "direction": { "type": "string", "enum": ["column", "row"] }
+        },
+        "required": ["children"]
+      },
+      "Text": {
+        "type": "object",
+        "description": "A run of text",
+        "properties": {
+          "text": { "type": "string" },
+          "variant": { "type": "string", "enum": ["body", "heading"] }
+        },
+        "required": ["text"]
+      },
+      "Metric": {
+        "type": "object",
+        "description": "A labeled number",
+        "properties": {
+          "label": { "type": "string" },
+          "value": { "type": "number" }
+        },
+        "required": ["label", "value"]
+      },
+      "Tag": {
+        "type": "object",
+        "description": "A small status label",
+        "properties": {
+          "text": { "type": "string" },
+          "color": { "type": "string", "enum": ["neutral", "success", "warning", "danger"] }
+        },
+        "required": ["text"]
+      },
+      "Table": {
+        "type": "object",
+        "description": "A table built from columns",
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/Col" }
+          }
+        },
+        "required": ["columns"]
+      },
+      "Col": {
+        "type": "object",
+        "description": "One table column: a header and its cell values",
+        "properties": {
+          "label": { "type": "string" },
+          "data": { "type": "array" }
+        },
+        "required": ["label"]
+      },
+      "Chart": {
+        "type": "object",
+        "description": "A line or bar chart of named series, each a run of labelled points",
+        "properties": {
+          "kind": { "type": "string", "enum": ["line", "bar"] },
+          "title": { "type": "string" },
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "points": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": { "type": "string" },
+                      "value": { "type": "number" }
+                    },
+                    "required": ["label", "value"]
+                  }
+                }
+              },
+              "required": ["name", "points"]
+            }
+          },
+          "unit": { "type": "string" }
+        },
+        "required": ["kind", "title", "series"]
+      }
+    }
+  }
+}

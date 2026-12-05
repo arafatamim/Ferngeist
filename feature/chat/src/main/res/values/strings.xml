@@ -341,6 +341,16 @@
     <string name="embedded_blob_unavailable">Attachment unavailable.</string>
     <string name="embedded_blob_too_large">Attachment exceeds the 100 MB cache limit.</string>
     <string name="artifact_no_viewer">No app can open this file</string>
+    <string name="chart_values">Values</string>
+    <string name="chart_values_description">Show all chart values</string>
+    <string name="chart_all_values">All values</string>
+    <string name="chart_value">%1$s  %2$s</string>
+    <string name="chart_value_with_unit">%1$s  %2$s %3$s</string>
+    <string name="chart_show_series">Show %1$s series</string>
+    <string name="chart_hide_series">Hide %1$s series</string>
+    <string name="chart_canvas_description">Chart: %1$s</string>
+    <string name="chart_invalid_preview_note">An invalid chart draws nothing below this line.</string>
+    <string name="chart_no_visible_series">Select a series to show it</string>
     <string name="artifact_saved">Saved %1$s</string>
     <string name="artifact_save_failed">Couldn\'t save %1$s</string>
 </resources>

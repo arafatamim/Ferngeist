@@ -3,6 +3,7 @@ package com.tamimarafat.ferngeist.feature.chat.markdown
 import com.adamglin.compose.markdown.core.api.MarkdownEngine
 import com.adamglin.compose.markdown.core.dialect.MarkdownDialect
 import com.adamglin.compose.markdown.core.model.BlockNode
+import com.tamimarafat.ferngeist.feature.chat.genui.isGenUiFence
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -101,6 +102,35 @@ class MarkdownRevealTest {
     }
 
     @Test
+    fun `a genui fence costs one step because the renderer draws a tree, not the source`() {
+        val blocks = parse("```openui\nroot = Card(\"Orders\")\n```\n")
+
+        assertEquals(1, blocks.sumOf { it.revealLength() })
+    }
+
+    @Test
+    fun `an ordinary fence still costs its source length`() {
+        val fence = parse("```kotlin\nval a = 1\n```\n").filterIsInstance<BlockNode.FencedCodeBlock>().single()
+
+        assertEquals(fence.literal.length, fence.revealLength())
+    }
+
+    @Test
+    fun `both openui fence tags are recognised in any case and a normal fence is not`() {
+        val fences =
+            parse(
+                "```openui\nCard(\"a\")\n```\n\n" +
+                    "```OPENUI\nCard(\"b\")\n```\n\n" +
+                    "```openui-lang\nCard(\"c\")\n```\n\n" +
+                    "```  OpenUI-Lang  \nCard(\"d\")\n```\n\n" +
+                    "```kotlin\nval a = 1\n```\n",
+            ).filterIsInstance<BlockNode.FencedCodeBlock>()
+        assertEquals(5, fences.size)
+        assertTrue("both tags, in any case and with padding", fences.dropLast(1).all { it.isGenUiFence })
+        assertFalse("a normal code fence stays markdown", fences.last().isGenUiFence)
+    }
+
+    @Test
     fun `reveal length counts the characters the renderer draws, not markdown source`() {
         val blocks =
             MarkdownEngine(MarkdownDialect.GfmCompat)
@@ -143,4 +173,11 @@ class MarkdownRevealTest {
         assertEquals(1, lead.getLinkAnnotations(0, lead.length).size)
         assertEquals("Bold link".length + "one".length + "mid ".length + 1 + " end".length, paragraph.revealLength())
     }
+
+    private fun parse(text: String): List<BlockNode> =
+        MarkdownEngine(MarkdownDialect.GfmCompat)
+            .append(text)
+            .snapshot
+            .document
+            .blocks
 }
