@@ -36,8 +36,7 @@ internal fun GenUiBlock(
     // reveal while new text streams in, so the reveal cannot answer "is the turn over".
     val finished = closed || !streaming
     val snapshot = remember(source, finished) { interpreter.update(source, finished) }
-    // A child-only component (`Col`) has no renderer, so it cannot be the entry.
-    val root = snapshot.root?.takeIf { it.isDrawableRoot() }
+    val root = snapshot.root
     // A card is drawn whole, like a table: only its arrival fades, never a prefix of it.
     val alpha = rememberAtomicRevealAlpha(reveal)
     Column(
@@ -54,10 +53,7 @@ internal fun GenUiBlock(
     }
 }
 
-/**
- * Every component the renderer knows: the table's key set. `Col` is child-only (it only ever
- * appears inside a `Table`), so the catalogue may declare it but it never draws as an entry.
- */
+/** Every component the renderer knows: the table's key set. */
 internal val renderedComponents: Set<String> = genUiRenderers.keys
 
 @Composable

@@ -31,7 +31,7 @@ Recorded decisions, so that no other section needs to restate them.
 
 Agents answer data-heavy questions, such as "compare these benchmark runs", with a wall of text or a markdown table. On a phone that is hard to scan, and there is no way to hide a series or look at one data point.
 
-Ferngeist cannot show a chart today. The OpenUI catalog it ships (`feature/chat/src/main/resources/genui/library.json`) has Card, Stack, Text, Metric, Tag, Table and Col, and no chart. Nothing in `acp-bridge` or `feature/chat` tells an agent that `openui` fences exist, so agents have no reason to write one.
+Ferngeist cannot show a chart today. The OpenUI catalog it ships (`feature/chat/src/main/resources/genui/library.json`) has Card and Text, and no chart. Nothing in `acp-bridge` or `feature/chat` tells an agent that `openui` fences exist, so agents have no reason to write one.
 
 The solution has three parts: a `Chart` component in the catalog, a native renderer with tap handling, and a hint that tells agents the component exists. The open risk is that agents may not write the fence unprompted, which Stage 0 measures.
 
@@ -92,7 +92,7 @@ The chart is a fenced block inside assistant text. No new message kind, ACP even
 In `feature/chat/src/main/resources/genui/library.json`:
 
 *   Add `"Chart": { "$ref": "#/$defs/Chart" }` to the top-level `schema.properties`. `GenUiLibrary.fromJson` builds the component list only from those keys; `$defs` alone registers nothing.
-*   Add the `Chart` definition to `$defs`, and `Chart` to the child `anyOf` lists of `Card` and `Stack`.
+*   Add the `Chart` definition to `$defs`, and `Chart` to the child `anyOf` list of `Card`.
 *   Props in this order, because arguments bind positionally by key order: `kind` (`line` or `bar`), `title`, `series`, `unit` (optional, last). `series` is an array of objects `{ name, points }`; each point is `{ label, value }`.
 *   Entry form: the catalog `root` is `Card`, and a bare `Chart(...)` statement is not an entry. The fence is either `root = Chart(...)` or `root = Card("title", [Chart(...)])`. The hint shows one worked example of each.
 
@@ -249,7 +249,7 @@ Chart rendering
 
 1.  `gradle/libs.versions.toml` (modify): add the Vico version (`3.4.0`) and the `compose-m3` library alias.
 2.  `feature/chat/build.gradle.kts` (modify): add `implementation(libs.vico.compose.m3)` (alias as named in item 1). It compiles warning-free with the pinned Kotlin and Compose BOM; the deprecated `lineSeries` alias is avoided because warnings fail the build.
-3.  `feature/chat/src/main/resources/genui/library.json` (modify): the `Chart` entry, definition and child lists described under Technical Plan, section 1. No version bump (nothing reads it).
+3.  `feature/chat/src/main/resources/genui/library.json` (modify): the `Chart` entry, definition and `Card` child list described under Technical Plan, section 1. No version bump (nothing reads it).
 4.  `feature/chat/src/main/kotlin/.../genui/chart/ChartData.kt` (new): turns a `GenUiValue.Component` of type `Chart` into `ChartData` (kind, title, series, unit), applies the limits table and returns a named failure reason. Pure, no Compose.
 5.  `feature/chat/src/main/kotlin/.../genui/chart/ChartBlock.kt` (new) and `ChartVico.kt` (new): section 2 behaviour, including the "Values" button, `rememberSaveable` state and effect-based logging. `ChartVico.kt` holds the Vico host, its model producer and the shared series-colour list.
 6.  `feature/chat/src/main/kotlin/.../genui/GenUiBlock.kt` (modify), in two parts. Stage 0: add `"Chart"` to `renderedComponents` (so the catalog test holds). Stage 1: add a bare `"Chart" -> ChartBlock(...)` branch in the `when (component.type)` dispatch. No wrapper function.
