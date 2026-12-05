@@ -32,6 +32,7 @@ include(":feature:sessionlist")
 include(":feature:chat")
 include(":core:git")
 include(":e2e")
+include(":genui")
 include(":konsist")
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
