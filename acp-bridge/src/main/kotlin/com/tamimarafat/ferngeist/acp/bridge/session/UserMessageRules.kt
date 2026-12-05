@@ -1,16 +1,21 @@
 package com.tamimarafat.ferngeist.acp.bridge.session
 
+import com.agentclientprotocol.model.ContentBlock
 import com.tamimarafat.ferngeist.core.model.ChatMessage
+import com.tamimarafat.ferngeist.core.model.SessionHint
 import com.tamimarafat.ferngeist.core.model.content
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.toPersistentList
 
 internal fun appendUserText(
     received: List<ChatMessage>,
-    content: UserContent,
+    rawContent: UserContent,
     append: Boolean,
     timestampMs: Long?,
 ): List<ChatMessage> {
+    // The hint is agent context, not the user's words: drop it before echo matching and dedup,
+    // or the live bubble shows it and a reloaded one duplicates itself against the optimistic copy.
+    val content = rawContent.withoutHintSpan()
     if (content.text.isEmpty() && !content.hasAttachments) return received
     // Numbered echoes identify their optimistic prompt even while a reply placeholder follows it.
     applyPromptEcho(received, content)?.let { return it }
@@ -197,3 +202,13 @@ internal fun isStreamingPlaceholderWithExactPreviousUser(
  * O(events x messages) - long transcripts outran the load deadline.
  */
 internal fun List<ChatMessage>.mutableCopy(): PersistentList.Builder<ChatMessage> = toPersistentList().builder()
+
+/** Removes the first-prompt hint span; a message without both tags is left untouched. */
+private fun UserContent.withoutHintSpan(): UserContent = copy(blocks = blocks.mapNotNull { it.withoutHintSpan() })
+
+private fun ContentBlock.withoutHintSpan(): ContentBlock? {
+    if (this !is ContentBlock.Text) return this
+    val stripped = SessionHint.strip(text)
+    if (stripped == text) return this
+    return stripped.takeIf(String::isNotEmpty)?.let { copy(text = it) }
+}

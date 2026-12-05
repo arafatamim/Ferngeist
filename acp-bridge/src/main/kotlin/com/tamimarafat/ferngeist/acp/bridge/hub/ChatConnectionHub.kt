@@ -14,6 +14,7 @@ import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.ChatPresence
 import com.tamimarafat.ferngeist.core.model.LiveTurn
 import com.tamimarafat.ferngeist.core.model.NEW_SESSION_ARG
+import com.tamimarafat.ferngeist.core.model.SessionHintProvider
 import com.tamimarafat.ferngeist.core.model.TurnStatus
 import com.tamimarafat.ferngeist.core.model.chatIdFor
 import com.tamimarafat.ferngeist.gateway.GatewayRepository
@@ -58,14 +59,15 @@ private const val GATEWAY_NOT_FOUND_STATUS = 404
 
 /**
  * [ChatConnectionHub] tuning: how many chats stay hot, how many gateway sessions
- * this device may lease, how many chats keep their state in memory, and the clock the
- * entry table ranks focus with.
+ * this device may lease, how many chats keep their state in memory, the clock the
+ * entry table ranks focus with, and the dispatcher its I/O runs on.
  */
 data class HubLimits(
     val maxHotConnections: Int = 3,
     val maxGatewaySessionsPerDevice: Int = 5,
     val clock: () -> Long = System::currentTimeMillis,
     val maxRetainedChats: Int = 20,
+    val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 )
 
 /**
@@ -110,9 +112,10 @@ class ChatConnectionHub(
     private val gatewayRepository: GatewayRepository,
     private val scope: CoroutineScope,
     private val limits: HubLimits = HubLimits(),
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** Saves each tracked chat's state so it draws at once after process death; null keeps none. */
     private val persistence: HubPersistence? = null,
+    /** Sent with each new session's first prompt; null sends no hint. */
+    private val hintProvider: SessionHintProvider? = null,
 ) : ChatConnectionSurface {
     private data class Entry(
         val chatId: String,
@@ -153,7 +156,7 @@ class ChatConnectionHub(
 
     private val entries = LinkedHashMap<String, Entry>()
     private val runtimes =
-        ChatRuntimes(persistence?.chatStates, limits.maxRetainedChats, ioDispatcher, persistence?.blobCache) {
+        ChatRuntimes(persistence?.chatStates, limits.maxRetainedChats, limits.ioDispatcher, persistence?.blobCache) {
             it in
                 entries
         }
@@ -368,7 +371,9 @@ class ChatConnectionHub(
      * tracked (visible in the aggregates) until [abandon] releases it.
      */
     override fun acquireChatManager(serverId: String): AcpConnection =
-        AcpConnection(network, resumeAttachToken, scope) { runtimeFor(serverId, it) }.also { manager ->
+        AcpConnection(network, resumeAttachToken, scope, hintProvider = hintProvider) {
+            runtimeFor(serverId, it)
+        }.also { manager ->
             pendingManagers.addIfAbsent(manager)
             revision.value += 1
         }
@@ -389,7 +394,7 @@ class ChatConnectionHub(
      * torn down when the scope completes.
      */
     fun createBrowserManager(ownerScope: CoroutineScope): AcpConnection =
-        AcpConnection(network, resumeAttachToken, ownerScope).also { manager ->
+        AcpConnection(network, resumeAttachToken, ownerScope, hintProvider = hintProvider).also { manager ->
             browserManagers.addIfAbsent(manager)
             revision.value += 1
             ownerScope.coroutineContext[Job]?.invokeOnCompletion {
@@ -633,7 +638,7 @@ class ChatConnectionHub(
                 ?.takeIf { transport.connectionState.value != AcpConnectionState.Disconnected }
         if (release) transport.release() else transport.disconnect()
         gateway ?: return
-        scope.launch(ioDispatcher) {
+        scope.launch(limits.ioDispatcher) {
             // Best-effort: the reaper still collects a session this misses.
             runCatching {
                 gatewayRepository.closeSession(

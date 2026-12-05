@@ -15,6 +15,7 @@ import com.tamimarafat.ferngeist.core.model.ChatImageData
 import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.ChatPromptResourceLink
 import com.tamimarafat.ferngeist.core.model.PromptExtras
+import com.tamimarafat.ferngeist.core.model.SessionHint
 import com.tamimarafat.ferngeist.core.model.audios
 import com.tamimarafat.ferngeist.core.model.content
 import com.tamimarafat.ferngeist.core.model.content.userContentBlocks
@@ -289,6 +290,81 @@ class UserContentReplayTest {
                 message.contentBlocks,
             )
         }
+
+    @Test
+    fun live_echo_of_the_first_prompt_stores_the_user_text_without_the_hint_or_a_duplicate_bubble() =
+        runTest {
+            val runtime = SessionRuntime("ses_test")
+            runtime.onLocalPromptStarted("hello", emptyList(), emptyList(), clientId = "local-1")
+
+            runtime.onEvent(
+                AppSessionEvent.UserMessage(
+                    contentBlocks =
+                        listOf(
+                            ContentBlock.Text("${hintSpan()}\n"),
+                            ContentBlock.Text("hello"),
+                        ),
+                    append = true,
+                    clientId = "local-1",
+                ),
+            )
+
+            val prompts =
+                runtime.snapshot.value.messages
+                    .filter { it.role == ChatMessage.Role.USER }
+            assertEquals("hello", prompts.single().content)
+        }
+
+    @Test
+    fun replayed_history_that_carries_the_hint_is_stored_without_it_and_without_an_extra_bubble() =
+        runTest {
+            val runtime = SessionRuntime("ses_test")
+            runtime.beginHydration()
+            listOf(ContentBlock.Text("${hintSpan()}\nhello")).forEach { block ->
+                runtime.onEvent(
+                    requireNotNull(
+                        AcpSessionUpdateMapper.mapSessionUpdateToEvent(
+                            SessionUpdate.UserMessageChunk(content = block),
+                        ),
+                    ),
+                )
+            }
+            runtime.completeHydration()
+
+            val restored = SessionRuntime("restored")
+            restored.restore(runtime.savedState())
+            val prompt =
+                restored.snapshot.value.messages
+                    .single()
+            assertEquals(ChatMessage.Role.USER, prompt.role)
+            assertEquals("hello", prompt.content)
+            assertEquals(listOf(ContentBlock.Text("hello")), prompt.contentBlocks)
+        }
+
+    @Test
+    fun an_unclosed_hint_tag_in_the_users_own_text_is_left_alone() =
+        runTest {
+            val runtime = SessionRuntime("ses_test")
+            runtime.beginHydration()
+            val openTag = SessionHint.wrap("plotting charts is unclear").substringBefore('\n')
+            val partial = "$openTag plotting charts is unclear"
+            runtime.onEvent(
+                AppSessionEvent.UserMessage(
+                    contentBlocks = listOf(ContentBlock.Text(partial)),
+                    append = true,
+                ),
+            )
+            runtime.completeHydration()
+
+            assertEquals(
+                partial,
+                runtime.snapshot.value.messages
+                    .single()
+                    .content,
+            )
+        }
+
+    private fun hintSpan(): String = SessionHint.wrap("charts are available")
 
     private fun representativeContent(): List<ContentBlock> =
         listOf(

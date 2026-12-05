@@ -1,0 +1,21 @@
+package com.tamimarafat.ferngeist.core.model
+
+/**
+ * The one owner of how a session hint is framed on the wire: the provider supplies the body,
+ * this class adds the context tags the agent sees and removes them from echoed user text.
+ */
+object SessionHint {
+    private const val MARKER = "<ferngeist-context>"
+    private const val END_MARKER = "</ferngeist-context>"
+
+    /** [body] wrapped in the context tags, ready to prepend to the first prompt. */
+    fun wrap(body: String): String = "$MARKER\n${body.trimEnd()}\n$END_MARKER"
+
+    /** [text] with a complete tagged span removed; text without both tags is returned unchanged. */
+    fun strip(text: String): String {
+        val start = text.indexOf(MARKER)
+        val end = if (start < 0) -1 else text.indexOf(END_MARKER, start + MARKER.length)
+        if (end < 0) return text
+        return (text.substring(0, start) + text.substring(end + END_MARKER.length)).trim()
+    }
+}
