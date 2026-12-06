@@ -251,5 +251,21 @@
     <string name="artifact_no_viewer">没有可以打开此文件的应用</string>
     <string name="artifact_saved">已保存 %1$s</string>
     <string name="artifact_save_failed">无法保存 %1$s</string>
+    <string name="chat_effort_desc">推理力度</string>
+    <string name="chat_attach_photos_desc">附加照片</string>
+    <string name="chat_attach_camera_desc">拍照</string>
+    <string name="chat_camera_unavailable">无法打开相机。</string>
+    <string name="embedded_blob_unavailable">附件不可用。</string>
+    <string name="embedded_blob_too_large">附件超过 100 MB 缓存上限。</string>
+    <string name="chart_values">数值</string>
+    <string name="chart_values_description">显示所有图表数值</string>
+    <string name="chart_all_values">所有数值</string>
+    <string name="chart_value">%1$s  %2$s</string>
+    <string name="chart_value_with_unit">%1$s  %2$s %3$s</string>
+    <string name="chart_show_series">显示 %1$s 系列</string>
+    <string name="chart_hide_series">隐藏 %1$s 系列</string>
+    <string name="chart_canvas_description">图表：%1$s</string>
+    <string name="chart_invalid_preview_note">无效的图表不会在此行下方绘制任何内容。</string>
+    <string name="chart_no_visible_series">选择要显示的系列</string>
+    <string name="suggested_reply_description">将 %1$s 添加到消息</string>
 </resources>
-

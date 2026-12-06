@@ -292,5 +292,21 @@
     <string name="artifact_no_viewer">Ninguna app puede abrir este archivo</string>
     <string name="artifact_saved">Se guardó %1$s</string>
     <string name="artifact_save_failed">No se pudo guardar %1$s</string>
+    <string name="chat_effort_desc">Esfuerzo de razonamiento</string>
+    <string name="chat_attach_photos_desc">Adjuntar fotos</string>
+    <string name="chat_attach_camera_desc">Hacer una foto</string>
+    <string name="chat_camera_unavailable">No se pudo abrir la cámara.</string>
+    <string name="embedded_blob_unavailable">Adjunto no disponible.</string>
+    <string name="embedded_blob_too_large">El adjunto supera el límite de caché de 100 MB.</string>
+    <string name="chart_values">Valores</string>
+    <string name="chart_values_description">Mostrar todos los valores del gráfico</string>
+    <string name="chart_all_values">Todos los valores</string>
+    <string name="chart_value">%1$s  %2$s</string>
+    <string name="chart_value_with_unit">%1$s  %2$s %3$s</string>
+    <string name="chart_show_series">Mostrar la serie %1$s</string>
+    <string name="chart_hide_series">Ocultar la serie %1$s</string>
+    <string name="chart_canvas_description">Gráfico: %1$s</string>
+    <string name="chart_invalid_preview_note">Un gráfico no válido no dibuja nada debajo de esta línea.</string>
+    <string name="chart_no_visible_series">Selecciona una serie para mostrarla</string>
+    <string name="suggested_reply_description">Añadir %1$s a tu mensaje</string>
 </resources>
-

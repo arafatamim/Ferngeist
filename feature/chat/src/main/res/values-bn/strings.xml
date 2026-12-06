@@ -268,5 +268,21 @@
     <string name="artifact_no_viewer">এই ফাইলটি খোলার মতো কোনো অ্যাপ নেই</string>
     <string name="artifact_saved">%1$s সংরক্ষিত হয়েছে</string>
     <string name="artifact_save_failed">%1$s সংরক্ষণ করা যায়নি</string>
+    <string name="chat_effort_desc">যুক্তির মাত্রা</string>
+    <string name="chat_attach_photos_desc">ছবি সংযুক্ত করুন</string>
+    <string name="chat_attach_camera_desc">ছবি তুলুন</string>
+    <string name="chat_camera_unavailable">ক্যামেরা খোলা যায়নি।</string>
+    <string name="embedded_blob_unavailable">সংযুক্তি পাওয়া যাচ্ছে না।</string>
+    <string name="embedded_blob_too_large">সংযুক্তিটি ১০০ MB ক্যাশ সীমা ছাড়িয়েছে।</string>
+    <string name="chart_values">মান</string>
+    <string name="chart_values_description">চার্টের সব মান দেখান</string>
+    <string name="chart_all_values">সব মান</string>
+    <string name="chart_value">%1$s  %2$s</string>
+    <string name="chart_value_with_unit">%1$s  %2$s %3$s</string>
+    <string name="chart_show_series">%1$s সিরিজ দেখান</string>
+    <string name="chart_hide_series">%1$s সিরিজ লুকান</string>
+    <string name="chart_canvas_description">চার্ট: %1$s</string>
+    <string name="chart_invalid_preview_note">অবৈধ চার্ট এই লাইনের নিচে কিছু আঁকে না।</string>
+    <string name="chart_no_visible_series">দেখাতে একটি সিরিজ বেছে নিন</string>
+    <string name="suggested_reply_description">আপনার বার্তায় %1$s যোগ করুন</string>
 </resources>
-

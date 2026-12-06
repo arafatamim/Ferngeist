@@ -315,5 +315,21 @@
     <string name="artifact_no_viewer">Нет приложения, которое может открыть этот файл</string>
     <string name="artifact_saved">Сохранено: %1$s</string>
     <string name="artifact_save_failed">Не удалось сохранить %1$s</string>
+    <string name="chat_effort_desc">Объём рассуждений</string>
+    <string name="chat_attach_photos_desc">Прикрепить фото</string>
+    <string name="chat_attach_camera_desc">Сделать фото</string>
+    <string name="chat_camera_unavailable">Не удалось открыть камеру.</string>
+    <string name="embedded_blob_unavailable">Вложение недоступно.</string>
+    <string name="embedded_blob_too_large">Вложение превышает лимит кеша в 100 МБ.</string>
+    <string name="chart_values">Значения</string>
+    <string name="chart_values_description">Показать все значения диаграммы</string>
+    <string name="chart_all_values">Все значения</string>
+    <string name="chart_value">%1$s  %2$s</string>
+    <string name="chart_value_with_unit">%1$s  %2$s %3$s</string>
+    <string name="chart_show_series">Показать ряд %1$s</string>
+    <string name="chart_hide_series">Скрыть ряд %1$s</string>
+    <string name="chart_canvas_description">Диаграмма: %1$s</string>
+    <string name="chart_invalid_preview_note">Некорректная диаграмма ничего не рисует под этой строкой.</string>
+    <string name="chart_no_visible_series">Выберите ряд, чтобы показать его</string>
+    <string name="suggested_reply_description">Добавить %1$s в сообщение</string>
 </resources>
-
