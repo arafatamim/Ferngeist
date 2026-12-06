@@ -110,7 +110,7 @@ class ChartTranscriptScoreTest {
     private fun isNumericCell(cell: String): Boolean = NUMERIC_CELL.matches(cell.replace(CELL_NOISE, "").trim())
 
     private fun report(scored: List<Scored>): String {
-        val stream = checkNotNull(javaClass.getResourceAsStream("/genui/chart_hint.md"))
+        val stream = checkNotNull(javaClass.getResourceAsStream("/genui/genui_hint.md"))
         val hint = SessionHint.wrap(stream.bufferedReader().use { it.readText() }).toByteArray().size
         return buildString {
             append("| Agent / model | Fence rate (B) | Bad payload (B) | Unfaithful (B) | Clean fences (B) ")

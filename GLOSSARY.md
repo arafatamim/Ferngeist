@@ -14,5 +14,8 @@ An `openui` fenced block in assistant text; the interpreter validates it against
 **Chart**:
 The Ferngeist-owned OpenUI component with `kind`, `title`, `series` and `unit`; its limits are owned by `ChartData`.
 
+**Suggested replies**:
+The Ferngeist-owned OpenUI component with `options`; a tap fills the composer draft instead of sending, and its limits are owned by `ReplyData`.
+
 **Session hint**:
 The body text supplied by `SessionHintProvider`; `SessionHint.wrap` and `SessionHint.strip` own the tags that frame it, it is sent once on the first prompt, and it is stripped from echoed user text.

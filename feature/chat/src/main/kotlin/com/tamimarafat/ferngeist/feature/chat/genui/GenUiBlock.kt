@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import com.tamimarafat.ferngeist.feature.chat.genui.replies.LocalReplyDraft
 import com.tamimarafat.ferngeist.feature.chat.markdown.BlockReveal
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownTheme
 import com.tamimarafat.ferngeist.feature.chat.markdown.rememberAtomicRevealAlpha
@@ -29,6 +31,7 @@ internal fun GenUiBlock(
     closed: Boolean,
     reveal: BlockReveal?,
     streaming: Boolean,
+    onReply: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val interpreter = remember { GenUiInterpreter(ChatGenUiLibrary.library) }
@@ -45,10 +48,12 @@ internal fun GenUiBlock(
                 .fillMaxWidth()
                 .graphicsLayer { this.alpha = alpha.value },
     ) {
-        when {
-            root != null -> GenUiNode(root, GenUiFence(source))
-            !finished && snapshot.incomplete -> GenUiHint("Building a view...")
-            else -> GenUiHint(snapshot.unrenderedReason())
+        CompositionLocalProvider(LocalReplyDraft provides onReply) {
+            when {
+                root != null -> GenUiNode(root, GenUiFence(source))
+                !finished && snapshot.incomplete -> GenUiHint("Building a view...")
+                else -> GenUiHint(snapshot.unrenderedReason())
+            }
         }
     }
 }

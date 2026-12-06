@@ -29,7 +29,7 @@ import com.tamimarafat.ferngeist.data.database.migration15To16
 import com.tamimarafat.ferngeist.data.database.migration16To17
 import com.tamimarafat.ferngeist.data.database.migration17To18
 import com.tamimarafat.ferngeist.data.database.migration18To19
-import com.tamimarafat.ferngeist.feature.chat.genui.chart.ChartHintProvider
+import com.tamimarafat.ferngeist.feature.chat.genui.GenUiHintProvider
 import com.tamimarafat.ferngeist.gateway.GatewayRepository
 import com.tamimarafat.ferngeist.gateway.gatewayHttpClient
 import com.tamimarafat.ferngeist.push.AndroidUnifiedPushClient
@@ -146,7 +146,7 @@ object AppModule {
     /** The first-prompt hint every new session's bridge carries. */
     @Provides
     @Singleton
-    fun provideSessionHintProvider(chartHint: ChartHintProvider): SessionHintProvider = chartHint
+    fun provideSessionHintProvider(genUiHint: GenUiHintProvider): SessionHintProvider = genUiHint
 
     /** Tracks every open chat's connection; owns every ACP manager lifetime in the process. */
     @Provides

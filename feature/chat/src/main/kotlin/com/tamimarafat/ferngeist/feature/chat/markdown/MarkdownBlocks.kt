@@ -200,6 +200,7 @@ private fun MarkdownBlock(
                     closed = block.isClosed,
                     reveal = reveal,
                     streaming = streaming,
+                    onReply = host?.reply,
                     modifier = modifier,
                 )
             } else {

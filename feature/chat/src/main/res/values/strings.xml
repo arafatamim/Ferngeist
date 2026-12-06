@@ -351,6 +351,7 @@
     <string name="chart_canvas_description">Chart: %1$s</string>
     <string name="chart_invalid_preview_note">An invalid chart draws nothing below this line.</string>
     <string name="chart_no_visible_series">Select a series to show it</string>
+    <string name="suggested_reply_description">Add %1$s to your message</string>
     <string name="artifact_saved">Saved %1$s</string>
     <string name="artifact_save_failed">Couldn\'t save %1$s</string>
 </resources>

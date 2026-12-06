@@ -12,6 +12,9 @@
       },
       "Chart": {
         "$ref": "#/$defs/Chart"
+      },
+      "SuggestedReplies": {
+        "$ref": "#/$defs/SuggestedReplies"
       }
     },
     "$defs": {
@@ -34,6 +37,9 @@
                 },
                 {
                   "$ref": "#/$defs/Chart"
+                },
+                {
+                  "$ref": "#/$defs/SuggestedReplies"
                 }
               ]
             }
@@ -117,6 +123,21 @@
           "kind",
           "title",
           "series"
+        ]
+      },
+      "SuggestedReplies": {
+        "type": "object",
+        "description": "Follow-up prompts the user can add to their message",
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "options"
         ]
       }
     }

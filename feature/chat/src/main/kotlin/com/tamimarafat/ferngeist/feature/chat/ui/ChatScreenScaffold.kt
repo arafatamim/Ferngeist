@@ -80,6 +80,7 @@ internal fun ChatScreenScaffold(
     animatedContentScope: AnimatedContentScope,
     audioPlaybackController: AudioPlaybackController?,
     quoteSelection: ((String) -> Unit)?,
+    replyDraft: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
     showBackButton: Boolean = true,
     sharedBoundsEnabled: Boolean = true,
@@ -175,6 +176,7 @@ internal fun ChatScreenScaffold(
                         appBarScrollConnection = scrollBehavior.nestedScrollConnection,
                         audioPlaybackController = audioPlaybackController,
                         quoteSelection = quoteSelection,
+                        replyDraft = replyDraft,
                     )
                 }
             }
@@ -243,6 +245,7 @@ private fun BoxScope.ChatScreenContentOverlays(
     appBarScrollConnection: NestedScrollConnection,
     audioPlaybackController: AudioPlaybackController?,
     quoteSelection: ((String) -> Unit)?,
+    replyDraft: ((String) -> Unit)?,
 ) {
     // The tool call sheet reads the working tree's diff for an edit with none of its own, but only in
     // the newest turn: the tree holds everything since, so an older call's diff would be wrong.
@@ -273,8 +276,15 @@ private fun BoxScope.ChatScreenContentOverlays(
             openFile = rememberOpenFile(viewModel, fileCandidates),
         )
     val host =
-        remember(artifacts, viewModel, audioPlaybackController, quoteSelection) {
-            MarkdownHost(artifacts, viewModel.images, audioPlaybackController, quoteSelection, chips = null)
+        remember(artifacts, viewModel, audioPlaybackController, quoteSelection, replyDraft) {
+            MarkdownHost(
+                artifacts,
+                viewModel.images,
+                audioPlaybackController,
+                quoteSelection,
+                replyDraft,
+                chips = null,
+            )
         }
     CompositionLocalProvider(
         LocalWorkingTreeChanges provides

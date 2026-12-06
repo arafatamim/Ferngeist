@@ -42,7 +42,7 @@ prompts never say chart, graph, plot or visual.
 - Every prompt runs 3 times per agent and model version, each in a new session (36 component-worthy
   runs per agent and arm).
 - Arm A: the prompt as written. Arm B: the body of
-  `feature/chat/src/main/resources/genui/chart_hint.md` wrapped in the context tags (`SessionHint.wrap`)
+  `feature/chat/src/main/resources/genui/genui_hint.md` wrapped in the context tags (`SessionHint.wrap`)
   pasted as the first prompt's leading block, then the prompt. Stage 0 is finished and the resource
   now holds only the body, so a rerun wraps it the way the app does.
 - Save each reply verbatim with its run record (below). A reply with no fence is a run too: "no fence"

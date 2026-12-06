@@ -18,7 +18,7 @@ Before building the renderer or the hint code, a measurement stage (Stage 0) che
 
 Recorded decisions, so that no other section needs to restate them.
 
-1.  Charts only in this release. Architecture maps, design previews, what-if explorers and suggested replies are later work.
+1.  Charts plus suggested replies in this release. Architecture maps, design previews and what-if explorers are later work; suggested replies are specified in `suggested-replies.md`.
 2.  Delivery is a fence in message text with a hint. An MCP `render_visual` tool is designed only if Stage 0 fails.
 3.  The format is OpenUI, using the existing `genui/` parser. No second schema.
 4.  The hint is always sent, to every agent, on the first prompt of a session. No toggle, no allowlist, no gateway data, no disclosure surface. Risk accepted: users cannot see that Ferngeist adds text to the first message, and that text appears in the agent's own transcript and costs tokens on agents that never use charts.
@@ -46,7 +46,7 @@ The solution has three parts: a `Chart` component in the catalog, a native rende
 
 ## Non-Goals
 
-*   Architecture maps, design previews, what-if explorers, suggested replies.
+*   Architecture maps, design previews, what-if explorers. Suggested replies are covered by `suggested-replies.md`, not this design.
 *   Replacing ACP input, decisions, approvals or per-file diffs with OpenUI content.
 *   A Ferngeist-owned JSON schema next to OpenUI.
 *   MCP delivery, unless Stage 0 fails.
@@ -71,7 +71,7 @@ The solution has three parts: a `Chart` component in the catalog, a native rende
 
 ```mermaid
 flowchart LR
-    H[chart_hint.md body via SessionHintProvider, framed by SessionHint.wrap] --> SB
+    H[genui_hint.md body via SessionHintProvider, framed by SessionHint.wrap] --> SB
     subgraph acpbridge ["acp-bridge"]
       SB[SessionBridge.sendPrompt] -- hint block + user blocks, first prompt only --> A[(Agent)]
       A -- echo and assistant text --> UMR[UserMessageRules: strip hint span, then merge and dedup]
@@ -125,9 +125,9 @@ A chart over a limit, with no points, or with non-finite values yields a named f
 
 ### 3. Telling the agent (hint)
 
-*   The hint body is one resource file, `feature/chat/src/main/resources/genui/chart_hint.md`: the instruction text only, no tags. Stage 0 is finished; its arm B pasted the body wrapped in the context tags (`SessionHint.wrap`), exactly as the app sends it today. There is no second copy.
+*   The hint body is one resource file, `feature/chat/src/main/resources/genui/genui_hint.md`: the instruction text only, no tags, covering both Chart and SuggestedReplies. Stage 0 is finished; its arm B pasted the body wrapped in the context tags (`SessionHint.wrap`), exactly as the app sends it today. There is no second copy.
 *   `SessionHint` (`core/model`) owns the framing: its tag constants are private, `wrap(body)` puts the body between `<ferngeist-context>` and `</ferngeist-context>`, and `strip(text)` removes a complete tagged span. No other class knows the tag strings.
-*   Content: when a chart conveys the answer better than text, write an `openui` fence whose entry is `root = Chart(...)` or `root = Card(...)` (one worked example each, Chart only); use verified data and label estimates; state the key numbers in the text as well; prefer plain text for simple answers; use the native ACP flow for input, decisions, approvals and diffs.
+*   Content: when a chart conveys the answer better than text, write an `openui` fence whose entry is `root = Chart(...)` or `root = Card(...)` (one worked example each, Chart and SuggestedReplies); use verified data and label estimates; state the key numbers in the text as well; prefer plain text for simple answers; use the native ACP flow for input, decisions, approvals and diffs; offer suggested replies only after a follow-up the agent would otherwise offer in prose.
 *   `SessionHintProvider` (new, `core/model`) returns the raw body. `acp-bridge` depends only on `core/model` and `gateway-client`, and `genui` depends on nothing, so the provider is how the text reaches `acp-bridge`, and `SessionHint.wrap` is how `SessionBridge` frames it.
 *   `SessionBridge.sendPrompt` decides "first prompt" before it calls `runtime.onLocalPromptStarted`: the session snapshot has no user message yet (`snapshot.value.messages` with `Role.USER`). It passes the wrapped hint to `sendWithRollback`, which prepends one text block holding it before the blocks from `userContentBlocks(...)`. The check must come before the optimistic add, because the optimistic message is itself a user message.
 *   The `SessionHintProvider` parameter of `SessionBridge` is nullable with a default of null, so existing tests and construction sites compile unchanged and send no hint.
@@ -146,7 +146,7 @@ The validation harness records, for each run: prompt ID, category, agent and mod
 
 *   `core/model`: `SessionHintProvider` (raw body) and `SessionHint` (tag framing) only.
 *   `acp-bridge`: `SessionBridge` wraps the body with `SessionHint.wrap` and prepends it; `UserMessageRules` strips it with `SessionHint.strip`. No tag strings in this module, no dependency on `genui`.
-*   `feature/chat/genui/`: `ChartData`, `ChartBlock`, `ChartHintProvider` (implements `SessionHintProvider`). `feature/chat/ui/` already has about 29 files, over the 7-file guideline, so new code goes in `genui/`.
+*   `feature/chat/genui/`: `ChartData`, `ChartBlock`, `replies/ReplyData`, `replies/ReplyChips`, `GenUiHintProvider` (implements `SessionHintProvider`). `feature/chat/ui/` already has about 29 files, over the 7-file guideline, so new code goes in `genui/`.
 *   `app`: `AppModule` supplies the provider to `ChatConnectionHub`.
 
 ### 7. Fallback to MCP (not built here)
@@ -222,7 +222,7 @@ Prompt set (fixed and labelled before any run, in `docs/validation/openui-chart.
 
 Each prompt runs 3 times per agent and model version on Claude, Codex and OpenCode, giving 36 component-worthy runs per agent. Labels are the author's and fixed in advance; there is no after-the-fact rater.
 
-Two arms on the same prompts: arm A without the hint, arm B with `chart_hint.md`'s body wrapped in the context tags (`SessionHint.wrap`) pasted as the first prompt's leading block.
+Two arms on the same prompts: arm A without the hint, arm B with `genui_hint.md`'s body wrapped in the context tags (`SessionHint.wrap`) pasted as the first prompt's leading block.
 
 Metrics, per agent and model version:
 
@@ -257,9 +257,9 @@ Chart rendering
 Hint
 
 7.  `core/model/src/main/kotlin/com/tamimarafat/ferngeist/core/model/SessionHintProvider.kt` (new): `SessionHintProvider` with `val hint: String`, returning the raw body. `core/model/.../SessionHint.kt` (new): the one owner of the framing, `wrap(body)` and `strip(text)`, with the tag constants private.
-8.  `feature/chat/src/main/resources/genui/chart_hint.md` (new): the hint body only, no tags, per Technical Plan section 3.
-9.  `feature/chat/src/main/kotlin/.../genui/chart/ChartHintProvider.kt` (new): implements `SessionHintProvider`, reads `chart_hint.md` once and returns the body. `@Inject constructor()`. (Not named `GenUiHint`, which `GenUiBlock.kt` already uses for a private function.)
-10. `app/src/main/kotlin/com/tamimarafat/ferngeist/di/AppModule.kt` (modify): provide `SessionHintProvider` (bound to `ChartHintProvider`) and pass it to `ChatConnectionHub` in `provideChatConnectionHub` (about line 147). No new module file: `app/di/` already holds seven.
+8.  `feature/chat/src/main/resources/genui/genui_hint.md` (new): the hint body only, no tags, per Technical Plan section 3.
+9.  `feature/chat/src/main/kotlin/.../genui/GenUiHintProvider.kt` (new): implements `SessionHintProvider`, reads `genui_hint.md` once and returns the body. `@Inject constructor()`. (Not named `GenUiHint`, which `GenUiBlock.kt` already uses for a private function.)
+10. `app/src/main/kotlin/com/tamimarafat/ferngeist/di/AppModule.kt` (modify): provide `SessionHintProvider` (bound to `GenUiHintProvider`) and pass it to `ChatConnectionHub` in `provideChatConnectionHub` (about line 147). No new module file: `app/di/` already holds seven.
 11. `acp-bridge/src/main/kotlin/com/tamimarafat/ferngeist/acp/bridge/hub/ChatConnectionHub.kt` (modify): add a `SessionHintProvider?` constructor parameter (default null) and pass it to both `AcpConnection(...)` constructions (about lines 371 and 392).
 12. `acp-bridge/src/main/kotlin/.../connection/AcpConnection.kt` (modify): accept the nullable provider (default null) and pass it into the `SessionBridge` created in `bridgeFactory` (about line 99).
 13. `acp-bridge/src/main/kotlin/.../session/SessionBridge.kt` (modify): add the nullable `SessionHintProvider` parameter (default null). In `sendPrompt`, compute `isFirst` from `snapshot.value.messages` before `runtime.onLocalPromptStarted`; pass it to `sendWithRollback`, which prepends the `SessionHint.wrap`ped hint text block when `isFirst` and the provider is non-null. The steer path adds no hint.

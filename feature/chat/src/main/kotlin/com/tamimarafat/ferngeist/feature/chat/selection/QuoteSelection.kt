@@ -17,6 +17,15 @@ internal fun quoteDraft(
     return draft + separator + selected.lineSequence().joinToString("\n") { "> $it" } + "\n\n"
 }
 
+/** Appends a suggested reply after the draft, with no quote prefix and nothing trailing the text. */
+internal fun appendReplyDraft(
+    draft: String,
+    reply: String,
+): String {
+    val separator = if (draft.isEmpty()) "" else "\n\n"
+    return draft + separator + reply
+}
+
 @Composable
 internal fun QuoteSelectionContainer(
     quoteSelection: ((String) -> Unit)?,

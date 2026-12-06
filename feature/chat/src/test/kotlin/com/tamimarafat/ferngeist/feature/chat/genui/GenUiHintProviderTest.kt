@@ -1,14 +1,14 @@
-package com.tamimarafat.ferngeist.feature.chat.genui.chart
+package com.tamimarafat.ferngeist.feature.chat.genui
 
 import com.tamimarafat.ferngeist.core.model.SessionHint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class ChartHintProviderTest {
+class GenUiHintProviderTest {
     @Test
     fun the_shipped_hint_is_a_body_that_round_trips_through_the_frame() {
-        val hint = ChartHintProvider().hint
+        val hint = GenUiHintProvider().hint
 
         assertTrue(hint.isNotBlank())
         assertEquals("", SessionHint.strip(SessionHint.wrap(hint)))
