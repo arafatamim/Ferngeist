@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tamimarafat.ferngeist.feature.chat.genui.chart.ChartBlock
+import com.tamimarafat.ferngeist.feature.chat.genui.replies.ReplyChips
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownTheme
 import com.tamimarafat.ferngeist.genui.GenUiValue
 
@@ -37,6 +38,11 @@ internal val genUiRenderers: Map<String, GenUiRenderer> =
         "Chart" to
             GenUiRenderer(setOf("kind", "title", "series", "unit")) { fence, component ->
                 ChartBlock(fence.source, component)
+            },
+        "SuggestedReplies" to
+            GenUiRenderer(setOf("options")) { fence, component ->
+                // Only a reply that ends with the fence may offer chips; an earlier one stays text.
+                if (fence.isFinalBlock) ReplyChips(component)
             },
     )
 

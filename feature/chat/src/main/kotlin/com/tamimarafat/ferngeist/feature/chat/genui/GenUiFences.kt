@@ -10,10 +10,12 @@ internal val BlockNode.FencedCodeBlock.isGenUiFence: Boolean
 
 /**
  * The fence a node was reached through: `Chart` needs the whole source for its byte cap, and the
- * renderer reads it from here rather than from an ambient scope.
+ * renderer reads it from here rather than from an ambient scope. A fence is final only when the
+ * message ends with it and has stopped growing; `SuggestedReplies` draws from its placement.
  */
 internal data class GenUiFence(
     val source: String,
+    val isFinalBlock: Boolean = false,
 )
 
 /**

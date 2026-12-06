@@ -33,6 +33,7 @@ internal fun GenUiBlock(
     streaming: Boolean,
     onReply: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
+    isFinalBlock: Boolean = false,
 ) {
     val interpreter = remember { GenUiInterpreter(ChatGenUiLibrary.library) }
     // The message's flag, not the run's reveal: a reopened reply keeps a settled run with no
@@ -50,7 +51,7 @@ internal fun GenUiBlock(
     ) {
         CompositionLocalProvider(LocalReplyDraft provides onReply) {
             when {
-                root != null -> GenUiNode(root, GenUiFence(source))
+                root != null -> GenUiNode(root, GenUiFence(source, isFinalBlock && !streaming))
                 !finished && snapshot.incomplete -> GenUiHint("Building a view...")
                 else -> GenUiHint(snapshot.unrenderedReason())
             }

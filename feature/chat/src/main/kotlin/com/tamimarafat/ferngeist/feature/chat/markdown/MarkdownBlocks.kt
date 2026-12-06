@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -77,6 +77,9 @@ import com.tamimarafat.ferngeist.feature.chat.selection.QuoteSelectionContainer
  * @param reveal the run's reveal cursor while it is streaming; null renders everything at once.
  * @param streaming true while the run's message is still growing: an unterminated fence is then
  *   not final even with no reveal, which is what a reopened reply (settled run, new text) has.
+ * @param endsMessage true when this document's last block can end the reply: one prose run of a
+ *   message is followed by more segments, and an earlier reply is followed by the rest of the
+ *   turn, so both pass false.
  */
 @Composable
 internal fun MarkdownBlocks(
@@ -85,6 +88,7 @@ internal fun MarkdownBlocks(
     modifier: Modifier = Modifier,
     reveal: RunReveal? = null,
     streaming: Boolean = false,
+    endsMessage: Boolean = true,
 ) {
     ProvideMarkdownTheme(documentMarkdownTypography()) {
         val styles = rememberMarkdownBlockStyles()
@@ -94,7 +98,7 @@ internal fun MarkdownBlocks(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 var offset = 0
-                blocks.forEach { block ->
+                blocks.forEachIndexed { index, block ->
                     val blockReveal = reveal?.let { BlockReveal(it, offset) }
                     if (reveal != null) offset += block.revealLength()
                     key(block.id.raw) {
@@ -105,6 +109,7 @@ internal fun MarkdownBlocks(
                                 styles = styles,
                                 reveal = blockReveal,
                                 streaming = streaming,
+                                isFinalBlock = endsMessage && index == blocks.lastIndex,
                             )
                         }
                     }
@@ -138,11 +143,12 @@ internal fun MarkdownBlocksLazy(
                 state = state,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(blocks, key = { it.id.raw }) { block ->
+                itemsIndexed(blocks, key = { _, block -> block.id.raw }) { index, block ->
                     MarkdownBlock(
                         block = block,
                         styles = styles,
                         host = null,
+                        isFinalBlock = index == blocks.lastIndex,
                     )
                 }
                 if (footer != null) {
@@ -181,6 +187,7 @@ private fun MarkdownBlock(
     modifier: Modifier = Modifier,
     reveal: BlockReveal? = null,
     streaming: Boolean = false,
+    isFinalBlock: Boolean = false,
 ) {
     when (block) {
         is BlockNode.BlockQuote ->
@@ -201,6 +208,7 @@ private fun MarkdownBlock(
                     reveal = reveal,
                     streaming = streaming,
                     onReply = host?.reply,
+                    isFinalBlock = isFinalBlock,
                     modifier = modifier,
                 )
             } else {
