@@ -1,7 +1,6 @@
 package com.tamimarafat.ferngeist.feature.chat.genui.replies
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -10,7 +9,6 @@ import androidx.compose.ui.test.performClick
 import com.tamimarafat.ferngeist.feature.chat.genui.GenUiBlock
 import com.tamimarafat.ferngeist.feature.chat.markdown.ProvideMarkdownTheme
 import com.tamimarafat.ferngeist.feature.chat.markdown.documentMarkdownTypography
-import com.tamimarafat.ferngeist.feature.chat.selection.localReplyDraft
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -37,15 +35,14 @@ class ReplyChipsTest {
         compose.setContent {
             MaterialTheme {
                 ProvideMarkdownTheme(documentMarkdownTypography()) {
-                    CompositionLocalProvider(localReplyDraft provides { filled += it }) {
-                        GenUiBlock(
-                            source = REPLIES,
-                            closed = true,
-                            reveal = null,
-                            streaming = false,
-                            isFinalBlock = true,
-                        )
-                    }
+                    GenUiBlock(
+                        source = REPLIES,
+                        closed = true,
+                        reveal = null,
+                        streaming = false,
+                        isFinalBlock = true,
+                        onReply = { filled += it },
+                    )
                 }
             }
         }

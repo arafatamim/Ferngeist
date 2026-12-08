@@ -21,7 +21,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tamimarafat.ferngeist.feature.chat.R
-import com.tamimarafat.ferngeist.genui.GenUiValue
 
 /** Fills the composer draft with a suggested reply; null in hosts without a composer (file previews). */
 internal val LocalReplyDraft = staticCompositionLocalOf<((String) -> Unit)?> { null }
@@ -37,11 +36,14 @@ internal val LocalReplyDraft = staticCompositionLocalOf<((String) -> Unit)?> { n
  * target.
  */
 @Composable
-internal fun ReplyChips(component: GenUiValue.Component) {
-    val parse = remember(component) { parseReplies(component) }
+internal fun ReplyChips(
+    options: List<String>,
+    modifier: Modifier = Modifier,
+) {
+    val parse = remember(options) { parseReplies(options) }
     val onReply = LocalReplyDraft.current
     when (parse) {
-        is ReplyParse.Valid -> ReplyChipRow(parse.options, onReply)
+        is ReplyParse.Valid -> ReplyChipRow(parse.options, onReply, modifier)
         is ReplyParse.Invalid -> Unit
     }
 }
@@ -50,6 +52,7 @@ internal fun ReplyChips(component: GenUiValue.Component) {
 private fun ReplyChipRow(
     options: List<String>,
     onReply: ((String) -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     val chipColors =
@@ -60,7 +63,7 @@ private fun ReplyChipRow(
             disabledLabelColor = colors.onSurfaceVariant,
         )
     FlowRow(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         // Each chip's 48dp touch target already pads its 32dp body by 8dp, which is the row gap.
         verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -81,18 +84,10 @@ private fun ReplyChipRow(
 }
 
 private val previewReplies =
-    GenUiValue.Component(
-        "SuggestedReplies",
-        mapOf(
-            "options" to
-                GenUiValue.Arr(
-                    listOf(
-                        GenUiValue.Str("Show the diff"),
-                        GenUiValue.Str("Update the docs and the changelog"),
-                        GenUiValue.Str("Summarize this file and list the functions it exports"),
-                    ),
-                ),
-        ),
+    listOf(
+        "Show the diff",
+        "Update the docs and the changelog",
+        "Summarize this file and list the functions it exports",
     )
 
 @Preview(widthDp = 360)

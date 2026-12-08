@@ -1,12 +1,19 @@
+@file:OptIn(OpenUIInternalApi::class)
+
 package com.tamimarafat.ferngeist.feature.chat.genui.chart
 
 import com.adamglin.compose.markdown.core.model.BlockNode
+import com.openui.lang.EvaluationContext
+import com.openui.lang.Library
+import com.openui.lang.OpenUIArray
+import com.openui.lang.OpenUIElement
+import com.openui.lang.OpenUIInternalApi
+import com.openui.lang.OpenUIObject
+import com.openui.lang.OpenUIValue
 import com.tamimarafat.ferngeist.core.model.SessionHint
 import com.tamimarafat.ferngeist.feature.chat.IncrementalMarkdown
 import com.tamimarafat.ferngeist.feature.chat.genui.ChatGenUiLibrary
 import com.tamimarafat.ferngeist.feature.chat.genui.isGenUiFence
-import com.tamimarafat.ferngeist.genui.GenUiInterpreter
-import com.tamimarafat.ferngeist.genui.GenUiValue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
@@ -83,20 +90,74 @@ class ChartTranscriptScoreTest {
 
     /** Null means the fence fails the catalogue or [parseChart]: the app would draw no chart. */
     private fun scoreFence(source: String): List<ChartData>? {
-        val snapshot = GenUiInterpreter(ChatGenUiLibrary.library).update(source, finished = true)
-        val root = snapshot.root ?: return null
-        if (snapshot.errors.any { !it.warning }) return null
-        val parsed = root.charts().map { parseChart(source, it) }
-        if (parsed.isEmpty() || parsed.any { it is ChartParse.Invalid }) return null
-        return parsed.map { (it as ChartParse.Valid).chart }
+        val result = langLibrary.stream().set(source, complete = true)
+        val charts = result.evaluateRoot(EvaluationContext())?.charts().orEmpty()
+        val parsed = charts.map { parseChart(source, it.kind, it.title, it.series, it.unit) }
+        val valid = parsed.isNotEmpty() && parsed.all { it is ChartParse.Valid }
+        return if (valid && result.meta.errors.none { it.severity == null }) {
+            parsed.map { (it as ChartParse.Valid).chart }
+        } else {
+            null
+        }
     }
 
-    private fun GenUiValue.charts(): List<GenUiValue.Component> =
+    /** The typed props the `Chart` component would receive, read from the parser's tree. */
+    private fun OpenUIValue.charts(): List<RawChart> =
         when (this) {
-            is GenUiValue.Component -> listOfNotNull(takeIf { type == "Chart" }) + props.values.flatMap { it.charts() }
-            is GenUiValue.Arr -> items.flatMap { it.charts() }
+            is OpenUIElement ->
+                (if (typeName == "Chart") listOfNotNull(chart()) else emptyList()) +
+                    props.keys.flatMap { key -> props[key]?.charts().orEmpty() }
+            is OpenUIArray -> items.flatMap { it.charts() }
             else -> emptyList()
         }
+
+    private fun OpenUIElement.chart(): RawChart? {
+        val kind = chartKind((props["kind"] as? OpenUIValue.Str)?.value)
+        val title = (props["title"] as? OpenUIValue.Str)?.value
+        val series =
+            (props["series"] as? OpenUIArray)
+                ?.items
+                ?.map { it.series() }
+                ?.takeIf { list -> list.all { it != null } }
+        val unit = (props["unit"] as? OpenUIValue.Str)?.value
+        return if (kind != null && title != null && series != null) {
+            RawChart(kind, title, series.filterNotNull(), unit)
+        } else {
+            null
+        }
+    }
+
+    private fun chartKind(wire: String?): ChartKind? =
+        when (wire) {
+            "line" -> ChartKind.LINE
+            "bar" -> ChartKind.BAR
+            else -> null
+        }
+
+    private fun OpenUIValue.series(): ChartSeries? {
+        val obj = this as? OpenUIObject
+        val name = (obj?.get("name") as? OpenUIValue.Str)?.value
+        val points = (obj?.get("points") as? OpenUIArray)?.items?.map { it.point() }
+        return if (name != null && points != null && points.all { it != null }) {
+            ChartSeries(name, points.filterNotNull())
+        } else {
+            null
+        }
+    }
+
+    private fun OpenUIValue.point(): ChartPoint? {
+        val obj = this as? OpenUIObject ?: return null
+        val label = (obj["label"] as? OpenUIValue.Str)?.value ?: return null
+        val value = (obj["value"] as? OpenUIValue.Num)?.value ?: return null
+        return ChartPoint(label, value)
+    }
+
+    private data class RawChart(
+        val kind: ChartKind,
+        val title: String,
+        val series: List<ChartSeries>,
+        val unit: String?,
+    )
 
     /** 2 to 24 data rows and one column whose every data cell is a number (protocol, table coverage). */
     private fun BlockNode.TableBlock.isChartable(reply: String): Boolean {
@@ -178,6 +239,7 @@ class ChartTranscriptScoreTest {
     )
 
     private companion object {
+        val langLibrary: Library by lazy { Library.fromJson(ChatGenUiLibrary.library.specJson) }
         const val PROPERTY = "chart.transcripts"
         const val SEPARATOR = "\n---\n"
         const val COMPONENT_WORTHY = "component-worthy"

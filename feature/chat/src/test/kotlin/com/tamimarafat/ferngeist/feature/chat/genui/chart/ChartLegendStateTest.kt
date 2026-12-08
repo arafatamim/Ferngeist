@@ -12,8 +12,6 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
-import com.tamimarafat.ferngeist.feature.chat.genui.ChatGenUiLibrary
-import com.tamimarafat.ferngeist.genui.GenUiInterpreter
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,8 +35,8 @@ class ChartLegendStateTest {
         compose.setContent {
             MaterialTheme {
                 Column {
-                    Chart(SOURCE_A)
-                    Chart(SOURCE_B)
+                    Chart(CHART_A)
+                    Chart(CHART_B)
                 }
             }
         }
@@ -56,8 +54,8 @@ class ChartLegendStateTest {
         restore.setContent {
             MaterialTheme {
                 Column {
-                    Chart(SOURCE_A)
-                    Chart(SOURCE_B)
+                    Chart(CHART_A)
+                    Chart(CHART_B)
                 }
             }
         }
@@ -72,17 +70,17 @@ class ChartLegendStateTest {
 
     @Test
     fun legendMask_survivesTheFenceGrowing() {
-        var source by mutableStateOf(SOURCE_A)
+        var chart by mutableStateOf(CHART_A)
         compose.setContent {
             MaterialTheme {
                 Column {
-                    Chart(source)
+                    Chart(chart)
                 }
             }
         }
         compose.onNodeWithContentDescription("Hide p50 series").performClick()
 
-        compose.runOnIdle { source = SOURCE_A_GROWN }
+        compose.runOnIdle { chart = CHART_A_GROWN }
 
         compose.onAllNodesWithContentDescription("Show p50 series").assertCountEquals(1)
         compose.onAllNodesWithContentDescription("Hide p95 series").assertCountEquals(1)
@@ -91,11 +89,11 @@ class ChartLegendStateTest {
     @Test
     fun restoredMask_droppedWhenAnotherChartOccupiesTheSlot() {
         val restore = StateRestorationTester(compose)
-        var source = SOURCE_A
+        var chart = CHART_A
         restore.setContent {
             MaterialTheme {
                 Column {
-                    Chart(source)
+                    Chart(chart)
                 }
             }
         }
@@ -103,7 +101,7 @@ class ChartLegendStateTest {
 
         // Plain var: the composition only re-runs when the tester recreates it, so the saved mask
         // is still the one chosen for chart A.
-        source = SOURCE_C
+        chart = CHART_C
         restore.emulateSavedInstanceStateRestore()
 
         compose.onAllNodesWithContentDescription("Hide q50 series").assertCountEquals(1)
@@ -112,30 +110,58 @@ class ChartLegendStateTest {
     }
 
     private companion object {
-        const val SOURCE_A =
-            """root = Chart("line", "Latency", [{name: "p50", points: [{label: "Mon", value: 1}]}, """ +
-                """{name: "p95", points: [{label: "Mon", value: 2}]}])"""
+        val CHART_A =
+            chart(
+                ChartKind.LINE,
+                "Latency",
+                series("p50", 1),
+                series("p95", 2),
+            )
+        val CHART_A_GROWN =
+            chart(
+                ChartKind.LINE,
+                "Latency",
+                series("p50", 1),
+                series("p95", 2, 3),
+            )
+        val CHART_B =
+            chart(
+                ChartKind.BAR,
+                "Throughput",
+                series("a", 1),
+                series("b", 2),
+            )
+        val CHART_C =
+            chart(
+                ChartKind.LINE,
+                "Latency",
+                series("q50", 1),
+                series("q95", 2),
+                series("q99", 3),
+            )
 
-        const val SOURCE_A_GROWN =
-            """root = Chart("line", "Latency", [{name: "p50", points: [{label: "Mon", value: 1}]}, """ +
-                """{name: "p95", points: [{label: "Mon", value: 2}, {label: "Tue", value: 3}]}])"""
+        fun chart(
+            kind: ChartKind,
+            title: String,
+            vararg series: ChartSeries,
+        ): ChartData = ChartData(kind, title, series.toList(), unit = null)
 
-        const val SOURCE_B =
-            """root = Chart("bar", "Throughput", [{name: "a", points: [{label: "Mon", value: 1}]}, """ +
-                """{name: "b", points: [{label: "Mon", value: 2}]}])"""
-
-        const val SOURCE_C =
-            """root = Chart("line", "Latency", [{name: "q50", points: [{label: "Mon", value: 1}]}, """ +
-                """{name: "q95", points: [{label: "Mon", value: 2}]}, """ +
-                """{name: "q99", points: [{label: "Mon", value: 3}]}])"""
+        fun series(
+            name: String,
+            vararg values: Int,
+        ): ChartSeries =
+            ChartSeries(name, values.mapIndexed { index, value -> ChartPoint("M$index", value.toDouble()) })
     }
 }
 
-/** One fence's `Chart`, through the same interpreter the chat uses. */
+/** One fence's `Chart`, drawn from the props the runtime hands the component. */
 @Composable
-private fun Chart(source: String) {
+private fun Chart(chart: ChartData) {
     ChartBlock(
-        source = source,
-        component = checkNotNull(GenUiInterpreter(ChatGenUiLibrary.library).update(source, finished = true).root),
+        source = "chart",
+        kind = chart.kind,
+        title = chart.title,
+        series = chart.series,
+        unit = chart.unit,
     )
 }

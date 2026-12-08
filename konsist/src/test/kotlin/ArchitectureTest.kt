@@ -14,7 +14,6 @@ class ArchitectureTest {
             val common = Layer("Core common", "com.tamimarafat.ferngeist.core.common..")
             val git = Layer("Core Git", "com.tamimarafat.ferngeist.core.git..")
             val gateway = Layer("Gateway client", "com.tamimarafat.ferngeist.gateway..")
-            val genui = Layer("GenUI", "com.tamimarafat.ferngeist.genui..")
             val data = Layer("Data", "com.tamimarafat.ferngeist.data..")
             val acp = Layer("ACP bridge", "com.tamimarafat.ferngeist.acp..")
             val features = Layer("Features", "com.tamimarafat.ferngeist.feature..")
@@ -22,11 +21,10 @@ class ArchitectureTest {
             model.dependsOnNothing()
             common.dependsOn(model)
             git.dependsOn(model, common)
-            genui.dependsOnNothing()
             gateway.dependsOn(model)
             data.dependsOn(model)
             acp.dependsOn(model, gateway)
-            features.dependsOn(model, common, git, genui, gateway, acp)
+            features.dependsOn(model, common, git, gateway, acp)
         }
     }
 
@@ -52,7 +50,7 @@ class ArchitectureTest {
         // layer covers) would otherwise pass unnoticed. `app` and its test harness are the
         // only places allowed to reach into app-only packages.
         val internal = "com.tamimarafat.ferngeist."
-        val moduleRoots = setOf("core", "feature", "acp", "gateway", "data", "genui")
+        val moduleRoots = setOf("core", "feature", "acp", "gateway", "data")
         val violations = Konsist.scopeFromProduction().files
             .filterNot { it.path.contains("/app/") || it.path.contains("/e2e/") }
             .flatMap { file ->

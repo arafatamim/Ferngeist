@@ -85,6 +85,7 @@ class ParagraphAttachmentsTest {
             images = null,
             audio = null,
             quote = null,
+            reply = null,
             chips = null,
         )
     private val stats = mutableListOf<List<String>>()

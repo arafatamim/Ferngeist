@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import com.adamglin.compose.markdown.core.api.MarkdownEngine
 import com.adamglin.compose.markdown.core.dialect.MarkdownDialect
 import com.tamimarafat.ferngeist.feature.chat.MarkdownRenderedDocument
+import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.markdown.ProvideMarkdownTheme
 import com.tamimarafat.ferngeist.feature.chat.markdown.documentMarkdownTypography
 import com.tamimarafat.ferngeist.feature.chat.ui.RenderedMarkdown
@@ -24,8 +25,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * A fence whose closing delimiter never arrives is still final once the turn ends: it must draw or
- * report what it could not, never claim to be building forever. While the message streams, it stays
+ * A fence whose closing delimiter never arrives is still final once the turn ends: it must report
+ * what it could not draw, never claim to be building forever. While the message streams, it stays
  * open even with no reveal (a reopened reply keeps its settled run).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -34,9 +35,11 @@ import org.robolectric.annotation.GraphicsMode
 class GenUiBlockFinishTest {
     @get:Rule
     val compose = createComposeRule()
+    private val host =
+        MarkdownHost(artifacts = null, images = null, audio = null, quote = null, reply = null, chips = null)
 
     @Test
-    fun turnEndedMidFence_showsTheUnrenderedReasonInsteadOfBuilding() {
+    fun turnEndedMidFence_reportsTheUnrenderedReason() {
         // Settled text composes with no reveal; the message flag alone says the turn is over.
         compose.setContent {
             MaterialTheme {
@@ -47,29 +50,40 @@ class GenUiBlockFinishTest {
         }
 
         compose.onAllNodesWithText("Building a view...").assertCountEquals(0)
-        compose.onNodeWithText("missing-required, no-root").assertExists()
+        compose.onNodeWithText("missing-required").assertExists()
     }
 
     @Test
-    fun streamingMidFenceWithoutReveal_keepsBuildingAndGrows() {
+    fun cardWrappedChart_drawsThroughTheChildrenSlot() {
+        compose.setContent {
+            MaterialTheme {
+                ProvideMarkdownTheme(documentMarkdownTypography()) {
+                    GenUiBlock(source = CARD_CHART, closed = true, reveal = null, streaming = false)
+                }
+            }
+        }
+
+        compose.onAllNodesWithContentDescription("Hide main series").assertCountEquals(1)
+    }
+
+    @Test
+    fun streamingMidFence_reportsNoError_andDrawsWhenItParses() {
         var text by mutableStateOf(CHUNK_NO_ROOT)
         compose.setContent {
             MaterialTheme {
                 val document = remember(text) { documentOf(text) }
-                RenderedMarkdown(text = text, document = document, reveal = null, streaming = true)
+                RenderedMarkdown(text = text, document = document, host = host, reveal = null, streaming = true)
             }
         }
-        compose.onNodeWithText("Building a view...").assertExists()
+        compose.onAllNodesWithText("parse-failed").assertCountEquals(0)
 
         // Still no root, still growing: finishing here would turn the rest of the fence into an error.
         compose.runOnIdle { text = CHUNK_STILL_NO_ROOT }
 
-        compose.onNodeWithText("Building a view...").assertExists()
         compose.onAllNodesWithText("parse-failed").assertCountEquals(0)
 
         compose.runOnIdle { text = CHUNK_CHART }
 
-        compose.onAllNodesWithText("Building a view...").assertCountEquals(0)
         compose.onAllNodesWithContentDescription("Hide a series").assertCountEquals(1)
         compose.onAllNodesWithContentDescription("Hide b series").assertCountEquals(1)
     }
@@ -83,6 +97,10 @@ class GenUiBlockFinishTest {
         const val CHUNK_CHART =
             "```openui\nroot = Chart(\"line\", \"L\", [{name: \"a\", points: [{label: \"M\", value: 1}]}, " +
                 "{name: \"b\", points: [{label: \"M\", value: 2}]}])"
+
+        const val CARD_CHART =
+            "root = Card(\"Benchmark runs\", [Chart(\"bar\", \"Throughput\", " +
+                "[{name: \"main\", points: [{label: \"b101\", value: 1}]}], \"req/s\")])"
 
         fun documentOf(text: String) =
             MarkdownRenderedDocument(

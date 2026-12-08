@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.openui)
     alias(libs.plugins.hilt)
     alias(libs.plugins.kotlin.serialization)
 }
@@ -61,8 +62,7 @@ dependencies {
     implementation(projects.core.model)
     implementation(projects.core.common)
     implementation(projects.core.git)
-    // The OpenUI Lang client: a `openui` fence is parsed and evaluated here, rendered below.
-    implementation(projects.genui)
+
     // ACP model types surface in the chat domain itself (`ToolCallContent.Diff` for git
     // diffs, `ToolKind`/`ToolCallStatus` for tool rendering), so the SDK model module is a
     // direct dependency rather than one inherited from the ACP bridge.

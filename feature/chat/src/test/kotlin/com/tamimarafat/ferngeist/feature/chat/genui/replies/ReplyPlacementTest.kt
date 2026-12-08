@@ -15,6 +15,7 @@ import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.ToolCallDisplay
 import com.tamimarafat.ferngeist.core.model.text
 import com.tamimarafat.ferngeist.feature.chat.MarkdownRenderedDocument
+import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.markdown.ProvideMarkdownTheme
 import com.tamimarafat.ferngeist.feature.chat.markdown.documentMarkdownTypography
 import com.tamimarafat.ferngeist.feature.chat.ui.MessageBubble
@@ -39,6 +40,9 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], qualifiers = "w360dp-h800dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ReplyPlacementTest {
+    private val host =
+        MarkdownHost(artifacts = null, images = null, audio = null, quote = null, reply = null, chips = null)
+
     @get:Rule
     val compose = createComposeRule()
 
@@ -118,6 +122,7 @@ class ReplyPlacementTest {
                     RenderedMarkdown(
                         text = text,
                         document = document,
+                        host = host,
                         reveal = null,
                         streaming = streaming,
                     )
@@ -140,6 +145,8 @@ class ReplyPlacementTest {
                     turnSegments = message.segments.takeIf { turnCloses },
                     onThoughtClick = {},
                     onToolCallClick = {},
+                    host = host,
+                    rails = null,
                 )
             }
         }

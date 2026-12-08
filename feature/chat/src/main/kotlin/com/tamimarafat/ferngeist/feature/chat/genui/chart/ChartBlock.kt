@@ -23,7 +23,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +42,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tamimarafat.ferngeist.feature.chat.R
 import com.tamimarafat.ferngeist.feature.chat.genui.formatNumber
-import com.tamimarafat.ferngeist.genui.GenUiValue
 
 private const val CHART_LOG_TAG = "FerngeistChart"
 
@@ -52,18 +52,25 @@ private const val CHART_LOG_TAG = "FerngeistChart"
 @Composable
 internal fun ChartBlock(
     source: String,
-    component: GenUiValue.Component,
+    kind: ChartKind,
+    title: String,
+    series: List<ChartSeries>,
+    unit: String?,
+    modifier: Modifier = Modifier,
 ) {
-    val parse = remember(source, component) { parseChart(source, component) }
-    LaunchedEffect(parse) { Log.i(CHART_LOG_TAG, parse.logOutcome) }
+    val parse = remember(source, kind, title, series, unit) { parseChart(source, kind, title, series, unit) }
+    SideEffect(parse) { Log.i(CHART_LOG_TAG, parse.logOutcome) }
     when (parse) {
-        is ChartParse.Valid -> ChartStateful(parse.chart)
+        is ChartParse.Valid -> ChartStateful(parse.chart, modifier)
         is ChartParse.Invalid -> Unit
     }
 }
 
 @Composable
-private fun ChartStateful(chart: ChartData) {
+private fun ChartStateful(
+    chart: ChartData,
+    modifier: Modifier = Modifier,
+) {
     val legendKey = chart.legendKey
     // Saves the mask with its legend because rememberSaveable restores by position alone: a mask
     // chosen for one chart would otherwise land on whatever chart holds the slot after a reload.
@@ -88,6 +95,7 @@ private fun ChartStateful(chart: ChartData) {
         visibleMask = visibleMask,
         onToggle = { index -> visibleMask = visibleMask xor (1 shl index) },
         onShowValues = { detail = ChartDetail(chart.title, chart.unit, visible) },
+        modifier = modifier,
     )
     detail?.let { ChartDetailSheet(detail = it, onDismiss = { detail = null }) }
 }
@@ -100,7 +108,7 @@ private fun ChartStateful(chart: ChartData) {
  * turn; upgrade if a mask ever has to distinguish charts beyond their legend.
  */
 private val ChartData.legendKey: String
-    get() = listOf(kind.wireName, title).plus(series.map { it.name }).joinToString("|")
+    get() = listOf(kind.name, title).plus(series.map { it.name }).joinToString("|")
 
 @Composable
 private fun ChartBody(
@@ -108,11 +116,12 @@ private fun ChartBody(
     visibleMask: Int,
     onToggle: (Int) -> Unit,
     onShowValues: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = chartSeriesColors()
     val chartDescription = stringResource(R.string.chart_canvas_description, chart.title)
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
@@ -238,6 +247,7 @@ private fun ChartValueList(detail: ChartDetail) {
 }
 
 @Composable
+@ReadOnlyComposable
 private fun chartSeriesColors(): List<Color> =
     with(MaterialTheme.colorScheme) {
         listOf(primary, tertiary, secondary, error)
@@ -378,7 +388,10 @@ internal fun ChartInvalidPreview() {
             Text(stringResource(R.string.chart_invalid_preview_note))
             ChartBlock(
                 source = "",
-                component = GenUiValue.Component("Chart", mapOf("kind" to GenUiValue.Str("scatter"))),
+                kind = ChartKind.LINE,
+                title = "",
+                series = emptyList(),
+                unit = null,
             )
         }
     }

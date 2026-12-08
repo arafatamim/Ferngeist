@@ -9,9 +9,9 @@ internal val BlockNode.FencedCodeBlock.isGenUiFence: Boolean
     get() = (languageHint ?: infoString).orEmpty().trim().lowercase() in genUiFences
 
 /**
- * The fence a node was reached through: `Chart` needs the whole source for its byte cap, and the
- * renderer reads it from here rather than from an ambient scope. A fence is final only when the
- * message ends with it and has stopped growing; `SuggestedReplies` draws from its placement.
+ * The fence a node was reached through: `Chart` reads the whole source for its byte cap through
+ * `LocalGenUiSource`, and `SuggestedReplies` reads its placement. A fence is final only when the
+ * message ends with it and has stopped growing.
  */
 internal data class GenUiFence(
     val source: String,
