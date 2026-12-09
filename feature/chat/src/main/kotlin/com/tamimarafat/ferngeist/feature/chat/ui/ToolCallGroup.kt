@@ -36,12 +36,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -192,8 +190,7 @@ internal fun ToolCallGroup(
     liveSegmentId: String?,
     onToolCallClick: (String) -> Unit,
     onThoughtClick: (String) -> Unit,
-    foldsInFlight: MutableIntState,
-    activeRails: MutableIntState?,
+    reveals: BubbleReveals,
     modifier: Modifier = Modifier,
     startedAtMs: Long? = null,
 ) {
@@ -220,7 +217,7 @@ internal fun ToolCallGroup(
     val open = expanded || rows.any { !it.call?.permissionOptions.isNullOrEmpty() }
     val live = !done && isStreaming
     // Open and still live: the transcript follows it down until it closes.
-    TrackActiveRail(open = open, live = live, activeRails = activeRails)
+    TrackActiveRail(open = open, live = live, reveals = reveals)
 
     // While anything runs, the summary names only what is running: the present tense would
     // misdescribe the calls already finished. The full tally comes back once nothing runs.
@@ -244,7 +241,7 @@ internal fun ToolCallGroup(
             open = open,
             isStreaming = isStreaming,
             hideStatsOf = soleDiffRow,
-            foldsInFlight = foldsInFlight,
+            reveals = reveals,
             onToolCallClick = onToolCallClick,
             onThoughtClick = onThoughtClick,
         )
@@ -258,21 +255,21 @@ private fun ToolGroupBody(
     open: Boolean,
     isStreaming: Boolean,
     hideStatsOf: String?,
-    foldsInFlight: MutableIntState,
+    reveals: BubbleReveals,
     onToolCallClick: (String) -> Unit,
     onThoughtClick: (String) -> Unit,
 ) {
     // Held here, outside the fold, so collapsing does not reset a row's reveal.
-    val reveals = remember { HashMap<String, RowReveal>() }
-    FoldBody(open = open, foldsInFlight = foldsInFlight) {
+    val rowReveals = remember { HashMap<String, RowReveal>() }
+    FoldBody(open = open, reveals = reveals) {
         // Rows first seen while the message is not streaming start drawn, so history and scroll-back
         // never animate. ponytail: scrolling back to a still-streaming message recomposes its item and
         // replays the draw; hoist the clocks out of the item if that ever matters.
-        val baseDelay = if (reveals.isEmpty()) FIRST_ROW_DELAY_MS else 0
+        val baseDelay = if (rowReveals.isEmpty()) FIRST_ROW_DELAY_MS else 0
         var arrivals = 0
         val clocks =
             rows.map { row ->
-                reveals.getOrPut(row.id) {
+                rowReveals.getOrPut(row.id) {
                     if (isStreaming) {
                         RowReveal(remember { Animatable(0f) }, baseDelay + ROW_STAGGER_MS * arrivals++)
                     } else {
@@ -323,13 +320,12 @@ private fun soleDiffRowId(rows: List<RailRow>): String? =
 private fun TrackActiveRail(
     open: Boolean,
     live: Boolean,
-    activeRails: MutableIntState?,
+    reveals: BubbleReveals,
 ) {
-    val rails = activeRails ?: return
     if (open && live) {
-        DisposableEffect(rails) {
-            rails.intValue++
-            onDispose { rails.intValue-- }
+        DisposableEffect(reveals) {
+            reveals.railOpened()
+            onDispose { reveals.railClosed() }
         }
     }
 }
@@ -354,20 +350,20 @@ internal fun SettledRail(
 
 /**
  * The body under a foldable header, on the app's expressive motion scheme like every other expand.
- * While it animates it holds [foldsInFlight] up, so the bubble's own height spring stands aside.
+ * While it animates it reports a fold to [reveals], so the bubble's own height spring stands aside.
  */
 @Composable
 internal fun FoldBody(
     open: Boolean,
-    foldsInFlight: MutableIntState,
+    reveals: BubbleReveals,
     content: @Composable () -> Unit,
 ) {
     val fold = remember { MutableTransitionState(open) }
     fold.targetState = open
     if (!fold.isIdle) {
         DisposableEffect(Unit) {
-            foldsInFlight.intValue++
-            onDispose { foldsInFlight.intValue-- }
+            reveals.foldStarted()
+            onDispose { reveals.foldEnded() }
         }
     }
     val motion = MaterialTheme.motionScheme
@@ -597,8 +593,7 @@ private fun ToolCallGroupPreview() {
                 liveSegmentId = null,
                 onToolCallClick = {},
                 onThoughtClick = {},
-                foldsInFlight = remember { mutableIntStateOf(0) },
-                activeRails = null,
+                reveals = remember { BubbleReveals(emptyMap(), rails = null) },
             )
         }
     }

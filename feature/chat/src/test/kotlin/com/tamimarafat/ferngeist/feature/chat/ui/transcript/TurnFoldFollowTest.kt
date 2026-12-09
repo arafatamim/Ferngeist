@@ -15,6 +15,7 @@ import com.agentclientprotocol.model.ToolKind
 import com.tamimarafat.ferngeist.core.model.AssistantSegment
 import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.ToolCallDisplay
+import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.ui.scroll.TurnRunway
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertTrue
@@ -54,13 +55,15 @@ class TurnFoldFollowTest {
                             onToolCallClick = {},
                             onRetryMessage = null,
                             modifier = if (turn === next) tracked else Modifier,
-                            artifactHost = null,
-                            audioPlaybackController = null,
-                            blobCache = null,
-                            transcriptImages = null,
-                            quoteSelection = null,
-                            fileOpener = null,
-                            activeRails = null,
+                            host =
+                                MarkdownHost(
+                                    artifacts = null,
+                                    images = null,
+                                    audio = null,
+                                    quote = null,
+                                    chips = null,
+                                ),
+                            rails = null,
                         )
                     }
                 }

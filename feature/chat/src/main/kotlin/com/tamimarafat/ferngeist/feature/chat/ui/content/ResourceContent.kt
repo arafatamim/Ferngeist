@@ -33,7 +33,7 @@ import com.tamimarafat.ferngeist.core.model.content.chatFile
 import com.tamimarafat.ferngeist.core.model.content.chatResourceLink
 import com.tamimarafat.ferngeist.feature.chat.FileAttachmentHelper
 import com.tamimarafat.ferngeist.feature.chat.R
-import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactHost
+import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactAccess
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.AttachmentCard
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ResourceLinkCards
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.attachmentCardModifier
@@ -44,7 +44,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun ResourceLinkContentBlock(
     block: ContentBlock.ResourceLink,
-    artifactHost: ArtifactHost?,
+    artifactHost: ArtifactAccess?,
 ) {
     val file = remember(block) { block.chatResourceLink() }
     if (file != null) {

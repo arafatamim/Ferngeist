@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.tamimarafat.ferngeist.core.common.blob.BlobCache
 import com.tamimarafat.ferngeist.core.common.ui.SessionSharedBoundsKey
 import com.tamimarafat.ferngeist.core.git.ui.FilePickerSheet
 import com.tamimarafat.ferngeist.core.git.ui.FileSheet
@@ -55,8 +54,9 @@ import com.tamimarafat.ferngeist.feature.chat.ChatViewModel
 import com.tamimarafat.ferngeist.feature.chat.OnSwitchSession
 import com.tamimarafat.ferngeist.feature.chat.R
 import com.tamimarafat.ferngeist.feature.chat.SwitcherUiState
-import com.tamimarafat.ferngeist.feature.chat.artifact.ui.rememberArtifactHost
+import com.tamimarafat.ferngeist.feature.chat.artifact.ui.rememberArtifactAccess
 import com.tamimarafat.ferngeist.feature.chat.localizeChatError
+import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.markdown.files.ChatFileMarkdownRenderer
 import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.fullscreen.ComposerMode
@@ -80,7 +80,6 @@ internal fun ChatScreenScaffold(
     animatedContentScope: AnimatedContentScope,
     audioPlaybackController: AudioPlaybackController?,
     quoteSelection: ((String) -> Unit)?,
-    blobCache: BlobCache,
     modifier: Modifier = Modifier,
     showBackButton: Boolean = true,
     sharedBoundsEnabled: Boolean = true,
@@ -176,7 +175,6 @@ internal fun ChatScreenScaffold(
                         appBarScrollConnection = scrollBehavior.nestedScrollConnection,
                         audioPlaybackController = audioPlaybackController,
                         quoteSelection = quoteSelection,
-                        blobCache = blobCache,
                     )
                 }
             }
@@ -205,21 +203,16 @@ internal fun ChatScreenScaffold(
 @Composable
 private fun rememberOpenFile(
     viewModel: ChatViewModel,
-    hasWorkspace: Boolean,
     fileCandidates: MutableState<List<String>?>,
-): ((List<String>, Int?) -> Unit)? =
-    remember(viewModel, hasWorkspace) {
-        if (hasWorkspace) {
-            { candidates, line ->
-                val only = candidates.singleOrNull()
-                if (only != null) {
-                    viewModel.dispatch(ChatIntent.OpenFile(only, line = line))
-                } else {
-                    fileCandidates.value = candidates
-                }
+): (List<String>, Int?) -> Unit =
+    remember(viewModel) {
+        { candidates, line ->
+            val only = candidates.singleOrNull()
+            if (only != null) {
+                viewModel.dispatch(ChatIntent.OpenFile(only, line = line))
+            } else {
+                fileCandidates.value = candidates
             }
-        } else {
-            null
         }
     }
 
@@ -250,7 +243,6 @@ private fun BoxScope.ChatScreenContentOverlays(
     appBarScrollConnection: NestedScrollConnection,
     audioPlaybackController: AudioPlaybackController?,
     quoteSelection: ((String) -> Unit)?,
-    blobCache: BlobCache,
 ) {
     // The tool call sheet reads the working tree's diff for an edit with none of its own, but only in
     // the newest turn: the tree holds everything since, so an older call's diff would be wrong.
@@ -270,16 +262,20 @@ private fun BoxScope.ChatScreenContentOverlays(
     var markdownPreview by rememberSaveable { mutableStateOf(true) }
     // Opening a file needs a workspace to read it from; without a gateway there is none.
     val hasWorkspace = screenState.state.gatewayWorkspaceConnection != null
-    val openFile = rememberOpenFile(viewModel, hasWorkspace, fileCandidates)
     val openFileAt = rememberOpenFileAt(viewModel, hasWorkspace)
-    val artifactHost =
-        rememberArtifactHost(
+    val artifacts =
+        rememberArtifactAccess(
             reader = viewModel.artifactReader,
             cache = viewModel.artifactCache,
             io = viewModel.artifactIo,
             snackbar = screenState.mutations.snackbarHostState,
             enabled = hasWorkspace,
+            openFile = rememberOpenFile(viewModel, fileCandidates),
         )
+    val host =
+        remember(artifacts, viewModel, audioPlaybackController, quoteSelection) {
+            MarkdownHost(artifacts, viewModel.images, audioPlaybackController, quoteSelection, chips = null)
+        }
     CompositionLocalProvider(
         LocalWorkingTreeChanges provides
             if (inNewestTurn) screenState.state.git.turnWorkingTree() else emptyList(),
@@ -300,15 +296,7 @@ private fun BoxScope.ChatScreenContentOverlays(
         LocalWorkspaceRoot provides viewModel.cwd,
     ) {
         // The tool call sheet's open-full-file button wants the same opener the transcript chips use.
-        ChatScreenDialogsHost(
-            screenState = screenState,
-            viewModel = viewModel,
-            artifactHost = artifactHost,
-            transcriptImages = viewModel.transcriptImages,
-            quoteSelection = quoteSelection,
-            audioPlaybackController = audioPlaybackController,
-            fileOpener = openFile,
-        )
+        ChatScreenDialogsHost(screenState = screenState, viewModel = viewModel, host = host)
     }
     fileCandidates.value?.let { candidates ->
         FilePickerSheet(
@@ -408,12 +396,7 @@ private fun BoxScope.ChatScreenContentOverlays(
             onRetryMessage = { clientId ->
                 viewModel.dispatch(ChatIntent.RetryMessage(clientId))
             },
-            artifactHost = artifactHost,
-            transcriptImages = viewModel.transcriptImages,
-            audioPlaybackController = audioPlaybackController,
-            quoteSelection = quoteSelection,
-            blobCache = blobCache,
-            fileOpener = openFile,
+            host = host,
         )
     }
 

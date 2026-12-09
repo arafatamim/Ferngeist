@@ -55,7 +55,7 @@ class StreamFollowTest {
         val stoppedIndex = fixture.list.firstVisibleItemIndex
         val stoppedOffset = fixture.list.firstVisibleItemScrollOffset
         assertTrue(stoppedOffset > fixture.startOffset)
-        compose.runOnIdle { fixture.scroll.activeRails.intValue = 0 }
+        compose.runOnIdle { fixture.scroll.activeRails.close() }
         compose.mainClock.advanceTimeBy(1500)
         compose.waitForIdle()
         assertEquals(stoppedIndex, fixture.list.firstVisibleItemIndex)
@@ -121,7 +121,7 @@ class StreamFollowTest {
         val height = mutableIntStateOf(1000)
         val prompt = ChatMessage(id = "prompt", role = ChatMessage.Role.USER)
         scroll.live = true
-        scroll.activeRails.intValue = if (follow && !pinned) 1 else 0
+        if (follow && !pinned) scroll.activeRails.open()
         scroll.rows = TranscriptRows(resumedSession = false, hasOlder = false, turns = listOf(prompt).toTurns())
         scroll.onBottomPadding(80)
         compose.mainClock.autoAdvance = false

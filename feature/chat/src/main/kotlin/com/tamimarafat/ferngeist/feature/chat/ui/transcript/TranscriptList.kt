@@ -39,14 +39,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.tamimarafat.ferngeist.core.common.blob.BlobCache
 import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.feature.chat.ChatState
 import com.tamimarafat.ferngeist.feature.chat.R
-import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactHost
-import com.tamimarafat.ferngeist.feature.chat.markdown.image.TranscriptImageLoader
+import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.ui.ChatEmptyHero
-import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
 import com.tamimarafat.ferngeist.feature.chat.ui.scroll.BOTTOM_SPACER_KEY
 import com.tamimarafat.ferngeist.feature.chat.ui.scroll.ChatScrollHandle
 import com.tamimarafat.ferngeist.feature.chat.ui.scroll.RunwaySpacer
@@ -64,12 +61,7 @@ internal fun ChatMessageList(
     listBottomPadding: () -> Dp,
     onThoughtClick: (String) -> Unit,
     onToolCallClick: (String) -> Unit,
-    artifactHost: ArtifactHost?,
-    audioPlaybackController: AudioPlaybackController?,
-    blobCache: BlobCache,
-    transcriptImages: TranscriptImageLoader?,
-    quoteSelection: ((String) -> Unit)?,
-    fileOpener: ((List<String>, Int?) -> Unit)?,
+    host: MarkdownHost,
     onRetryMessage: ((String) -> Unit)? = null,
 ) {
     val listState = scroll.listState
@@ -122,13 +114,8 @@ internal fun ChatMessageList(
                     onThoughtClick = onThoughtClick,
                     onToolCallClick = onToolCallClick,
                     onRetryMessage = onRetryMessage,
-                    artifactHost = artifactHost,
-                    audioPlaybackController = audioPlaybackController,
-                    blobCache = blobCache,
-                    transcriptImages = transcriptImages,
-                    quoteSelection = quoteSelection,
-                    fileOpener = fileOpener,
-                    activeRails = scroll.activeRails,
+                    host = host,
+                    rails = scroll.activeRails,
                 )
             }
             item(key = BOTTOM_SPACER_KEY) { RunwaySpacer(runway) }

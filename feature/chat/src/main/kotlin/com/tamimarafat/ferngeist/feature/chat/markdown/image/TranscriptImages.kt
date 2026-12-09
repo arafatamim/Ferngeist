@@ -6,6 +6,7 @@ import coil3.decode.ImageSource
 import coil3.fetch.Fetcher
 import coil3.fetch.SourceFetchResult
 import coil3.request.Options
+import com.tamimarafat.ferngeist.core.common.blob.BlobCache
 import com.tamimarafat.ferngeist.core.git.files.relativeTo
 import com.tamimarafat.ferngeist.core.model.ChatWorkspaceReader
 import kotlinx.coroutines.CoroutineDispatcher
@@ -29,7 +30,7 @@ private const val REMOTE_TIMEOUT_MS = 15_000
 /** Base64 text long enough to decode past [MAX_IMAGE_BYTES]: four characters per three bytes. */
 private const val MAX_BASE64_CHARS = (MAX_IMAGE_BYTES + 2) / 3 * 4
 
-/** A Markdown image's destination, as Coil's model for [TranscriptImageLoader]. */
+/** A Markdown image's destination, as Coil's model for [ChatImageLoader]. */
 internal data class TranscriptImage(
     val destination: String,
 )
@@ -83,13 +84,15 @@ private fun workspaceOrigin(
         ?.let(ImageOrigin::Workspace) ?: ImageOrigin.Unsupported
 
 /**
- * Reads one chat's transcript images, as the Coil fetcher for [TranscriptImage]. One per chat:
- * workspace reads go through that chat's session, and [cacheKey] keeps its images apart from
- * another chat's same path. Every failure throws, which Coil turns into the alt-text fallback.
+ * Reads one chat's transcript images, as the Coil fetcher for [TranscriptImage], and holds [blobs],
+ * where a reply's embedded attachments are kept. One per chat: workspace reads go through that
+ * chat's session, and [cacheKey] keeps its images apart from another chat's same path. Every
+ * failure throws, which Coil turns into the alt-text fallback.
  */
-internal class TranscriptImageLoader(
+internal class ChatImageLoader(
     private val workspace: ChatWorkspaceReader,
     private val cwd: String,
+    val blobs: BlobCache,
     private val fetchRemote: suspend (String) -> ByteArray = { fetchRemoteImage(it) },
 ) : Fetcher.Factory<TranscriptImage> {
     private val id = UUID.randomUUID().toString()

@@ -1,0 +1,21 @@
+package com.tamimarafat.ferngeist.feature.chat.markdown
+
+import androidx.compose.runtime.Immutable
+import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactAccess
+import com.tamimarafat.ferngeist.feature.chat.markdown.image.ChatImageLoader
+import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
+
+/**
+ * The chat's services a rendered message draws on, built once per chat screen and handed down as
+ * one value. Each is null where the surface has none: no [artifacts] without a gateway workspace,
+ * no [quote] where selected text cannot become a draft. [chips] is set per reply, from the files
+ * its turn touched, and is null everywhere else.
+ */
+@Immutable
+internal data class MarkdownHost(
+    val artifacts: ArtifactAccess?,
+    val images: ChatImageLoader?,
+    val audio: AudioPlaybackController?,
+    val quote: ((String) -> Unit)?,
+    val chips: InlineChips?,
+)

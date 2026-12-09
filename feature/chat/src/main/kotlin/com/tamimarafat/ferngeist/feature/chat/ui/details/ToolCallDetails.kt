@@ -54,13 +54,11 @@ import com.tamimarafat.ferngeist.core.model.ChatImageData
 import com.tamimarafat.ferngeist.core.model.ToolCallDisplay
 import com.tamimarafat.ferngeist.feature.chat.IncrementalMarkdown
 import com.tamimarafat.ferngeist.feature.chat.R
-import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactHost
-import com.tamimarafat.ferngeist.feature.chat.markdown.image.TranscriptImageLoader
+import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.ui.AGENT_TEXT_MAX_LINES
 import com.tamimarafat.ferngeist.feature.chat.ui.ImageFullscreenViewer
 import com.tamimarafat.ferngeist.feature.chat.ui.RenderedMarkdown
 import com.tamimarafat.ferngeist.feature.chat.ui.TerminalRenderer
-import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
 import com.tamimarafat.ferngeist.feature.chat.ui.content.ContentBlockRenderer
 import com.tamimarafat.ferngeist.feature.chat.ui.files.diffs
 import com.tamimarafat.ferngeist.feature.chat.ui.files.displayLabel
@@ -78,9 +76,7 @@ import com.tamimarafat.ferngeist.core.git.R as GitR
 internal fun ToolCallDetailsSheet(
     toolCall: ToolCallDisplay,
     onDismiss: () -> Unit,
-    artifactHost: ArtifactHost?,
-    audioPlaybackController: AudioPlaybackController?,
-    fileOpener: ((List<String>, Int?) -> Unit)?,
+    host: MarkdownHost,
 ) {
     // A diff can outrun the screen, and the git fallback that fills one lands after the sheet
     // opens, so the sheet's content grows under the reader. PartiallyExpanded is anchored at half
@@ -111,8 +107,8 @@ internal fun ToolCallDetailsSheet(
                     .onEscapeKey { scope.dismissSheet(sheetState, onDismiss) },
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            ToolCallDetailsHeader(toolCall, fileOpener)
-            ToolCallDetailsBody(toolCall, artifactHost, audioPlaybackController)
+            ToolCallDetailsHeader(toolCall, host.artifacts?.openFile)
+            ToolCallDetailsBody(toolCall, host)
         }
     }
 }
@@ -190,8 +186,7 @@ private fun ToolCallDetailsHeader(
 @Composable
 private fun ColumnScope.ToolCallDetailsBody(
     toolCall: ToolCallDisplay,
-    artifactHost: ArtifactHost?,
-    audioPlaybackController: AudioPlaybackController?,
+    host: MarkdownHost,
 ) {
     if (!toolCall.permissionOptions.isNullOrEmpty()) {
         Text(
@@ -218,8 +213,8 @@ private fun ColumnScope.ToolCallDetailsBody(
                 is ToolCallContent.Content ->
                     ContentBlockRenderer(
                         block = tc.content,
-                        artifactHost = artifactHost,
-                        audioPlaybackController = audioPlaybackController,
+                        artifactHost = host.artifacts,
+                        audioPlaybackController = host.audio,
                     )
 
                 is ToolCallContent.Diff -> {
@@ -257,10 +252,7 @@ private fun RawToolText(text: String) {
 internal fun ThoughtDetailsSheet(
     thought: List<ContentBlock>,
     onDismiss: () -> Unit,
-    artifactHost: ArtifactHost?,
-    transcriptImages: TranscriptImageLoader?,
-    quoteSelection: ((String) -> Unit)?,
-    audioPlaybackController: AudioPlaybackController?,
+    host: MarkdownHost,
 ) {
     val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
     val scope = rememberCoroutineScope()
@@ -318,17 +310,14 @@ internal fun ThoughtDetailsSheet(
                     RenderedMarkdown(
                         text = block.text,
                         document = document,
-                        artifactHost = artifactHost,
-                        transcriptImages = transcriptImages,
-                        quoteSelection = quoteSelection,
-                        inlineChips = null,
+                        host = host,
                     )
                 } else {
                     ContentBlockRenderer(
                         block = block,
                         onImageClick = { fullscreenImage = it },
-                        artifactHost = artifactHost,
-                        audioPlaybackController = audioPlaybackController,
+                        artifactHost = host.artifacts,
+                        audioPlaybackController = host.audio,
                     )
                 }
             }

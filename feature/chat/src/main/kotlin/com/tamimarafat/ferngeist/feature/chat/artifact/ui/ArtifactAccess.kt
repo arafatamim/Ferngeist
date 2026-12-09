@@ -39,9 +39,12 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
-/** What an attachment card does with its file, bound to the chat that referenced it. */
+/**
+ * What the chat does with a file it references, bound to the chat that referenced it: an attachment
+ * card opens, saves and previews it; a file chip or tool call opens it in the file sheet.
+ */
 @Stable
-internal class ArtifactHost(
+internal class ArtifactAccess(
     /** Fetches [path] and opens it; throws when it cannot be read. */
     val open: suspend (path: String) -> Unit,
     /** Asks where to save [path] as [name], then saves it. */
@@ -50,6 +53,8 @@ internal class ArtifactHost(
     val stat: suspend (paths: List<String>) -> List<ChatArtifactStat>,
     /** Fetches [path] into the cache a later open reuses, decoded within [maxPx]; throws when it cannot be read or decoded. */
     val thumbnail: suspend (path: String, maxPx: Int) -> ImageBitmap,
+    /** Opens one of [candidates] at an optional line in the file sheet, asking which when a name is shared. */
+    val openFile: (candidates: List<String>, line: Int?) -> Unit,
 )
 
 /** The files the turn's tool calls name, so a bare name in prose resolves to the file the turn touched. */
@@ -71,17 +76,18 @@ private val pendingDownloadSaver =
     )
 
 /**
- * The chat's [ArtifactHost]: files open in another app through a read-only content URI, and save
- * through the system picker. Null when [enabled] is false.
+ * The chat's [ArtifactAccess]: files open in another app through a read-only content URI, save
+ * through the system picker, and open in the file sheet through [openFile]. Null when [enabled] is false.
  */
 @Composable
-internal fun rememberArtifactHost(
+internal fun rememberArtifactAccess(
     reader: () -> ChatArtifactReader?,
     cache: ArtifactCache,
     io: CoroutineDispatcher,
     snackbar: SnackbarHostState,
     enabled: Boolean,
-): ArtifactHost? {
+    openFile: (List<String>, Int?) -> Unit,
+): ArtifactAccess? {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val currentReader by rememberUpdatedState(reader)
@@ -102,8 +108,8 @@ internal fun rememberArtifactHost(
             if (uri != null) scope.launch { snackbar.showSnackbar(context.save(cache, io, bound, request.path, uri)) }
         }
     if (!enabled) return null
-    return remember(context, cache, picker, snackbar, noViewer) {
-        ArtifactHost(
+    return remember(context, cache, picker, snackbar, noViewer, openFile) {
+        ArtifactAccess(
             open = { path ->
                 val bound = requireWorkspace(currentReader(), "read $path from")
                 cache.use(bound, path) { artifact ->
@@ -125,6 +131,7 @@ internal fun rememberArtifactHost(
                 val bound = requireWorkspace(currentReader(), "read $path from")
                 cache.use(bound, path) { artifact -> withContext(io) { decodeThumbnail(artifact, maxPx) } }
             },
+            openFile = openFile,
         )
     }
 }

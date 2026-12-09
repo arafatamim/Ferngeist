@@ -33,7 +33,7 @@ private val maxImageHeight = 320.dp
 internal fun ColumnScope.MarkdownImage(
     destination: String,
     alt: String,
-    loader: TranscriptImageLoader,
+    loader: ChatImageLoader,
     fallbackStyle: TextStyle,
     modifier: Modifier = Modifier,
 ) {

@@ -52,7 +52,6 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -71,7 +70,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.agentclientprotocol.model.ToolCallStatus
-import com.tamimarafat.ferngeist.core.common.blob.BlobCache
 import com.tamimarafat.ferngeist.core.common.ui.handCursor
 import com.tamimarafat.ferngeist.core.common.ui.motion.rememberReduceMotion
 import com.tamimarafat.ferngeist.core.model.AssistantSegment
@@ -81,16 +79,15 @@ import com.tamimarafat.ferngeist.core.model.MessageDeliveryStatus
 import com.tamimarafat.ferngeist.feature.chat.MarkdownRenderedDocument
 import com.tamimarafat.ferngeist.feature.chat.R
 import com.tamimarafat.ferngeist.feature.chat.SegmentBlock
-import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactHost
+import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactAccess
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.LocalAttachmentSurface
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.LocalTurnPaths
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ResourceLinkCards
 import com.tamimarafat.ferngeist.feature.chat.displayBlocks
-import com.tamimarafat.ferngeist.feature.chat.markdown.InlineChips
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownBlocks
+import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.markdown.RunReveal
 import com.tamimarafat.ferngeist.feature.chat.markdown.documentMarkdownTypography
-import com.tamimarafat.ferngeist.feature.chat.markdown.image.TranscriptImageLoader
 import com.tamimarafat.ferngeist.feature.chat.markdown.markdownReadingWidth
 import com.tamimarafat.ferngeist.feature.chat.markdown.rememberReducedMotion
 import com.tamimarafat.ferngeist.feature.chat.markdown.revealLength
@@ -100,6 +97,7 @@ import com.tamimarafat.ferngeist.feature.chat.ui.content.AssistantContent
 import com.tamimarafat.ferngeist.feature.chat.ui.message.PlanBubble
 import com.tamimarafat.ferngeist.feature.chat.ui.message.StreamingIndicator
 import com.tamimarafat.ferngeist.feature.chat.ui.message.UserContentBlocks
+import com.tamimarafat.ferngeist.feature.chat.ui.scroll.ActiveRails
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.coroutines.delay
 
@@ -113,18 +111,16 @@ internal fun MessageBubble(
     onToolCallClick: (String) -> Unit,
     modifier: Modifier = Modifier,
     onRetryMessage: ((String) -> Unit)? = null,
-    artifactHost: ArtifactHost?,
-    audioPlaybackController: AudioPlaybackController?,
-    blobCache: BlobCache?,
-    transcriptImages: TranscriptImageLoader?,
-    quoteSelection: ((String) -> Unit)?,
-    fileOpener: ((List<String>, Int?) -> Unit)?,
-    activeRails: MutableIntState?,
+    host: MarkdownHost,
+    rails: ActiveRails?,
 ) {
     val isUser = message.role == ChatMessage.Role.USER
     val reveals =
         remember(message.id) {
-            BubbleReveals(markdownDocuments.mapValues { (_, document) -> document.blocks.sumOf { it.revealLength() } })
+            BubbleReveals(
+                markdownDocuments.mapValues { (_, document) -> document.blocks.sumOf { it.revealLength() } },
+                rails,
+            )
         }
     // Re-derived per message change so runs added by the latest chunk are tracked. Text can still
     // be revealing after the stream ends, and the bubble keeps growing until it settles.
@@ -160,13 +156,7 @@ internal fun MessageBubble(
             onToolCallClick = onToolCallClick,
             onRetryMessage = onRetryMessage,
             onImageClick = { fullscreenImage = it },
-            artifactHost = artifactHost,
-            audioPlaybackController = audioPlaybackController,
-            blobCache = blobCache,
-            transcriptImages = transcriptImages,
-            quoteSelection = quoteSelection,
-            fileOpener = fileOpener,
-            activeRails = activeRails,
+            host = host,
         )
     }
 
@@ -189,13 +179,7 @@ private fun BubbleContent(
     onToolCallClick: (String) -> Unit,
     onRetryMessage: ((String) -> Unit)?,
     onImageClick: (ChatImageData) -> Unit,
-    artifactHost: ArtifactHost?,
-    audioPlaybackController: AudioPlaybackController?,
-    blobCache: BlobCache?,
-    transcriptImages: TranscriptImageLoader?,
-    quoteSelection: ((String) -> Unit)?,
-    fileOpener: ((List<String>, Int?) -> Unit)?,
-    activeRails: MutableIntState?,
+    host: MarkdownHost,
 ) {
     Box(
         modifier = Modifier.fillMaxWidth(),
@@ -206,9 +190,9 @@ private fun BubbleContent(
                 message = message,
                 onRetryMessage = onRetryMessage,
                 onImageClick = onImageClick,
-                artifactHost = artifactHost,
-                audioPlaybackController = audioPlaybackController,
-                quoteSelection = quoteSelection,
+                artifactHost = host.artifacts,
+                audioPlaybackController = host.audio,
+                quoteSelection = host.quote,
             )
         } else {
             AssistantMessageContent(
@@ -220,22 +204,16 @@ private fun BubbleContent(
                 onThoughtClick = onThoughtClick,
                 onToolCallClick = onToolCallClick,
                 onImageClick = onImageClick,
+                host = host,
                 // Height springs to each new line instead of jumping by a line at a time. Only on a
                 // live bubble: on history it would animate unrelated size changes (rotation).
-                artifactHost = artifactHost,
-                audioPlaybackController = audioPlaybackController,
-                blobCache = blobCache,
-                transcriptImages = transcriptImages,
-                quoteSelection = quoteSelection,
-                fileOpener = fileOpener,
-                activeRails = activeRails,
                 modifier =
                     Modifier
                         .fillMaxWidth()
                         .then(
                             // Paused while a tool group folds: chasing the fold's expressive spring
                             // with this softer one made live folds feel unlike history's.
-                            if (live && reveals.foldsInFlight.intValue == 0) {
+                            if (live && !reveals.isFolding) {
                                 Modifier.animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
                             } else {
                                 Modifier
@@ -263,7 +241,7 @@ internal fun UserMessageBubble(
     message: ChatMessage,
     onRetryMessage: ((String) -> Unit)?,
     onImageClick: (ChatImageData) -> Unit,
-    artifactHost: ArtifactHost?,
+    artifactHost: ArtifactAccess?,
     audioPlaybackController: AudioPlaybackController?,
     quoteSelection: ((String) -> Unit)?,
     maxLines: Int = Int.MAX_VALUE,
@@ -408,7 +386,7 @@ private const val PENDING_PROMPT_MAX_LINES = 3
 private fun UserMessageContent(
     message: ChatMessage,
     textColor: Color,
-    artifactHost: ArtifactHost?,
+    artifactHost: ArtifactAccess?,
     audioPlaybackController: AudioPlaybackController?,
     quoteSelection: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
@@ -579,13 +557,7 @@ private fun AssistantMessageContent(
     onThoughtClick: (String) -> Unit,
     onToolCallClick: (String) -> Unit,
     onImageClick: (ChatImageData) -> Unit,
-    artifactHost: ArtifactHost?,
-    audioPlaybackController: AudioPlaybackController?,
-    blobCache: BlobCache?,
-    transcriptImages: TranscriptImageLoader?,
-    quoteSelection: ((String) -> Unit)?,
-    fileOpener: ((List<String>, Int?) -> Unit)?,
-    activeRails: MutableIntState?,
+    host: MarkdownHost,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
@@ -600,7 +572,8 @@ private fun AssistantMessageContent(
                 .takeIf { message.isStreaming }
         val blocks = message.segments.displayBlocks()
         val turnPaths = remember(message.segments) { message.segments.fileReferences() }
-        val fileChips = rememberFileChips(turnPaths, message.isStreaming, fileOpener)
+        val fileChips = rememberFileChips(turnPaths, message.isStreaming, host.artifacts?.openFile)
+        val proseHost = remember(host, fileChips) { host.copy(chips = fileChips) }
         CompositionLocalProvider(LocalTurnPaths provides turnPaths) {
             // Blocks after a revealing run wait for it. Reset inside this restart scope:
             // retaining a closed gate across recompositions would remove every block.
@@ -616,10 +589,7 @@ private fun AssistantMessageContent(
                             isStreaming = message.isStreaming,
                             isTail = block === blocks.last(),
                             reveals = reveals,
-                            fileChips = fileChips,
-                            artifactHost = artifactHost,
-                            transcriptImages = transcriptImages,
-                            quoteSelection = quoteSelection,
+                            host = proseHost,
                         ) { gateOpen = it }
                     } else {
                         AssistantBlock(
@@ -631,10 +601,7 @@ private fun AssistantMessageContent(
                             onToolCallClick = onToolCallClick,
                             onThoughtClick = onThoughtClick,
                             onImageClick = onImageClick,
-                            artifactHost = artifactHost,
-                            audioPlaybackController = audioPlaybackController,
-                            blobCache = blobCache,
-                            activeRails = activeRails,
+                            host = host,
                         )
                     }
                 }
@@ -663,7 +630,6 @@ private fun AssistantToolGroup(
     reveals: BubbleReveals,
     onToolCallClick: (String) -> Unit,
     onThoughtClick: (String) -> Unit,
-    activeRails: MutableIntState?,
 ) {
     ToolCallGroup(
         items = items,
@@ -672,9 +638,8 @@ private fun AssistantToolGroup(
         liveSegmentId = liveSegmentId,
         onToolCallClick = onToolCallClick,
         onThoughtClick = onThoughtClick,
-        foldsInFlight = reveals.foldsInFlight,
+        reveals = reveals,
         startedAtMs = startedAtMs,
-        activeRails = activeRails,
     )
     Spacer(modifier = Modifier.height(8.dp))
 }
@@ -690,10 +655,7 @@ private fun ColumnScope.AssistantBlock(
     onToolCallClick: (String) -> Unit,
     onThoughtClick: (String) -> Unit,
     onImageClick: (ChatImageData) -> Unit,
-    artifactHost: ArtifactHost?,
-    audioPlaybackController: AudioPlaybackController?,
-    blobCache: BlobCache?,
-    activeRails: MutableIntState?,
+    host: MarkdownHost,
 ) {
     when (block) {
         is SegmentBlock.Run ->
@@ -708,7 +670,6 @@ private fun ColumnScope.AssistantBlock(
                 reveals = reveals,
                 onToolCallClick = onToolCallClick,
                 onThoughtClick = onThoughtClick,
-                activeRails = activeRails,
             )
 
         is SegmentBlock.Group -> {
@@ -721,14 +682,13 @@ private fun ColumnScope.AssistantBlock(
                 reveals = reveals,
                 onToolCallClick = onToolCallClick,
                 onThoughtClick = onThoughtClick,
-                activeRails = activeRails,
             )
         }
 
         is SegmentBlock.LinkRow -> {
             // Links that arrive while watched fade in one by one; a replayed or restored row is just there.
             val animate = remember { message.isStreaming }
-            ResourceLinkCards(block.links, animate, artifactHost)
+            ResourceLinkCards(block.links, animate, host.artifacts)
             Spacer(modifier = Modifier.height(8.dp))
         }
 
@@ -736,7 +696,7 @@ private fun ColumnScope.AssistantBlock(
             when (block.segment.kind) {
                 AssistantSegment.Kind.PLAN -> PlanBubble(block.segment.planEntries.orEmpty())
                 AssistantSegment.Kind.CONTENT ->
-                    AssistantContent(block.segment, onImageClick, artifactHost, audioPlaybackController, blobCache)
+                    AssistantContent(block.segment, onImageClick, host)
                 else -> Unit
             }
             Spacer(modifier = Modifier.height(8.dp))
@@ -752,10 +712,7 @@ private inline fun ColumnScope.AssistantProseBlock(
     isStreaming: Boolean,
     isTail: Boolean,
     reveals: BubbleReveals,
-    fileChips: InlineChips?,
-    artifactHost: ArtifactHost?,
-    transcriptImages: TranscriptImageLoader?,
-    noinline quoteSelection: ((String) -> Unit)?,
+    host: MarkdownHost,
     onSettle: (Boolean) -> Unit,
 ) {
     if (block.text.isBlank()) return
@@ -766,10 +723,7 @@ private inline fun ColumnScope.AssistantProseBlock(
         isStreaming = isStreaming,
         isOpen = isTail && isStreaming,
         reveals = reveals,
-        fileChips = fileChips,
-        artifactHost = artifactHost,
-        transcriptImages = transcriptImages,
-        quoteSelection = quoteSelection,
+        host = host,
     )
     val settled by remember(reveals, blockKey) { derivedStateOf { reveals.isRunSettled(blockKey) } }
     onSettle(settled)
@@ -783,10 +737,7 @@ private fun ColumnScope.AssistantProseRun(
     isStreaming: Boolean,
     isOpen: Boolean,
     reveals: BubbleReveals,
-    fileChips: InlineChips?,
-    artifactHost: ArtifactHost?,
-    transcriptImages: TranscriptImageLoader?,
-    quoteSelection: ((String) -> Unit)?,
+    host: MarkdownHost,
 ) {
     // Keyed by the run's first chunk: MarkdownStateStore caches the whole
     // run's parse under that id, and the key is stable as chunks arrive,
@@ -803,10 +754,7 @@ private fun ColumnScope.AssistantProseRun(
         text = block.text,
         document = document,
         reveal = reveal,
-        inlineChips = fileChips,
-        artifactHost = artifactHost,
-        transcriptImages = transcriptImages,
-        quoteSelection = quoteSelection,
+        host = host,
     )
     Spacer(modifier = Modifier.height(8.dp))
 }
@@ -848,7 +796,7 @@ private fun ColumnScope.TurnFooter(
             segments = turnSegments.orEmpty(),
             turn = message.turn,
             onToolCallClick = onToolCallClick,
-            foldsInFlight = reveals.foldsInFlight,
+            reveals = reveals,
         )
     }
 }
@@ -881,14 +829,16 @@ private fun rememberTurnWaiting(
 }
 
 /**
- * The reveal cursors of one bubble's MESSAGE runs, keyed by run key. Plain map: it lives exactly
- * as long as the list item is composed. Text present when it mounts starts fully shown, including
- * an active stream reopened from another chat; later chunks and runs still reveal normally.
- * A run first seen while its message is not streaming stays fully shown, so history never animates.
+ * The reveal cursors of one bubble's MESSAGE runs, keyed by run key, and the registry its tool
+ * groups report folds and live rails to. Plain map: it lives exactly as long as the list item is
+ * composed. Text present when it mounts starts fully shown, including an active stream reopened
+ * from another chat; later chunks and runs still reveal normally. A run first seen while its
+ * message is not streaming stays fully shown, so history never animates.
  */
 @Stable
 internal class BubbleReveals(
     private val initialTargets: Map<String, Int>,
+    private val rails: ActiveRails?,
 ) {
     private val runs = HashMap<String, RunReveal>()
 
@@ -912,8 +862,28 @@ internal class BubbleReveals(
     val isRevealing: Boolean
         get() = runs.values.any { !it.isSettled }
 
-    /** Tool groups mid-fold. The bubble's height spring pauses so the fold's own spring is the only one. */
-    val foldsInFlight = mutableIntStateOf(0)
+    private var foldsInFlight by mutableIntStateOf(0)
+
+    /** A fold of this bubble is animating: the height spring pauses so the fold's own spring is the only one. */
+    val isFolding: Boolean
+        get() = foldsInFlight > 0
+
+    fun foldStarted() {
+        foldsInFlight++
+    }
+
+    fun foldEnded() {
+        foldsInFlight--
+    }
+
+    /** One of this bubble's tool rails opened while live: the transcript follows it until [railClosed]. */
+    fun railOpened() {
+        rails?.open()
+    }
+
+    fun railClosed() {
+        rails?.close()
+    }
 }
 
 /**
@@ -934,10 +904,7 @@ internal class BubbleReveals(
 internal fun RenderedMarkdown(
     text: String,
     document: MarkdownRenderedDocument?,
-    artifactHost: ArtifactHost?,
-    transcriptImages: TranscriptImageLoader?,
-    quoteSelection: ((String) -> Unit)?,
-    inlineChips: InlineChips?,
+    host: MarkdownHost,
     modifier: Modifier = Modifier,
     reveal: RunReveal? = null,
 ) {
@@ -948,20 +915,16 @@ internal fun RenderedMarkdown(
     if (document != null && document.blocks.isNotEmpty()) {
         MarkdownBlocks(
             blocks = document.blocks,
-            artifactHost = artifactHost,
-            transcriptImages = transcriptImages,
-            quoteSelection = quoteSelection,
-            inlineChips = inlineChips,
+            host = host,
             modifier = modifier.fillMaxWidth(),
             reveal = reveal?.takeIf { it.animates },
-            typography = documentMarkdownTypography(),
         )
     } else if (reveal == null || !reveal.animates) {
         // The parse has not landed yet. Render the text plainly so the bubble occupies its
         // real height now; when the parse arrives the formatting swaps in without the
         // surrounding list having to re-measure. A streaming run renders nothing instead:
         // raw text there would show everything at once, then collapse to the reveal.
-        QuoteSelectionContainer(quoteSelection) {
+        QuoteSelectionContainer(host.quote) {
             Text(
                 text = text,
                 style = documentMarkdownTypography().bodyLarge,

@@ -162,7 +162,6 @@ fun ChatScreen(
         sharedTransitionScope = sharedTransitionScope,
         animatedContentScope = animatedContentScope,
         audioPlaybackController = audioPlayback,
-        blobCache = viewModel.blobCache,
         quoteSelection = { selected ->
             val draft = screenState.mutations.messageText
             draft.edit { replace(0, length, quoteDraft(toString(), selected)) }

@@ -5,7 +5,7 @@
  * a streaming run shows only what its reveal cursor has reached and fades the leading edge in (see
  * MarkdownReveal.kt and docs/adr/0001); paragraphs and headings draw [InlineChips]' matches as
  * inline content once their reveal settles (see InlineChips.kt); paragraphs lay their top-level
- * images out between their text when [TranscriptImageLoader] can load them; and [MarkdownBlocksLazy]
+ * images out between their text when [MarkdownHost.images] can load them; and [MarkdownBlocksLazy]
  * renders a whole document for a screen that owns the scroll. Upstream keeps every
  * block renderer private and offers no per-block hook, so there was no way to do that without copying.
  */
@@ -65,10 +65,8 @@ import com.tamimarafat.ferngeist.core.common.ui.LocalSyntaxColors
 import com.tamimarafat.ferngeist.core.git.syntax.SyntaxLanguageResolver
 import com.tamimarafat.ferngeist.core.git.syntax.rememberHighlightedCode
 import com.tamimarafat.ferngeist.core.git.syntax.styledCode
-import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactHost
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ParagraphAttachments
 import com.tamimarafat.ferngeist.feature.chat.markdown.image.MarkdownImage
-import com.tamimarafat.ferngeist.feature.chat.markdown.image.TranscriptImageLoader
 import com.tamimarafat.ferngeist.feature.chat.selection.QuoteSelectionContainer
 
 /**
@@ -79,17 +77,13 @@ import com.tamimarafat.ferngeist.feature.chat.selection.QuoteSelectionContainer
 @Composable
 internal fun MarkdownBlocks(
     blocks: List<BlockNode>,
-    typography: MarkdownTypography,
-    artifactHost: ArtifactHost?,
-    inlineChips: InlineChips?,
-    transcriptImages: TranscriptImageLoader?,
-    quoteSelection: ((String) -> Unit)?,
+    host: MarkdownHost,
     modifier: Modifier = Modifier,
     reveal: RunReveal? = null,
 ) {
-    ProvideMarkdownTheme(typography) {
+    ProvideMarkdownTheme(documentMarkdownTypography()) {
         val styles = rememberMarkdownBlockStyles()
-        QuoteSelectionContainer(quoteSelection) {
+        QuoteSelectionContainer(host.quote) {
             Column(
                 modifier = modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -101,9 +95,7 @@ internal fun MarkdownBlocks(
                     key(block.id.raw) {
                         RevealGate(blockReveal) {
                             MarkdownBlock(
-                                artifactHost = artifactHost,
-                                inlineChips = inlineChips,
-                                transcriptImages = transcriptImages,
+                                host = host,
                                 block = block,
                                 styles = styles,
                                 reveal = blockReveal,
@@ -144,9 +136,7 @@ internal fun MarkdownBlocksLazy(
                     MarkdownBlock(
                         block = block,
                         styles = styles,
-                        artifactHost = null,
-                        inlineChips = null,
-                        transcriptImages = null,
+                        host = null,
                     )
                 }
                 if (footer != null) {
@@ -181,18 +171,14 @@ private fun <T : BlockNode> RevealChildren(
 private fun MarkdownBlock(
     block: BlockNode,
     styles: MarkdownBlockStyles,
-    artifactHost: ArtifactHost?,
-    inlineChips: InlineChips?,
-    transcriptImages: TranscriptImageLoader?,
+    host: MarkdownHost?,
     modifier: Modifier = Modifier,
     reveal: BlockReveal? = null,
 ) {
     when (block) {
         is BlockNode.BlockQuote ->
             QuoteBlock(
-                artifactHost = artifactHost,
-                inlineChips = inlineChips,
-                transcriptImages = transcriptImages,
+                host = host,
                 block = block,
                 styles = styles,
                 modifier = modifier,
@@ -210,13 +196,11 @@ private fun MarkdownBlock(
                 reveal = reveal,
             )
 
-        is BlockNode.Heading -> MarkdownHeading(block, styles, reveal, inlineChips, modifier)
+        is BlockNode.Heading -> MarkdownHeading(block, styles, reveal, host?.chips, modifier)
 
         is BlockNode.ListBlock ->
             ListBlock(
-                artifactHost = artifactHost,
-                inlineChips = inlineChips,
-                transcriptImages = transcriptImages,
+                host = host,
                 block = block,
                 styles = styles,
                 modifier = modifier,
@@ -241,9 +225,7 @@ private fun MarkdownBlock(
                 block = block,
                 styles = styles,
                 reveal = reveal,
-                artifactHost = artifactHost,
-                inlineChips = inlineChips,
-                transcriptImages = transcriptImages,
+                host = host,
                 modifier = modifier,
             )
     }
@@ -255,9 +237,7 @@ private fun MarkdownLeafBlock(
     block: BlockNode,
     styles: MarkdownBlockStyles,
     reveal: BlockReveal?,
-    artifactHost: ArtifactHost?,
-    inlineChips: InlineChips?,
-    transcriptImages: TranscriptImageLoader?,
+    host: MarkdownHost?,
     modifier: Modifier = Modifier,
 ) {
     when (block) {
@@ -280,7 +260,7 @@ private fun MarkdownLeafBlock(
             )
 
         is BlockNode.Paragraph ->
-            ParagraphBlock(block, styles, reveal, artifactHost, inlineChips, transcriptImages, modifier)
+            ParagraphBlock(block, styles, reveal, host, modifier)
 
         is BlockNode.IndentedCodeBlock ->
             CodeBlock(
@@ -328,9 +308,7 @@ private fun ParagraphBlock(
     block: BlockNode.Paragraph,
     styles: MarkdownBlockStyles,
     reveal: BlockReveal?,
-    artifactHost: ArtifactHost?,
-    inlineChips: InlineChips?,
-    transcriptImages: TranscriptImageLoader?,
+    host: MarkdownHost?,
     modifier: Modifier = Modifier,
 ) {
     // Per paragraph rather than the run's settle, which flips with every pause in the stream.
@@ -339,8 +317,9 @@ private fun ParagraphBlock(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (transcriptImages == null || block.children.none { it is InlineNode.Image }) {
-            RevealInlines(block.children, styles, reveal, inlineChips = inlineChips)
+        val images = host?.images
+        if (images == null || block.children.none { it is InlineNode.Image }) {
+            RevealInlines(block.children, styles, reveal, host?.chips)
         } else {
             val segments = remember(block.children) { block.children.imageSegments() }
             var offset = reveal?.offset ?: 0
@@ -350,7 +329,7 @@ private fun ParagraphBlock(
                 RevealGate(segmentReveal) {
                     when (segment) {
                         is InlineSegment.Text ->
-                            RevealInlines(segment.nodes, styles, segmentReveal, inlineChips = inlineChips)
+                            RevealInlines(segment.nodes, styles, segmentReveal, host.chips)
 
                         is InlineSegment.Image -> {
                             val alpha = rememberAtomicRevealAlpha(segmentReveal)
@@ -360,7 +339,7 @@ private fun ParagraphBlock(
                                     segment.node.alt
                                         .toAnnotatedString(styles.inline)
                                         .text,
-                                loader = transcriptImages,
+                                loader = images,
                                 fallbackStyle =
                                     MarkdownTheme.typography.bodyLarge.copy(
                                         color = MarkdownTheme.colors.textSecondary,
@@ -372,7 +351,7 @@ private fun ParagraphBlock(
                 }
             }
         }
-        ParagraphAttachments(block.children, ended = ended, artifactHost = artifactHost)
+        ParagraphAttachments(block.children, ended = ended, artifactHost = host?.artifacts)
     }
 }
 
@@ -380,9 +359,7 @@ private fun ParagraphBlock(
 private fun QuoteBlock(
     block: BlockNode.BlockQuote,
     styles: MarkdownBlockStyles,
-    artifactHost: ArtifactHost?,
-    inlineChips: InlineChips?,
-    transcriptImages: TranscriptImageLoader?,
+    host: MarkdownHost?,
     modifier: Modifier = Modifier,
     reveal: BlockReveal? = null,
 ) {
@@ -405,9 +382,7 @@ private fun QuoteBlock(
     ) {
         RevealChildren(block.children, reveal) { child, _, childReveal ->
             MarkdownBlock(
-                artifactHost = artifactHost,
-                inlineChips = inlineChips,
-                transcriptImages = transcriptImages,
+                host = host,
                 block = child,
                 styles = styles,
                 reveal = childReveal,
@@ -479,9 +454,7 @@ private fun CodeBlock(
 private fun ListBlock(
     block: BlockNode.ListBlock,
     styles: MarkdownBlockStyles,
-    artifactHost: ArtifactHost?,
-    inlineChips: InlineChips?,
-    transcriptImages: TranscriptImageLoader?,
+    host: MarkdownHost?,
     modifier: Modifier = Modifier,
     reveal: BlockReveal? = null,
 ) {
@@ -491,9 +464,7 @@ private fun ListBlock(
     ) {
         RevealChildren(block.items, reveal) { item, index, itemReveal ->
             ListItemBlock(
-                artifactHost = artifactHost,
-                inlineChips = inlineChips,
-                transcriptImages = transcriptImages,
+                host = host,
                 block = item,
                 marker =
                     when (val type = block.type) {
@@ -512,9 +483,7 @@ private fun ListItemBlock(
     block: BlockNode.ListItem,
     marker: String,
     styles: MarkdownBlockStyles,
-    artifactHost: ArtifactHost?,
-    inlineChips: InlineChips?,
-    transcriptImages: TranscriptImageLoader?,
+    host: MarkdownHost?,
     modifier: Modifier = Modifier,
     reveal: BlockReveal? = null,
 ) {
@@ -542,9 +511,7 @@ private fun ListItemBlock(
         ) {
             RevealChildren(block.children, reveal) { child, _, childReveal ->
                 MarkdownBlock(
-                    artifactHost = artifactHost,
-                    inlineChips = inlineChips,
-                    transcriptImages = transcriptImages,
+                    host = host,
                     block = child,
                     styles = styles,
                     reveal = childReveal,

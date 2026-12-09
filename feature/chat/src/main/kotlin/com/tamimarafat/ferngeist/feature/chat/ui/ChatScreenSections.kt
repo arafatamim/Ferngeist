@@ -29,7 +29,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.agentclientprotocol.model.ContentBlock
-import com.tamimarafat.ferngeist.core.common.blob.BlobCache
 import com.tamimarafat.ferngeist.core.common.ui.ErrorStateCard
 import com.tamimarafat.ferngeist.core.common.ui.diagnostics.ConnectionDiagnosticsSheet
 import com.tamimarafat.ferngeist.core.common.ui.install.AgentInstallStatus
@@ -48,14 +47,12 @@ import com.tamimarafat.ferngeist.feature.chat.COMMAND_RECENTS_MIN_COUNT
 import com.tamimarafat.ferngeist.feature.chat.ChatState
 import com.tamimarafat.ferngeist.feature.chat.R
 import com.tamimarafat.ferngeist.feature.chat.RecentSelectionStore
-import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactHost
 import com.tamimarafat.ferngeist.feature.chat.commandRecentsKey
 import com.tamimarafat.ferngeist.feature.chat.configOptionRecentsKey
 import com.tamimarafat.ferngeist.feature.chat.localizeChatError
-import com.tamimarafat.ferngeist.feature.chat.markdown.image.TranscriptImageLoader
+import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.recentCommands
 import com.tamimarafat.ferngeist.feature.chat.thoughtRuns
-import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.model.ModelEffortSheet
 import com.tamimarafat.ferngeist.feature.chat.ui.details.ThoughtDetailsSheet
 import com.tamimarafat.ferngeist.feature.chat.ui.details.ToolCallDetailsSheet
@@ -135,11 +132,7 @@ internal fun ChatScreenDialogs(
     recentSelectionStore: RecentSelectionStore,
     onDismissCommands: () -> Unit,
     onCommandClick: (String) -> Unit,
-    artifactHost: ArtifactHost?,
-    transcriptImages: TranscriptImageLoader?,
-    quoteSelection: ((String) -> Unit)?,
-    audioPlaybackController: AudioPlaybackController?,
-    fileOpener: ((List<String>, Int?) -> Unit)?,
+    host: MarkdownHost,
 ) {
     if (selectedConfigPickerOption != null) {
         ConfigOptionPickerSheet(
@@ -156,10 +149,7 @@ internal fun ChatScreenDialogs(
         ThoughtDetailsSheet(
             thought = thought,
             onDismiss = onDismissThought,
-            artifactHost = artifactHost,
-            transcriptImages = transcriptImages,
-            quoteSelection = quoteSelection,
-            audioPlaybackController = audioPlaybackController,
+            host = host,
         )
     }
 
@@ -167,9 +157,7 @@ internal fun ChatScreenDialogs(
         ToolCallDetailsSheet(
             toolCall = toolCall,
             onDismiss = onDismissToolCall,
-            artifactHost = artifactHost,
-            audioPlaybackController = audioPlaybackController,
-            fileOpener = fileOpener,
+            host = host,
         )
     }
 
@@ -227,12 +215,7 @@ internal fun ChatScreenBody(
     onRetryLoad: () -> Unit,
     onThoughtClick: (String) -> Unit,
     onToolCallClick: (String) -> Unit,
-    artifactHost: ArtifactHost?,
-    audioPlaybackController: AudioPlaybackController?,
-    blobCache: BlobCache,
-    transcriptImages: TranscriptImageLoader?,
-    quoteSelection: ((String) -> Unit)?,
-    fileOpener: ((List<String>, Int?) -> Unit)?,
+    host: MarkdownHost,
     onRetryMessage: ((String) -> Unit)? = null,
     installProgress: AgentInstallProgress? = null,
 ) {
@@ -265,12 +248,7 @@ internal fun ChatScreenBody(
                 onThoughtClick = onThoughtClick,
                 onToolCallClick = onToolCallClick,
                 onRetryMessage = onRetryMessage,
-                artifactHost = artifactHost,
-                audioPlaybackController = audioPlaybackController,
-                blobCache = blobCache,
-                transcriptImages = transcriptImages,
-                quoteSelection = quoteSelection,
-                fileOpener = fileOpener,
+                host = host,
             )
         }
     }

@@ -19,16 +19,25 @@ import com.adamglin.compose.markdown.core.api.MarkdownEngine
 import com.adamglin.compose.markdown.core.dialect.MarkdownDialect
 import com.tamimarafat.ferngeist.core.model.artifact.ChatArtifactStat
 import com.tamimarafat.ferngeist.feature.chat.MarkdownRenderedDocument
+import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.ui.LocalWorkspaceRoot
 import com.tamimarafat.ferngeist.feature.chat.ui.RenderedMarkdown
 import java.io.IOException
 
 private val previewHost =
-    ArtifactHost(
-        open = {},
-        download = { _, _ -> },
-        stat = { paths -> paths.map { ChatArtifactStat(size = 3_400_000L, error = null) } },
-        thumbnail = { _, _ -> throw IOException("No image in a preview") },
+    MarkdownHost(
+        artifacts =
+            ArtifactAccess(
+                open = {},
+                download = { _, _ -> },
+                stat = { paths -> paths.map { ChatArtifactStat(size = 3_400_000L, error = null) } },
+                thumbnail = { _, _ -> throw IOException("No image in a preview") },
+                openFile = { _, _ -> },
+            ),
+        images = null,
+        audio = null,
+        quote = null,
+        chips = null,
     )
 
 private const val TRANSCRIPT =
@@ -62,10 +71,7 @@ private fun TranscriptExcerpt() {
         text = TRANSCRIPT,
         document = MarkdownRenderedDocument(blocks),
         modifier = Modifier.padding(16.dp),
-        artifactHost = previewHost,
-        transcriptImages = null,
-        quoteSelection = null,
-        inlineChips = null,
+        host = previewHost,
     )
 }
 
@@ -90,10 +96,7 @@ internal fun AttachmentNarrowPreview() =
             text = markdown,
             document = MarkdownRenderedDocument(blocks),
             modifier = Modifier.padding(8.dp),
-            artifactHost = previewHost,
-            transcriptImages = null,
-            quoteSelection = null,
-            inlineChips = null,
+            host = previewHost,
         )
     }
 

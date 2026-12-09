@@ -9,6 +9,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.agentclientprotocol.model.ContentBlock
 import com.tamimarafat.ferngeist.core.model.ChatMessage
+import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.ui.scroll.TurnRunway
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,13 +47,8 @@ class TurnItemHeldRunwayTest {
                         onToolCallClick = {},
                         onRetryMessage = null,
                         modifier = Modifier.onSizeChanged { heights += it.height },
-                        artifactHost = null,
-                        audioPlaybackController = null,
-                        blobCache = null,
-                        transcriptImages = null,
-                        quoteSelection = null,
-                        fileOpener = null,
-                        activeRails = null,
+                        host = MarkdownHost(artifacts = null, images = null, audio = null, quote = null, chips = null),
+                        rails = null,
                     )
                 }
             }

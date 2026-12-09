@@ -8,7 +8,7 @@ import org.junit.Test
 class BubbleRevealsTest {
     @Test
     fun `reopening a streaming bubble shows received prose and only reveals later text`() {
-        val reveals = BubbleReveals(initialTargets = mapOf("opening" to 100, "closing" to 50))
+        val reveals = BubbleReveals(initialTargets = mapOf("opening" to 100, "closing" to 50), rails = null)
 
         val opening = reveals.forRun("opening", startHidden = true, target = 100)
         val closing = reveals.forRun("closing", startHidden = true, target = 50)

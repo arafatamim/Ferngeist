@@ -14,15 +14,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.agentclientprotocol.model.ContentBlock
-import com.tamimarafat.ferngeist.core.common.blob.BlobCache
 import com.tamimarafat.ferngeist.core.model.AssistantSegment
 import com.tamimarafat.ferngeist.core.model.ChatImageData
 import com.tamimarafat.ferngeist.core.model.content.chatImage
 import com.tamimarafat.ferngeist.feature.chat.R
-import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactHost
+import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactAccess
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.AttachmentCard
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.EmbeddedBlobCard
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.attachmentCardModifier
+import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioContentBlock
 import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
 import com.tamimarafat.ferngeist.feature.chat.ui.image.rememberDecodedImageBitmap
@@ -33,15 +33,13 @@ private const val MAX_TEXT_CHARS = 5000
 internal fun AssistantContent(
     segment: AssistantSegment,
     onImageClick: ((ChatImageData) -> Unit)?,
-    artifactHost: ArtifactHost?,
-    audioPlaybackController: AudioPlaybackController?,
-    blobCache: BlobCache?,
+    host: MarkdownHost,
 ) {
     val blob = segment.cachedBlob
     if (blob != null) {
-        EmbeddedBlobCard(blob, checkNotNull(blobCache) { "No reply attachment cache provided" })
+        EmbeddedBlobCard(blob, checkNotNull(host.images) { "No reply attachment cache provided" }.blobs)
     } else {
-        segment.contentBlock?.let { ContentBlockRenderer(it, onImageClick, artifactHost, audioPlaybackController) }
+        segment.contentBlock?.let { ContentBlockRenderer(it, onImageClick, host.artifacts, host.audio) }
     }
 }
 
@@ -50,7 +48,7 @@ internal fun AssistantContent(
 internal fun ContentBlockRenderer(
     block: ContentBlock,
     onImageClick: ((ChatImageData) -> Unit)? = null,
-    artifactHost: ArtifactHost?,
+    artifactHost: ArtifactAccess?,
     audioPlaybackController: AudioPlaybackController?,
 ) {
     when (block) {

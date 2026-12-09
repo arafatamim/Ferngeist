@@ -27,6 +27,7 @@ import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.artifact.ChatArtifactStat
 import com.tamimarafat.ferngeist.core.model.text
 import com.tamimarafat.ferngeist.feature.chat.MarkdownRenderedDocument
+import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.markdown.image.MAX_IMAGE_BYTES
 import com.tamimarafat.ferngeist.feature.chat.ui.LocalWorkspaceFiles
 import com.tamimarafat.ferngeist.feature.chat.ui.LocalWorkspaceRoot
@@ -57,26 +58,34 @@ class ParagraphAttachmentsTest {
     private val downloads = mutableListOf<Pair<String, String>>()
     private var failOpens = 0
     private val host =
-        ArtifactHost(
-            open = { path ->
-                opened += path
-                if (failOpens-- > 0) throw IOException("gateway unreachable")
-            },
-            download = { path, name -> downloads += path to name },
-            stat = { paths ->
-                stats += paths
-                paths.map {
-                    when {
-                        "gone" in it -> ChatArtifactStat(null, "not_found")
-                        "huge" in it -> ChatArtifactStat(MAX_IMAGE_BYTES + 1L, null)
-                        else -> ChatArtifactStat(2048, null)
-                    }
-                }
-            },
-            thumbnail = { path, _ ->
-                thumbnails += path
-                ImageBitmap(400, 200)
-            },
+        MarkdownHost(
+            artifacts =
+                ArtifactAccess(
+                    open = { path ->
+                        opened += path
+                        if (failOpens-- > 0) throw IOException("gateway unreachable")
+                    },
+                    download = { path, name -> downloads += path to name },
+                    stat = { paths ->
+                        stats += paths
+                        paths.map {
+                            when {
+                                "gone" in it -> ChatArtifactStat(null, "not_found")
+                                "huge" in it -> ChatArtifactStat(MAX_IMAGE_BYTES + 1L, null)
+                                else -> ChatArtifactStat(2048, null)
+                            }
+                        }
+                    },
+                    thumbnail = { path, _ ->
+                        thumbnails += path
+                        ImageBitmap(400, 200)
+                    },
+                    openFile = { _, _ -> },
+                ),
+            images = null,
+            audio = null,
+            quote = null,
+            chips = null,
         )
     private val stats = mutableListOf<List<String>>()
     private val thumbnails = mutableListOf<String>()
@@ -247,13 +256,8 @@ class ParagraphAttachmentsTest {
                     onThoughtClick = {},
                     onToolCallClick = {},
                     modifier = Modifier.width(400.dp),
-                    artifactHost = host,
-                    audioPlaybackController = null,
-                    blobCache = null,
-                    transcriptImages = null,
-                    quoteSelection = null,
-                    fileOpener = null,
-                    activeRails = null,
+                    host = host,
+                    rails = null,
                 )
             }
         }
@@ -273,10 +277,7 @@ class ParagraphAttachmentsTest {
                     text = markdown,
                     document = MarkdownRenderedDocument(blocks),
                     modifier = Modifier.width(width.dp),
-                    artifactHost = host,
-                    transcriptImages = null,
-                    quoteSelection = null,
-                    inlineChips = null,
+                    host = host,
                 )
             }
         }

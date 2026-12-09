@@ -1,6 +1,7 @@
 package com.tamimarafat.ferngeist.feature.chat.ui.scroll
 
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -50,8 +51,7 @@ internal class ChatScrollHandle(
     var runwayMessageId by mutableStateOf<String?>(null)
         private set
 
-    /** Open, live tool rails in the transcript. */
-    val activeRails = mutableIntStateOf(0)
+    val activeRails = ActiveRails()
 
     /** The runway prompt's list key, set from composition; see [rememberRunway]. */
     internal var runwayPromptKey: Any? = null
@@ -171,7 +171,7 @@ internal class ChatScrollHandle(
         while (true) {
             snapshotFlow {
                 policy.glides ||
-                    policy.followsRail(activeRails.intValue) ||
+                    policy.followsRail(activeRails.count) ||
                     policy.followsEnd(live, endPending)
             }.first { it }
             if (policy.gliding) glideUp() else followRail()
@@ -187,7 +187,7 @@ internal class ChatScrollHandle(
         while (true) {
             val now = withFrameNanos { it }
             if (
-                (!policy.followsRail(activeRails.intValue) && !policy.followsEnd(live, endPending)) ||
+                (!policy.followsRail(activeRails.count) && !policy.followsEnd(live, endPending)) ||
                 policy.gliding
             ) {
                 break
@@ -203,7 +203,7 @@ internal class ChatScrollHandle(
     /** Keeps [following] true at rest near the end, unless a reader's bottom touch pins live growth. */
     suspend fun relatch() {
         snapshotFlow {
-            val ours = policy.owned(live, activeRails.intValue, endPending)
+            val ours = policy.owned(live, activeRails.count, endPending)
             if (ours || listState.isScrollInProgress) {
                 null
             } else {
@@ -275,5 +275,20 @@ internal class ChatScrollHandle(
         offset: Int,
     ) {
         rows.rowOfMessage(messageId)?.let { listState.requestScrollToItem(it, -offset) }
+    }
+}
+
+/** Open, live tool rails in the transcript: while any is, [ChatScrollHandle] follows the newest down. */
+@Stable
+internal class ActiveRails {
+    var count by mutableIntStateOf(0)
+        private set
+
+    fun open() {
+        count++
+    }
+
+    fun close() {
+        count--
     }
 }

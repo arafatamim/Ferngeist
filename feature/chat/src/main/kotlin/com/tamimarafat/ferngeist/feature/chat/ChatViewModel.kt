@@ -5,7 +5,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.tamimarafat.ferngeist.core.common.IoDispatcher
 import com.tamimarafat.ferngeist.core.common.MviViewModel
-import com.tamimarafat.ferngeist.core.common.blob.BlobCache
 import com.tamimarafat.ferngeist.core.git.files.GitFileLoader
 import com.tamimarafat.ferngeist.core.git.git.ChatGitFileDiffLoader
 import com.tamimarafat.ferngeist.core.git.git.ChatGitHistoryLoader
@@ -29,7 +28,7 @@ import com.tamimarafat.ferngeist.feature.chat.artifact.storage.ArtifactCache
 import com.tamimarafat.ferngeist.feature.chat.deps.ChatLocalStores
 import com.tamimarafat.ferngeist.feature.chat.deps.ChatRepositories
 import com.tamimarafat.ferngeist.feature.chat.git.ChatGitTurnDiffLoader
-import com.tamimarafat.ferngeist.feature.chat.markdown.image.TranscriptImageLoader
+import com.tamimarafat.ferngeist.feature.chat.markdown.image.ChatImageLoader
 import com.tamimarafat.ferngeist.feature.chat.pending.reconcileEchoes
 import com.tamimarafat.ferngeist.feature.chat.queue.ChatOfflineQueueController
 import com.tamimarafat.ferngeist.feature.chat.queue.ChatPromptPersistence
@@ -316,11 +315,10 @@ class ChatViewModel
                 },
             )
 
-        /** The transcript's Markdown images, read through this chat's session. */
-        internal val transcriptImages = TranscriptImageLoader(workspace = sessionFacade, cwd = cwd)
+        /** The transcript's Markdown images, read through this chat's session, and its reply attachments. */
+        internal val images = ChatImageLoader(workspace = sessionFacade, cwd = cwd, blobs = stores.blobCache)
 
         internal val artifactCache: ArtifactCache get() = stores.artifactCache
-        internal val blobCache: BlobCache get() = stores.blobCache
 
         /** A reader bound to this chat's gateway and cwd as they are when called; null without a gateway workspace. */
         internal val artifactReader: () -> ChatArtifactReader? = sessionFacade::artifactReader

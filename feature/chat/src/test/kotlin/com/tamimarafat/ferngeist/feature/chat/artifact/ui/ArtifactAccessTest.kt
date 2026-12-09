@@ -54,7 +54,7 @@ import java.io.OutputStream
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class ArtifactHostTest {
+class ArtifactAccessTest {
     private val dispatcher = StandardTestDispatcher()
 
     @get:Rule
@@ -65,7 +65,7 @@ class ArtifactHostTest {
 
     private val registry = PickerRegistry()
     private val visible = mutableStateOf(true)
-    private lateinit var host: ArtifactHost
+    private lateinit var host: ArtifactAccess
     private lateinit var context: Context
     private lateinit var scope: CoroutineScope
     private var activeReader: ChatArtifactReader? = null
@@ -189,7 +189,13 @@ class ArtifactHostTest {
                         val current = LocalContext.current
                         val currentScope = rememberCoroutineScope()
                         val hosted =
-                            rememberArtifactHost({ activeReader }, cache, dispatcher, SnackbarHostState(), true)
+                            rememberArtifactAccess(
+                                { activeReader },
+                                cache,
+                                dispatcher,
+                                SnackbarHostState(),
+                                true,
+                            ) { _, _ -> }
                         SideEffect {
                             context = current
                             scope = currentScope

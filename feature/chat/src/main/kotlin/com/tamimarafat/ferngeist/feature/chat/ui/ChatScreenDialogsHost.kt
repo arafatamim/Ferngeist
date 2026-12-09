@@ -11,9 +11,7 @@ import com.tamimarafat.ferngeist.core.model.ChatConfigValue
 import com.tamimarafat.ferngeist.feature.chat.ChatIntent
 import com.tamimarafat.ferngeist.feature.chat.ChatViewModel
 import com.tamimarafat.ferngeist.feature.chat.R
-import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactHost
-import com.tamimarafat.ferngeist.feature.chat.markdown.image.TranscriptImageLoader
-import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
+import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.selectOptionFor
 import kotlinx.coroutines.launch
 
@@ -21,11 +19,7 @@ import kotlinx.coroutines.launch
 internal fun ChatScreenDialogsHost(
     screenState: ChatScreenState,
     viewModel: ChatViewModel,
-    artifactHost: ArtifactHost?,
-    transcriptImages: TranscriptImageLoader?,
-    quoteSelection: ((String) -> Unit)?,
-    audioPlaybackController: AudioPlaybackController?,
-    fileOpener: ((List<String>, Int?) -> Unit)?,
+    host: MarkdownHost,
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -88,11 +82,7 @@ internal fun ChatScreenDialogsHost(
         recentSelectionStore = viewModel.recentSelectionStore,
         onDismissCommands = { screenState.mutations.showCommandsDialog.value = false },
         onCommandClick = screenState.actions.sendCommand,
-        artifactHost = artifactHost,
-        transcriptImages = transcriptImages,
-        quoteSelection = quoteSelection,
-        audioPlaybackController = audioPlaybackController,
-        fileOpener = fileOpener,
+        host = host,
     )
 }
 

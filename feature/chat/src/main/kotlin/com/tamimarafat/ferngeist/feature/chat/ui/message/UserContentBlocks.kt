@@ -11,7 +11,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.agentclientprotocol.model.ContentBlock
 import com.tamimarafat.ferngeist.core.model.ChatImageData
-import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactHost
+import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactAccess
 import com.tamimarafat.ferngeist.feature.chat.markdown.documentMarkdownTypography
 import com.tamimarafat.ferngeist.feature.chat.selection.QuoteSelectionContainer
 import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
@@ -24,7 +24,7 @@ internal fun UserContentBlocks(
     textColor: Color,
     maxLines: Int,
     onImageClick: ((ChatImageData) -> Unit)?,
-    artifactHost: ArtifactHost?,
+    artifactHost: ArtifactAccess?,
     audioPlaybackController: AudioPlaybackController?,
     quoteSelection: ((String) -> Unit)?,
 ) {

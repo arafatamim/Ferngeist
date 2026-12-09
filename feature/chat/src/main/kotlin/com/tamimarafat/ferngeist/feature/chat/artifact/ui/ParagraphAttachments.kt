@@ -45,13 +45,13 @@ private data class CardSpec(
 
 /**
  * The files [inlines] reference, as cards below their paragraph once it has [ended], so a
- * half-written path never gets a card; nothing where the chat has no [ArtifactHost].
+ * half-written path never gets a card; nothing where the chat has no [ArtifactAccess].
  */
 @Composable
 internal fun ParagraphAttachments(
     inlines: List<InlineNode>,
     ended: Boolean,
-    artifactHost: ArtifactHost?,
+    artifactHost: ArtifactAccess?,
 ) {
     val host = artifactHost ?: return
     val cards = rememberParagraphCards(inlines)
@@ -71,7 +71,7 @@ internal fun ParagraphAttachments(
 internal fun ResourceLinkCards(
     links: List<ChatResourceLink>,
     animate: Boolean,
-    artifactHost: ArtifactHost?,
+    artifactHost: ArtifactAccess?,
 ) {
     if (artifactHost == null) {
         // No host to read the file from: the link still shows, as the single-link renderer does.
@@ -110,7 +110,7 @@ private fun rememberParagraphCards(inlines: List<InlineNode>): List<CardSpec> {
 @Composable
 private fun CardRow(
     cards: List<CardSpec>,
-    host: ArtifactHost,
+    host: ArtifactAccess,
     animate: Boolean,
 ) {
     val unique = remember(cards) { cards.distinctBy { it.path } }
@@ -143,7 +143,7 @@ private fun CardRow(
 private fun Card(
     path: String,
     label: String,
-    host: ArtifactHost,
+    host: ArtifactAccess,
     stat: ChatArtifactStat?,
     reportedSize: Long?,
 ) {

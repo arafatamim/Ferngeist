@@ -1,5 +1,6 @@
 package com.tamimarafat.ferngeist.feature.chat.markdown.image
 
+import com.tamimarafat.ferngeist.core.common.blob.BlobCache
 import com.tamimarafat.ferngeist.core.model.ChatFileContents
 import com.tamimarafat.ferngeist.feature.chat.FakeChatSessionFacade
 import kotlinx.coroutines.test.runTest
@@ -7,11 +8,15 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.util.Base64
 
 /** Where a transcript image's bytes come from, and which sources fall back to alt text. */
 class TranscriptImagesTest {
     private val cwd = "/home/dev/project"
+
+    // Never written: these tests load images, not reply attachments.
+    private val blobs = BlobCache(File("unused-blobs"))
 
     @Test
     fun `web and data URLs keep their own origin`() {
@@ -85,7 +90,7 @@ class TranscriptImagesTest {
         runTest {
             val fetched = mutableListOf<String>()
             val loader =
-                TranscriptImageLoader(workspace = FakeChatSessionFacade(), cwd = cwd) { url ->
+                ChatImageLoader(workspace = FakeChatSessionFacade(), cwd = cwd, blobs = blobs) { url ->
                     fetched += url
                     byteArrayOf(7)
                 }
@@ -115,12 +120,12 @@ class TranscriptImagesTest {
     }
 
     /** A workspace holding [files]; any other path reads as no workspace. */
-    private fun loader(vararg files: Pair<String, ChatFileContents>): TranscriptImageLoader {
+    private fun loader(vararg files: Pair<String, ChatFileContents>): ChatImageLoader {
         val workspace =
             object : FakeChatSessionFacade() {
                 override suspend fun fetchFile(path: String): ChatFileContents? = files.toMap()[path]
             }
-        return TranscriptImageLoader(workspace = workspace, cwd = cwd) { error("no network in tests") }
+        return ChatImageLoader(workspace = workspace, cwd = cwd, blobs = blobs) { error("no network in tests") }
     }
 
     private suspend fun assertFails(block: suspend () -> Unit) {

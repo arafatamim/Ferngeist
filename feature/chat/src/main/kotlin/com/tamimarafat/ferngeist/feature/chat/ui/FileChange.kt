@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -174,7 +173,7 @@ internal fun TurnChanges(
     segments: List<AssistantSegment>,
     turn: TurnTiming?,
     onToolCallClick: (String) -> Unit,
-    foldsInFlight: MutableIntState,
+    reveals: BubbleReveals,
     modifier: Modifier = Modifier,
 ) {
     val files = remember(segments) { segments.fileChanges() }
@@ -227,7 +226,7 @@ internal fun TurnChanges(
             onClick = { open = !open },
             chevronAtEnd = true,
         )
-        FoldBody(open = open, foldsInFlight = foldsInFlight) {
+        FoldBody(open = open, reveals = reveals) {
             SettledRail(rowCount = files.size) {
                 files.forEachIndexed { index, file ->
                     // Shaped like a rail row: the branch leads straight into the path.
