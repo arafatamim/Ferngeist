@@ -23,9 +23,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.State
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +44,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tamimarafat.ferngeist.core.common.blob.BlobCache
 import com.tamimarafat.ferngeist.core.common.ui.SessionSharedBoundsKey
 import com.tamimarafat.ferngeist.core.git.ui.FilePickerSheet
 import com.tamimarafat.ferngeist.core.git.ui.FileSheet
@@ -55,10 +55,10 @@ import com.tamimarafat.ferngeist.feature.chat.ChatViewModel
 import com.tamimarafat.ferngeist.feature.chat.OnSwitchSession
 import com.tamimarafat.ferngeist.feature.chat.R
 import com.tamimarafat.ferngeist.feature.chat.SwitcherUiState
-import com.tamimarafat.ferngeist.feature.chat.artifact.ui.localArtifactHost
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.rememberArtifactHost
 import com.tamimarafat.ferngeist.feature.chat.localizeChatError
-import com.tamimarafat.ferngeist.feature.chat.markdown.image.localTranscriptImages
+import com.tamimarafat.ferngeist.feature.chat.markdown.files.ChatFileMarkdownRenderer
+import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.fullscreen.ComposerMode
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -78,6 +78,9 @@ internal fun ChatScreenScaffold(
     onSwitchSession: OnSwitchSession,
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
+    audioPlaybackController: AudioPlaybackController?,
+    quoteSelection: ((String) -> Unit)?,
+    blobCache: BlobCache,
     modifier: Modifier = Modifier,
     showBackButton: Boolean = true,
     sharedBoundsEnabled: Boolean = true,
@@ -171,6 +174,9 @@ internal fun ChatScreenScaffold(
                         switcherState = switcherState,
                         onSwitchSession = onSwitchSession,
                         appBarScrollConnection = scrollBehavior.nestedScrollConnection,
+                        audioPlaybackController = audioPlaybackController,
+                        quoteSelection = quoteSelection,
+                        blobCache = blobCache,
                     )
                 }
             }
@@ -186,6 +192,8 @@ internal fun ChatScreenScaffold(
                     onSwitchSession = onSwitchSession,
                     onSwitcherClick = { screenState.mutations.showSwitcherSheet.value = true },
                     dropTargetActive = dropTargetActive,
+                    audioPlaybackController = audioPlaybackController,
+                    quoteSelection = quoteSelection,
                 )
             }
             ChatScreenSnackbar(screenState)
@@ -240,6 +248,9 @@ private fun BoxScope.ChatScreenContentOverlays(
     switcherState: SwitcherUiState,
     onSwitchSession: OnSwitchSession,
     appBarScrollConnection: NestedScrollConnection,
+    audioPlaybackController: AudioPlaybackController?,
+    quoteSelection: ((String) -> Unit)?,
+    blobCache: BlobCache,
 ) {
     // The tool call sheet reads the working tree's diff for an edit with none of its own, but only in
     // the newest turn: the tree holds everything since, so an older call's diff would be wrong.
@@ -270,9 +281,9 @@ private fun BoxScope.ChatScreenContentOverlays(
             enabled = hasWorkspace,
         )
     CompositionLocalProvider(
-        localWorkingTreeChanges provides
+        LocalWorkingTreeChanges provides
             if (inNewestTurn) screenState.state.git.turnWorkingTree() else emptyList(),
-        localTurnGitFallback provides
+        LocalTurnGitFallback provides
             TurnGitFallback(
                 diffs = screenState.state.git.turnDiffs,
                 loading = screenState.state.git.turnDiffsLoading,
@@ -285,14 +296,19 @@ private fun BoxScope.ChatScreenContentOverlays(
                 },
                 onRefresh = { if (inNewestTurn) viewModel.dispatch(ChatIntent.RefreshGitStatus) },
             ),
-        // The tool call sheet's open-full-file button wants the same opener the transcript chips use.
-        localFileOpener provides openFile,
-        localWorkspaceFiles provides screenState.state.workspaceFiles,
-        localWorkspaceRoot provides viewModel.cwd,
-        localTranscriptImages provides viewModel.transcriptImages,
-        localArtifactHost provides artifactHost,
+        LocalWorkspaceFiles provides screenState.state.workspaceFiles,
+        LocalWorkspaceRoot provides viewModel.cwd,
     ) {
-        ChatScreenDialogsHost(screenState, viewModel)
+        // The tool call sheet's open-full-file button wants the same opener the transcript chips use.
+        ChatScreenDialogsHost(
+            screenState = screenState,
+            viewModel = viewModel,
+            artifactHost = artifactHost,
+            transcriptImages = viewModel.transcriptImages,
+            quoteSelection = quoteSelection,
+            audioPlaybackController = audioPlaybackController,
+            fileOpener = openFile,
+        )
     }
     fileCandidates.value?.let { candidates ->
         FilePickerSheet(
@@ -307,7 +323,7 @@ private fun BoxScope.ChatScreenContentOverlays(
     if (screenState.mutations.showGitStatusSheet.value) {
         // The sheet is where the reader asks what the tree looks like, so every open re-reads the
         // status rather than showing whatever the last turn boundary or resume left in state.
-        LaunchedEffect(Unit) { viewModel.dispatch(ChatIntent.RefreshGitStatus) }
+        SideEffect(Unit) { viewModel.dispatch(ChatIntent.RefreshGitStatus) }
         screenState.state.git.status?.let { status ->
             GitStatusSheet(
                 status = status,
@@ -366,15 +382,13 @@ private fun BoxScope.ChatScreenContentOverlays(
             markdownPreview = markdownPreview,
             onMarkdownPreviewChange = { markdownPreview = it },
             onDismiss = { viewModel.dispatch(ChatIntent.CloseFile) },
+            markdownRenderer = ChatFileMarkdownRenderer,
         )
     }
 
     CompositionLocalProvider(
-        localFileOpener provides openFile,
-        localWorkspaceFiles provides screenState.state.workspaceFiles,
-        localWorkspaceRoot provides viewModel.cwd,
-        localTranscriptImages provides viewModel.transcriptImages,
-        localArtifactHost provides artifactHost,
+        LocalWorkspaceFiles provides screenState.state.workspaceFiles,
+        LocalWorkspaceRoot provides viewModel.cwd,
     ) {
         ChatScreenBody(
             state = screenState.state,
@@ -383,7 +397,7 @@ private fun BoxScope.ChatScreenContentOverlays(
             appBarScrollConnection = appBarScrollConnection,
             renderedLastMessageId = screenState.derived.renderedLastMessageId,
             listTopPadding = innerPadding.calculateTopPadding(),
-            listBottomPadding = screenState.insets.listBottomPadding,
+            listBottomPadding = { screenState.insets.listBottomPadding.value },
             onRetryLoad = { viewModel.dispatch(ChatIntent.RetryLoad) },
             onThoughtClick = { segmentId ->
                 screenState.mutations.selectedThoughtSegmentId.value = segmentId
@@ -394,10 +408,16 @@ private fun BoxScope.ChatScreenContentOverlays(
             onRetryMessage = { clientId ->
                 viewModel.dispatch(ChatIntent.RetryMessage(clientId))
             },
+            artifactHost = artifactHost,
+            transcriptImages = viewModel.transcriptImages,
+            audioPlaybackController = audioPlaybackController,
+            quoteSelection = quoteSelection,
+            blobCache = blobCache,
+            fileOpener = openFile,
         )
     }
 
-    ChatBottomFade(band = screenState.insets.bottomFadeBandHeight)
+    ChatBottomFade(band = { screenState.insets.bottomFadeBandHeight.value })
 }
 
 // How much of the surface colour the bottom fade reaches at the very bottom of
@@ -420,9 +440,9 @@ private const val BOTTOM_FADE_MAX_ALPHA = 0.75f
  * faintly readable rather than dissolving it away.
  */
 @Composable
-private fun BoxScope.ChatBottomFade(band: State<Dp>) {
+private fun BoxScope.ChatBottomFade(band: () -> Dp) {
     // Read here, not by the caller: the band follows the keyboard frame by frame.
-    val bandHeight = band.value
+    val bandHeight = band()
     if (bandHeight <= 0.dp) return
     val surface = MaterialTheme.colorScheme.surface
     Box(

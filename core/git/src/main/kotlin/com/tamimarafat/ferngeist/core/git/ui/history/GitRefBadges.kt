@@ -13,12 +13,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tamimarafat.ferngeist.core.git.ui.git.MAX_REF_CHARS
@@ -33,6 +30,7 @@ fun ChatGitRef.order(): Int = if (isHead) -1 else refKindOrder.indexOf(kind)
 @Composable
 fun RefBadge(
     ref: ChatGitRef,
+    modifier: Modifier = Modifier,
     /** Cut long names short, for rows with no room to spare. */
     truncate: Boolean = true,
 ) {
@@ -52,9 +50,9 @@ fun RefBadge(
         contentColor = content,
         modifier =
             if (ref.kind == ChatGitRef.Kind.BRANCH && !ref.isHead) {
-                Modifier.border(1.dp, colors.outline, shape)
+                modifier.border(1.dp, colors.outline, shape)
             } else {
-                Modifier
+                modifier
             },
     ) {
         Row(
@@ -78,8 +76,12 @@ fun RefBadge(
 fun String.ellipsize(max: Int): String = if (length <= max) this else take(max - 1) + "…"
 
 @Composable
-fun MoreRefsBadge(count: Int) {
+fun MoreRefsBadge(
+    count: Int,
+    modifier: Modifier = Modifier,
+) {
     Surface(
+        modifier = modifier,
         shape = RoundedCornerShape(percent = 50),
         color = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,

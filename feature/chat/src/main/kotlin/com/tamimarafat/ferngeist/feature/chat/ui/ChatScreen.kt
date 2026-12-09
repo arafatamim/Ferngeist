@@ -10,9 +10,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,10 +40,7 @@ import com.tamimarafat.ferngeist.feature.chat.ChatState
 import com.tamimarafat.ferngeist.feature.chat.ChatViewModel
 import com.tamimarafat.ferngeist.feature.chat.OnSwitchSession
 import com.tamimarafat.ferngeist.feature.chat.activity.ActiveElsewhereDialog
-import com.tamimarafat.ferngeist.feature.chat.artifact.ui.localBlobCache
-import com.tamimarafat.ferngeist.feature.chat.selection.localQuoteSelection
 import com.tamimarafat.ferngeist.feature.chat.selection.quoteDraft
-import com.tamimarafat.ferngeist.feature.chat.ui.audio.localAudioPlaybackController
 import com.tamimarafat.ferngeist.feature.chat.ui.audio.rememberAudioPlaybackController
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.AttachmentPickers
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.AttachmentSupport
@@ -133,13 +129,13 @@ fun ChatScreen(
                 message.segments.count { !it.toolCall?.permissionOptions.isNullOrEmpty() }
             }
         }
-    LaunchedEffect(awaitingPermission) {
+    SideEffect(awaitingPermission) {
         if (awaitingPermission > 0) {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         }
     }
     var wasStreaming by remember { mutableStateOf(screenState.state.isStreaming) }
-    LaunchedEffect(screenState.state.isStreaming) {
+    SideEffect(screenState.state.isStreaming) {
         if (wasStreaming && !screenState.state.isStreaming) {
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             // The turn's files without reported diffs take git's counts, which must be current.
@@ -156,29 +152,26 @@ fun ChatScreen(
     }
 
     val audioPlayback = rememberAudioPlaybackController(sessionId, viewModel.artifactIo)
-    CompositionLocalProvider(
-        localAudioPlaybackController provides audioPlayback,
-        localBlobCache provides viewModel.blobCache,
-        localQuoteSelection provides { selected ->
+    ChatScreenScaffold(
+        screenState = screenState,
+        sessionId = mintedSessionId ?: sessionId,
+        fallbackTitle = fallbackTitle,
+        viewModel = viewModel,
+        onNavigateBack = onNavigateBack,
+        onSwitchSession = onSwitchSession,
+        sharedTransitionScope = sharedTransitionScope,
+        animatedContentScope = animatedContentScope,
+        audioPlaybackController = audioPlayback,
+        blobCache = viewModel.blobCache,
+        quoteSelection = { selected ->
             val draft = screenState.mutations.messageText
             draft.edit { replace(0, length, quoteDraft(toString(), selected)) }
             screenState.mutations.openComposer()
         },
-    ) {
-        ChatScreenScaffold(
-            screenState = screenState,
-            sessionId = mintedSessionId ?: sessionId,
-            fallbackTitle = fallbackTitle,
-            viewModel = viewModel,
-            onNavigateBack = onNavigateBack,
-            onSwitchSession = onSwitchSession,
-            sharedTransitionScope = sharedTransitionScope,
-            animatedContentScope = animatedContentScope,
-            modifier = modifier,
-            showBackButton = showBackButton,
-            sharedBoundsEnabled = sharedBoundsEnabled,
-        )
-    }
+        modifier = modifier,
+        showBackButton = showBackButton,
+        sharedBoundsEnabled = sharedBoundsEnabled,
+    )
     screenState.mutations.pendingSend.value?.let { send ->
         ActiveElsewhereDialog(
             onConfirm = {
@@ -350,7 +343,7 @@ private fun rememberChatScreenState(
             selectedThoughtSegmentId = mutations.selectedThoughtSegmentId,
             selectedToolCallSegmentId = mutations.selectedToolCallSegmentId,
             composerExpanded = mutations.composerMode.value.isExpanded,
-            onScrollSnapshotChanged = viewModel::persistScrollSnapshot,
+            onScrollSnapshotChange = viewModel::persistScrollSnapshot,
         )
     val sendHandlers =
         coroutineScope.rememberSendHandlers(

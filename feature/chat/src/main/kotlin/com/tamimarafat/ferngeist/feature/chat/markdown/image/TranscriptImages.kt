@@ -1,6 +1,5 @@
 package com.tamimarafat.ferngeist.feature.chat.markdown.image
 
-import androidx.compose.runtime.compositionLocalOf
 import coil3.ImageLoader
 import coil3.decode.DataSource
 import coil3.decode.ImageSource
@@ -178,6 +177,3 @@ private suspend fun fetchRemoteImage(
             connection.disconnect()
         }
     }
-
-/** The chat's image loader; null outside a chat, where images show their alt text as before. */
-internal val localTranscriptImages = compositionLocalOf<TranscriptImageLoader?> { null }

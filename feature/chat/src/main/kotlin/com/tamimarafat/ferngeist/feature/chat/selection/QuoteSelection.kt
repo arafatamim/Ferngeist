@@ -5,12 +5,9 @@ import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMe
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.rememberSelectionState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.tamimarafat.ferngeist.feature.chat.R
-
-internal val localQuoteSelection = staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 internal fun quoteDraft(
     draft: String,
@@ -21,18 +18,20 @@ internal fun quoteDraft(
 }
 
 @Composable
-internal fun QuoteSelectionContainer(content: @Composable () -> Unit) {
-    val onQuote = localQuoteSelection.current
+internal fun QuoteSelectionContainer(
+    quoteSelection: ((String) -> Unit)?,
+    content: @Composable () -> Unit,
+) {
     val state = rememberSelectionState()
     val label = stringResource(R.string.quote_selection)
     val modifier =
-        if (onQuote == null) {
+        if (quoteSelection == null) {
             Modifier
         } else {
             Modifier.appendTextContextMenuComponents {
                 item(key = "quote", label = label) {
                     val selected = state.selectedTexts.joinToString("\n") { it.text }
-                    if (selected.isNotEmpty()) onQuote(selected)
+                    if (selected.isNotEmpty()) quoteSelection(selected)
                     close()
                 }
             }

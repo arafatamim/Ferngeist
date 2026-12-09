@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,10 +33,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,8 +61,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tamimarafat.ferngeist.core.common.ui.EdgeFade
+import com.tamimarafat.ferngeist.core.common.ui.LocalGitSemanticColors
 import com.tamimarafat.ferngeist.core.common.ui.handCursor
-import com.tamimarafat.ferngeist.core.common.ui.localGitSemanticColors
 import com.tamimarafat.ferngeist.core.git.R
 import com.tamimarafat.ferngeist.core.git.graph.BandFade
 import com.tamimarafat.ferngeist.core.git.graph.GitBranchScope
@@ -105,6 +104,7 @@ private const val DAY_COUNT_ABOVE = 3
 private const val NARROW_WINDOW_DP = 480
 
 @Composable
+@ReadOnlyComposable
 private fun showCommitMetadata(): Boolean = LocalConfiguration.current.screenWidthDp >= NARROW_WINDOW_DP
 
 /** The git sheet's Changes | History switch. Siblings, so switching crossfades rather than slides. */
@@ -453,13 +453,14 @@ private fun GitCommitRow(
  * [fadedLaneColor] is the only grey the graph draws, so any colour here means the branch's own work.
  */
 @Composable
+@ReadOnlyComposable
 private fun graphPalette(): List<Color> {
     val colors = MaterialTheme.colorScheme
     return listOf(
         colors.primary,
         colors.tertiary,
         colors.secondary,
-        localGitSemanticColors.current.added,
+        LocalGitSemanticColors.current.added,
         colors.error,
     )
 }
@@ -469,6 +470,7 @@ private fun graphPalette(): List<Color> {
  * above is what marks where this branch's own work stops.
  */
 @Composable
+@ReadOnlyComposable
 private fun fadedLaneColor(): Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
 
 @Composable

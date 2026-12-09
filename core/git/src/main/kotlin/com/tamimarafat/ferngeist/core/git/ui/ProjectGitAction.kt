@@ -3,7 +3,7 @@ package com.tamimarafat.ferngeist.core.git.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 fun ProjectGitAction(
     target: ProjectGitTarget?,
     factory: ProjectGitReaderFactory,
+    markdownRenderer: FileMarkdownRenderer,
 ) {
     AnimatedContent(
         targetState = target,
@@ -32,7 +33,7 @@ fun ProjectGitAction(
         },
         label = "ProjectGitAction",
     ) { selected ->
-        if (selected != null) ProjectGitTargetAction(selected, factory)
+        if (selected != null) ProjectGitTargetAction(selected, factory, markdownRenderer)
     }
 }
 
@@ -40,6 +41,7 @@ fun ProjectGitAction(
 private fun ProjectGitTargetAction(
     target: ProjectGitTarget,
     factory: ProjectGitReaderFactory,
+    markdownRenderer: FileMarkdownRenderer,
 ) {
     val scope = rememberCoroutineScope()
     val selection = remember(factory) { ProjectGitSelection(scope, factory) }
@@ -64,7 +66,7 @@ private fun ProjectGitTargetAction(
                 },
             )
         }
-    LaunchedEffect(controller) { controller.refresh() }
+    SideEffect(controller) { controller.refresh() }
     val status = git.status
     GitIndicatorVisibility(visible = status != null) {
         if (status != null) {
@@ -115,6 +117,14 @@ private fun ProjectGitTargetAction(
         )
     }
     openFile?.let { file ->
-        FileSheet(file, softWrap, { softWrap = it }, markdownPreview, { markdownPreview = it }, files::close)
+        FileSheet(
+            file,
+            softWrap,
+            { softWrap = it },
+            markdownPreview,
+            { markdownPreview = it },
+            files::close,
+            markdownRenderer = markdownRenderer,
+        )
     }
 }

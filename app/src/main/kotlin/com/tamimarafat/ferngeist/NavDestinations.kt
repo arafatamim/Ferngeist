@@ -7,7 +7,7 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -25,6 +25,7 @@ import androidx.navigation.navArgument
 import com.tamimarafat.ferngeist.acp.bridge.hub.ChatConnectionHub
 import com.tamimarafat.ferngeist.core.common.ui.isWindowCompact
 import com.tamimarafat.ferngeist.core.model.LaunchableTarget
+import com.tamimarafat.ferngeist.feature.chat.markdown.files.ChatFileMarkdownRenderer
 import com.tamimarafat.ferngeist.feature.chat.ui.ChatScreen
 import com.tamimarafat.ferngeist.feature.serverlist.AddCustomAgentViewModel
 import com.tamimarafat.ferngeist.feature.serverlist.AddGatewayViewModel
@@ -359,7 +360,7 @@ private fun NavGraphBuilder.addCustomAgentDestination(navController: NavHostCont
         val viewModel: AddCustomAgentViewModel = hiltViewModel()
         AddCustomAgentScreen(
             onNavigateBack = navController.popIfResumed(),
-            onCreated = {
+            onCreate = {
                 navController.previousBackStackEntry
                     ?.savedStateHandle
                     ?.set(CUSTOM_AGENT_CREATED_RESULT, true)
@@ -379,7 +380,7 @@ private fun NavGraphBuilder.gatewayAgentsDestination(navController: NavHostContr
         val viewModel: GatewayAgentsViewModel = hiltViewModel()
         val createdState = entry.savedStateHandle.getStateFlow(CUSTOM_AGENT_CREATED_RESULT, false)
         val customAgentCreated by createdState.collectAsStateWithLifecycle()
-        LaunchedEffect(customAgentCreated) {
+        SideEffect(customAgentCreated) {
             if (customAgentCreated) {
                 entry.savedStateHandle[CUSTOM_AGENT_CREATED_RESULT] = false
                 viewModel.refresh()
@@ -451,6 +452,7 @@ private fun NavGraphBuilder.sessionsDestination(
             viewModel = viewModel,
             sharedTransitionScope = sharedTransitionLayout,
             animatedContentScope = this,
+            markdownRenderer = ChatFileMarkdownRenderer,
         )
     }
 }
@@ -477,6 +479,7 @@ private fun NavGraphBuilder.projectDestination(
             showBackButton = true,
             sharedTransitionScope = sharedTransitionLayout,
             animatedContentScope = this,
+            markdownRenderer = ChatFileMarkdownRenderer,
             onNavigateBack = navController.popIfResumed(),
             onNavigateToChat = { serverId, sessionId, cwd, updatedAt, title ->
                 navController.navigate(

@@ -13,6 +13,7 @@ import androidx.lifecycle.defaultViewModelCreationExtras
 import androidx.lifecycle.viewmodel.MutableCreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.tamimarafat.ferngeist.feature.chat.markdown.files.ChatFileMarkdownRenderer
 import com.tamimarafat.ferngeist.feature.sessionlist.project.PROJECT_GATEWAY_ARG
 import com.tamimarafat.ferngeist.feature.sessionlist.project.PROJECT_REPO_ARG
 import com.tamimarafat.ferngeist.feature.sessionlist.project.ProjectScreen
@@ -65,6 +66,7 @@ fun WorkspaceProjectPane(
             sharedBoundsEnabled = false,
             sharedTransitionScope = sharedTransitionScope,
             animatedContentScope = animatedContentScope,
+            markdownRenderer = ChatFileMarkdownRenderer,
             onNavigateBack = { workspace.backToAgents() },
             onNavigateToChat = { serverId, sessionId, cwd, updatedAt, title ->
                 workspace.selectSession(

@@ -54,6 +54,7 @@ import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -76,10 +77,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tamimarafat.ferngeist.core.common.ui.LocalGitSemanticColors
+import com.tamimarafat.ferngeist.core.common.ui.LocalSyntaxColors
 import com.tamimarafat.ferngeist.core.common.ui.dismissSheet
 import com.tamimarafat.ferngeist.core.common.ui.handCursor
-import com.tamimarafat.ferngeist.core.common.ui.localGitSemanticColors
-import com.tamimarafat.ferngeist.core.common.ui.localSyntaxColors
 import com.tamimarafat.ferngeist.core.common.ui.onEscapeKey
 import com.tamimarafat.ferngeist.core.common.ui.rememberEscapeFocusAnchor
 import com.tamimarafat.ferngeist.core.git.R
@@ -107,6 +108,7 @@ fun FileSheet(
     markdownPreview: Boolean,
     onMarkdownPreviewChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
+    markdownRenderer: FileMarkdownRenderer,
     parseDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     // Expanded only: the file lands after the sheet opens, as the tool call sheet's diff does.
@@ -122,13 +124,13 @@ fun FileSheet(
     // a re-tokenize and re-parse behind a spinner: the latter is what made the switch lurch.
     val lines = remember(file.text) { file.text.orEmpty().diffLines() }
     val language = remember(file.path) { SyntaxLanguageResolver.fromPath(file.path) }
-    val syntaxColors = localSyntaxColors.current
+    val syntaxColors = LocalSyntaxColors.current
     val annotatedLines by produceState<List<AnnotatedString>?>(null, file.text, language, syntaxColors) {
         value = SyntaxHighlighting.highlightLines(file.text.orEmpty(), language, syntaxColors)
     }
     val markdownDocument =
         if (isMarkdown) {
-            localFileMarkdownRenderer.current.prepare(file.text, file.truncated, parseDispatcher)
+            markdownRenderer.prepare(file.text, file.truncated, parseDispatcher)
         } else {
             null
         }
@@ -194,6 +196,7 @@ fun FileSheet(
 
 /** The revision the sheet is showing, so its content is never read as the wrong one. */
 @Composable
+@ReadOnlyComposable
 private fun fileOriginLabel(
     commit: String?,
     compare: String?,
@@ -508,7 +511,7 @@ private fun FileLines(
     listState: LazyListState,
     horizontalScroll: ScrollState,
 ) {
-    val colors = localGitSemanticColors.current
+    val colors = LocalGitSemanticColors.current
     val style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
     val numberColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
     val locatedColor = MaterialTheme.colorScheme.secondaryContainer

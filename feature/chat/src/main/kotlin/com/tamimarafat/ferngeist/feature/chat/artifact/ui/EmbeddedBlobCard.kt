@@ -18,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -38,22 +37,20 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
-internal val localBlobCache = staticCompositionLocalOf<BlobCache> { error("No reply attachment cache provided") }
-
 @Composable
 internal fun EmbeddedBlobCard(
     blob: CachedBlob,
+    blobCache: BlobCache,
     io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     val context = LocalContext.current
-    val cache = localBlobCache.current
     val scope = rememberCoroutineScope()
     var failed by remember(blob) { mutableStateOf(blob.key == null) }
     var loading by remember { mutableStateOf(false) }
     val present by produceState<Boolean?>(null, blob.key) {
-        value = withContext(io) { runCatching { blob.key?.let(cache::contains) == true }.getOrDefault(false) }
+        value = withContext(io) { runCatching { blob.key?.let(blobCache::contains) == true }.getOrDefault(false) }
     }
-    val download = rememberBlobDownload(blob, cache, io) { failed = true }
+    val download = rememberBlobDownload(blob, blobCache, io) { failed = true }
     AttachmentCard(
         path = blob.name,
         label = blob.name,
@@ -64,7 +61,7 @@ internal fun EmbeddedBlobCard(
             if (!loading) {
                 scope.launch {
                     loading = true
-                    failed = !openBlob(context, cache, blob, io)
+                    failed = !openBlob(context, blobCache, blob, io)
                     loading = false
                 }
             }

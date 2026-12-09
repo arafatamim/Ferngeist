@@ -36,6 +36,7 @@ hiltNavigationCompose = "1.4.0"
 javaxInject = "1"
 ktlintGradle = "14.2.0"
 detekt = "2.0.0-alpha.6"
+composeRules = "0.6.8"
 
 # Navigation
 navigationCompose = "2.10.2"
@@ -69,6 +70,7 @@ composeMarkdown = "2.1.0"
 syntaxmp = "0.3.0"
 
 [libraries]
+compose-rules-detekt = { module = "io.nlopez.compose.rules:detekt", version.ref = "composeRules" }
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "coreSplashScreen" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }

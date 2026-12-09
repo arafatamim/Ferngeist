@@ -32,9 +32,11 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -140,6 +142,7 @@ fun ServerListScreen(
     onHomeScreenReady: (Boolean) -> Unit = {},
 ) {
     val screenState = rememberServerListState(viewModel)
+    val currentOnHomeScreenReady by rememberUpdatedState(onHomeScreenReady)
     DisposableEffect(viewModel) {
         onDispose {
             if (viewModel.uiState.value.connectingServerId != null) viewModel.disconnect()
@@ -164,14 +167,14 @@ fun ServerListScreen(
     // a frame after the load flag clears means the frame the splash hands over to is
     // already the populated list, not a blank scaffold that fills in a beat later.
     // Entering home, including back from a chat, is a projects fetch trigger.
-    LaunchedEffect(projectDiscoveryAllowed) {
+    SideEffect(projectDiscoveryAllowed) {
         if (projectDiscoveryAllowed) viewModel.refreshProjects()
     }
 
     LaunchedEffect(isLoading) {
         if (!isLoading) {
             withFrameNanos { }
-            onHomeScreenReady(true)
+            currentOnHomeScreenReady(true)
         }
     }
 
@@ -289,7 +292,6 @@ private fun ServerListScaffold(
 
         Box(Modifier.padding(padding)) {
             ServerListContent(
-                modifier = Modifier,
                 pager = pager,
                 servers = servers,
                 heroSession = heroSession,
@@ -400,18 +402,21 @@ private fun ServerListEventEffects(
     onNavigateToSessions: (String, String, List<SessionSummary>, Boolean) -> Unit,
     onQuickChat: (RecentSession) -> Unit,
 ) {
+    val currentOnNavigateToSessions by rememberUpdatedState(onNavigateToSessions)
+    val currentOnQuickChat by rememberUpdatedState(onQuickChat)
+
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
                 is ServerListEvent.NavigateToSessions ->
-                    onNavigateToSessions(
+                    currentOnNavigateToSessions(
                         event.serverId,
                         event.serverName,
                         event.sessions,
                         event.openCreateSessionDialog,
                     )
 
-                is ServerListEvent.StartChat -> onQuickChat(event.session)
+                is ServerListEvent.StartChat -> currentOnQuickChat(event.session)
                 is ServerListEvent.ShowError -> snackbarHostState.showSnackbar(event.message)
             }
         }
@@ -470,14 +475,11 @@ private fun ServerListDialogsHost(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ServerListContent(
-    modifier: Modifier,
     pager: HomePagerMotion,
     servers: List<LaunchableTarget>,
     heroSession: RecentSession?,
     olderSessions: List<RecentSession>,
     projects: List<ProjectSummary>,
-    refreshing: Boolean = false,
-    onOpenProject: (ProjectSummary) -> Unit = {},
     uiState: ServerListUiState,
     liveServerIds: Set<String>,
     gatewayHealth: Map<String, GatewayHealth>,
@@ -491,6 +493,9 @@ private fun ServerListContent(
     onPairGateway: () -> Unit,
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
+    modifier: Modifier = Modifier,
+    refreshing: Boolean = false,
+    onOpenProject: (ProjectSummary) -> Unit = {},
 ) {
     Box(
         modifier =

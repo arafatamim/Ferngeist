@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -21,8 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.tamimarafat.ferngeist.core.common.ui.LocalGitSemanticColors
 import com.tamimarafat.ferngeist.core.common.ui.darkGitSemanticColors
-import com.tamimarafat.ferngeist.core.common.ui.localGitSemanticColors
 import com.tamimarafat.ferngeist.core.git.R
 import com.tamimarafat.ferngeist.core.git.ui.git.GitHistoryList
 import com.tamimarafat.ferngeist.core.git.ui.git.GitHistorySkeleton
@@ -135,9 +134,12 @@ val previewLinearHistory =
     )
 
 @Composable
-fun GitHistoryPreviewFrame(commits: List<ChatGitCommit>) {
+fun GitHistoryPreviewFrame(
+    commits: List<ChatGitCommit>,
+    modifier: Modifier = Modifier,
+) {
     var tab by remember { mutableIntStateOf(1) }
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Surface(modifier = modifier, color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(text = stringResource(R.string.chat_git_status_title), style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(12.dp))
@@ -150,16 +152,16 @@ fun GitHistoryPreviewFrame(commits: List<ChatGitCommit>) {
 
 @Preview(name = "History · branches", widthDp = 380, heightDp = 720)
 @Composable
-fun GitHistoryBranchyPreview() {
+private fun GitHistoryBranchyPreview() {
     MaterialTheme { GitHistoryPreviewFrame(previewBranchyHistory) }
 }
 
 @Preview(name = "History · branches · dark", widthDp = 380, heightDp = 720, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-fun GitHistoryBranchyDarkPreview() {
+private fun GitHistoryBranchyDarkPreview() {
     MaterialTheme(colorScheme = darkColorScheme()) {
         CompositionLocalProvider(
-            localGitSemanticColors provides darkGitSemanticColors,
+            LocalGitSemanticColors provides darkGitSemanticColors,
         ) {
             GitHistoryPreviewFrame(previewBranchyHistory)
         }
@@ -168,7 +170,7 @@ fun GitHistoryBranchyDarkPreview() {
 
 @Preview(name = "History · loading", widthDp = 380, heightDp = 480)
 @Composable
-fun GitHistoryLoadingPreview() {
+private fun GitHistoryLoadingPreview() {
     MaterialTheme {
         Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -182,7 +184,7 @@ fun GitHistoryLoadingPreview() {
 
 @Preview(name = "History · loading more", widthDp = 380, heightDp = 360)
 @Composable
-fun GitHistoryLoadingMorePreview() {
+private fun GitHistoryLoadingMorePreview() {
     MaterialTheme {
         Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
             GitHistoryList(
@@ -197,13 +199,13 @@ fun GitHistoryLoadingMorePreview() {
 
 @Preview(name = "History · linear", widthDp = 380, heightDp = 360)
 @Composable
-fun GitHistoryLinearPreview() {
+private fun GitHistoryLinearPreview() {
     MaterialTheme { GitHistoryPreviewFrame(previewLinearHistory) }
 }
 
 @Preview(name = "History · narrow", widthDp = 260, heightDp = 480)
 @Composable
-fun GitHistoryNarrowPreview() {
+private fun GitHistoryNarrowPreview() {
     MaterialTheme { GitHistoryPreviewFrame(previewBranchyHistory) }
 }
 

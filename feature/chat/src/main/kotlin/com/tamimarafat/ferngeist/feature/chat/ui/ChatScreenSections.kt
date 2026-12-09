@@ -15,11 +15,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.agentclientprotocol.model.ContentBlock
+import com.tamimarafat.ferngeist.core.common.blob.BlobCache
 import com.tamimarafat.ferngeist.core.common.ui.ErrorStateCard
 import com.tamimarafat.ferngeist.core.common.ui.diagnostics.ConnectionDiagnosticsSheet
 import com.tamimarafat.ferngeist.core.common.ui.install.AgentInstallStatus
@@ -47,12 +48,14 @@ import com.tamimarafat.ferngeist.feature.chat.COMMAND_RECENTS_MIN_COUNT
 import com.tamimarafat.ferngeist.feature.chat.ChatState
 import com.tamimarafat.ferngeist.feature.chat.R
 import com.tamimarafat.ferngeist.feature.chat.RecentSelectionStore
+import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactHost
 import com.tamimarafat.ferngeist.feature.chat.commandRecentsKey
 import com.tamimarafat.ferngeist.feature.chat.configOptionRecentsKey
 import com.tamimarafat.ferngeist.feature.chat.localizeChatError
+import com.tamimarafat.ferngeist.feature.chat.markdown.image.TranscriptImageLoader
 import com.tamimarafat.ferngeist.feature.chat.recentCommands
 import com.tamimarafat.ferngeist.feature.chat.thoughtRuns
-import com.tamimarafat.ferngeist.feature.chat.ui.AGENT_TEXT_MAX_LINES
+import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.model.ModelEffortSheet
 import com.tamimarafat.ferngeist.feature.chat.ui.details.ThoughtDetailsSheet
 import com.tamimarafat.ferngeist.feature.chat.ui.details.ToolCallDetailsSheet
@@ -75,6 +78,7 @@ internal fun CollectChatEffects(
     onSwitchSession: com.tamimarafat.ferngeist.feature.chat.OnSwitchSession,
 ) {
     val context = LocalContext.current
+    val currentOnNavigateBack by rememberUpdatedState(onNavigateBack)
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
@@ -91,7 +95,7 @@ internal fun CollectChatEffects(
                     onSwitchSession(effect.session, null)
 
                 is com.tamimarafat.ferngeist.feature.chat.ChatEffect.NavigateBack ->
-                    onNavigateBack()
+                    currentOnNavigateBack()
             }
         }
     }
@@ -104,7 +108,7 @@ internal fun CollectChatEffects(
 internal fun ChatScreenDialogs(
     selectedConfigPickerOption: ChatConfigOption.Select?,
     effortOption: ChatConfigOption.Select?,
-    onConfigOptionSelected: (String, String) -> Unit,
+    onConfigOptionSelect: (String, String) -> Unit,
     onDismissConfigPicker: () -> Unit,
     selectedThought: List<ContentBlock>?,
     onDismissThought: () -> Unit,
@@ -131,6 +135,11 @@ internal fun ChatScreenDialogs(
     recentSelectionStore: RecentSelectionStore,
     onDismissCommands: () -> Unit,
     onCommandClick: (String) -> Unit,
+    artifactHost: ArtifactHost?,
+    transcriptImages: TranscriptImageLoader?,
+    quoteSelection: ((String) -> Unit)?,
+    audioPlaybackController: AudioPlaybackController?,
+    fileOpener: ((List<String>, Int?) -> Unit)?,
 ) {
     if (selectedConfigPickerOption != null) {
         ConfigOptionPickerSheet(
@@ -138,7 +147,7 @@ internal fun ChatScreenDialogs(
             effortOption = effortOption,
             serverId = serverId,
             recentSelectionStore = recentSelectionStore,
-            onConfigOptionSelected = onConfigOptionSelected,
+            onConfigOptionSelect = onConfigOptionSelect,
             onDismiss = onDismissConfigPicker,
         )
     }
@@ -147,6 +156,10 @@ internal fun ChatScreenDialogs(
         ThoughtDetailsSheet(
             thought = thought,
             onDismiss = onDismissThought,
+            artifactHost = artifactHost,
+            transcriptImages = transcriptImages,
+            quoteSelection = quoteSelection,
+            audioPlaybackController = audioPlaybackController,
         )
     }
 
@@ -154,6 +167,9 @@ internal fun ChatScreenDialogs(
         ToolCallDetailsSheet(
             toolCall = toolCall,
             onDismiss = onDismissToolCall,
+            artifactHost = artifactHost,
+            audioPlaybackController = audioPlaybackController,
+            fileOpener = fileOpener,
         )
     }
 
@@ -207,10 +223,16 @@ internal fun ChatScreenBody(
     appBarScrollConnection: NestedScrollConnection,
     renderedLastMessageId: String?,
     listTopPadding: Dp,
-    listBottomPadding: State<Dp>,
+    listBottomPadding: () -> Dp,
     onRetryLoad: () -> Unit,
     onThoughtClick: (String) -> Unit,
     onToolCallClick: (String) -> Unit,
+    artifactHost: ArtifactHost?,
+    audioPlaybackController: AudioPlaybackController?,
+    blobCache: BlobCache,
+    transcriptImages: TranscriptImageLoader?,
+    quoteSelection: ((String) -> Unit)?,
+    fileOpener: ((List<String>, Int?) -> Unit)?,
     onRetryMessage: ((String) -> Unit)? = null,
     installProgress: AgentInstallProgress? = null,
 ) {
@@ -243,6 +265,12 @@ internal fun ChatScreenBody(
                 onThoughtClick = onThoughtClick,
                 onToolCallClick = onToolCallClick,
                 onRetryMessage = onRetryMessage,
+                artifactHost = artifactHost,
+                audioPlaybackController = audioPlaybackController,
+                blobCache = blobCache,
+                transcriptImages = transcriptImages,
+                quoteSelection = quoteSelection,
+                fileOpener = fileOpener,
             )
         }
     }
@@ -364,7 +392,7 @@ private fun ConfigOptionPickerSheet(
     effortOption: ChatConfigOption.Select?,
     serverId: String,
     recentSelectionStore: RecentSelectionStore,
-    onConfigOptionSelected: (String, String) -> Unit,
+    onConfigOptionSelect: (String, String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     if (option.category != ChatConfigCategory.Model) {
@@ -372,7 +400,7 @@ private fun ConfigOptionPickerSheet(
             option = option,
             serverId = serverId,
             recentSelectionStore = recentSelectionStore,
-            onOptionSelected = { value -> onConfigOptionSelected(option.id, value) },
+            onOptionSelect = { value -> onConfigOptionSelect(option.id, value) },
             onDismiss = onDismiss,
         )
         return
@@ -380,5 +408,5 @@ private fun ConfigOptionPickerSheet(
     val recentModels by remember(serverId, option.id) {
         recentSelectionStore.getRecentSelections(configOptionRecentsKey(serverId, option.id))
     }.collectAsState(initial = emptyList())
-    ModelEffortSheet(option, effortOption, recentModels, onConfigOptionSelected, onDismiss)
+    ModelEffortSheet(option, effortOption, recentModels, onConfigOptionSelect, onDismiss)
 }

@@ -4,14 +4,12 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.res.stringResource
 import com.tamimarafat.ferngeist.core.git.R
 import com.tamimarafat.ferngeist.core.git.ui.FileMarkdownContent
 import com.tamimarafat.ferngeist.core.git.ui.FileMarkdownRenderer
-import com.tamimarafat.ferngeist.core.git.ui.localFileMarkdownRenderer
 import com.tamimarafat.ferngeist.feature.chat.IncrementalMarkdown
 import com.tamimarafat.ferngeist.feature.chat.MarkdownRenderedDocument
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownBlocksLazy
@@ -20,12 +18,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
 /** Shares the transcript's markdown rendering with whole files without reversing module dependencies. */
-@Composable
-fun ProvideFileMarkdown(content: @Composable () -> Unit) {
-    CompositionLocalProvider(localFileMarkdownRenderer provides ChatFileMarkdownRenderer, content = content)
-}
-
-private object ChatFileMarkdownRenderer : FileMarkdownRenderer {
+object ChatFileMarkdownRenderer : FileMarkdownRenderer {
     @Composable
     override fun prepare(
         text: String?,

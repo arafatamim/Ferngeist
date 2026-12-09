@@ -15,6 +15,7 @@ import androidx.lifecycle.defaultViewModelCreationExtras
 import androidx.lifecycle.viewmodel.MutableCreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.tamimarafat.ferngeist.feature.chat.markdown.files.ChatFileMarkdownRenderer
 import com.tamimarafat.ferngeist.feature.sessionlist.SessionListViewModel
 import com.tamimarafat.ferngeist.feature.sessionlist.ui.SessionListScreen
 
@@ -84,6 +85,7 @@ fun WorkspaceSessionsPane(
             viewModel = viewModel,
             sharedTransitionScope = sharedTransitionScope,
             animatedContentScope = animatedContentScope,
+            markdownRenderer = ChatFileMarkdownRenderer,
         )
     }
 }

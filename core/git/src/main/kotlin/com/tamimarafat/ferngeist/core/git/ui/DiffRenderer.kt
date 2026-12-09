@@ -47,6 +47,7 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TooltipScope
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -65,10 +66,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.agentclientprotocol.model.ToolCallContent
+import com.tamimarafat.ferngeist.core.common.ui.LocalGitSemanticColors
+import com.tamimarafat.ferngeist.core.common.ui.LocalSyntaxColors
 import com.tamimarafat.ferngeist.core.common.ui.handCursor
 import com.tamimarafat.ferngeist.core.common.ui.initialPassLongPress
-import com.tamimarafat.ferngeist.core.common.ui.localGitSemanticColors
-import com.tamimarafat.ferngeist.core.common.ui.localSyntaxColors
 import com.tamimarafat.ferngeist.core.common.ui.onSecondaryClick
 import com.tamimarafat.ferngeist.core.git.R
 import com.tamimarafat.ferngeist.core.git.syntax.SyntaxHighlighting
@@ -145,7 +146,7 @@ fun DiffRenderer(
         }
     val rows = rowsState.value
     val language = remember(diff.path) { SyntaxLanguageResolver.fromPath(diff.path) }
-    val colors = localSyntaxColors.current
+    val colors = LocalSyntaxColors.current
     val rowText by
         produceState<List<AnnotatedString>?>(null, rows, language, colors) {
             value =
@@ -236,13 +237,13 @@ private fun DiffRowItem(
                 Triple(
                     "- ",
                     MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f),
-                    localGitSemanticColors.current.deleted,
+                    LocalGitSemanticColors.current.deleted,
                 )
             is LineDiffRow.Insert ->
                 Triple(
                     "+ ",
                     MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                    localGitSemanticColors.current.added,
+                    LocalGitSemanticColors.current.added,
                 )
             is LineDiffRow.Equal ->
                 Triple(
@@ -326,7 +327,7 @@ fun DiffStatsRow(
             RollingCount(
                 value = stats.additions,
                 prefix = "+",
-                color = localGitSemanticColors.current.added,
+                color = LocalGitSemanticColors.current.added,
             )
         }
         DiffBlocks(
@@ -359,12 +360,12 @@ fun DiffStatsRow(
  */
 @Composable
 fun DiffBlocks(
-    modifier: Modifier = Modifier,
     additions: Int,
     deletions: Int,
+    modifier: Modifier = Modifier,
     showEmpty: Boolean = true,
 ) {
-    val gitColors = localGitSemanticColors.current
+    val gitColors = LocalGitSemanticColors.current
     val result =
         remember(additions, deletions) {
             computeDiffBlocks(additions, deletions)
@@ -517,11 +518,11 @@ private fun TooltipScope.GitStatusTooltip(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "+$additions",
-                        color = localGitSemanticColors.current.added,
+                        color = LocalGitSemanticColors.current.added,
                     )
                     Text(
                         text = "-$deletions",
-                        color = localGitSemanticColors.current.deleted,
+                        color = LocalGitSemanticColors.current.deleted,
                     )
                 }
             }
@@ -531,6 +532,7 @@ private fun TooltipScope.GitStatusTooltip(
 
 /** `Worktree · ↑2 · uncommitted`: what the gateway knows about the worktree beyond its branch. */
 @Composable
+@ReadOnlyComposable
 private fun worktreeSummary(worktree: ChatWorktree): String =
     listOfNotNull(
         stringResource(R.string.chat_git_worktree),
@@ -557,7 +559,7 @@ private fun GitStatusButtonContent(
                 RollingCount(
                     value = additions,
                     prefix = "+",
-                    color = localGitSemanticColors.current.added,
+                    color = LocalGitSemanticColors.current.added,
                 )
             }
             DiffBlocks(additions = additions, deletions = deletions)
@@ -565,7 +567,7 @@ private fun GitStatusButtonContent(
                 RollingCount(
                     value = deletions,
                     prefix = "-",
-                    color = localGitSemanticColors.current.deleted,
+                    color = LocalGitSemanticColors.current.deleted,
                 )
             }
         }
@@ -582,7 +584,7 @@ private fun CleanTreeIndicators(
         GitAheadBehindIndicator(
             icon = Icons.Filled.ArrowUpward,
             count = ahead,
-            tint = localGitSemanticColors.current.added,
+            tint = LocalGitSemanticColors.current.added,
         )
     }
     if (behind > 0) {

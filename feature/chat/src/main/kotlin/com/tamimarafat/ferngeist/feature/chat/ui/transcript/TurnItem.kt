@@ -12,19 +12,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
+import com.tamimarafat.ferngeist.core.common.blob.BlobCache
 import com.tamimarafat.ferngeist.core.model.AssistantSegment
 import com.tamimarafat.ferngeist.core.model.ChatChangedFile
 import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.feature.chat.MarkdownRenderedDocument
+import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactHost
 import com.tamimarafat.ferngeist.feature.chat.displayBlocks
+import com.tamimarafat.ferngeist.feature.chat.markdown.image.TranscriptImageLoader
+import com.tamimarafat.ferngeist.feature.chat.ui.LocalWorkingTreeChanges
 import com.tamimarafat.ferngeist.feature.chat.ui.MessageBubble
-import com.tamimarafat.ferngeist.feature.chat.ui.localWorkingTreeChanges
+import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
 import com.tamimarafat.ferngeist.feature.chat.ui.scroll.TurnRunway
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentMap
@@ -44,6 +49,13 @@ internal fun LazyItemScope.TurnItem(
     onThoughtClick: (String) -> Unit,
     onToolCallClick: (String) -> Unit,
     onRetryMessage: ((String) -> Unit)?,
+    artifactHost: ArtifactHost?,
+    audioPlaybackController: AudioPlaybackController?,
+    blobCache: BlobCache?,
+    transcriptImages: TranscriptImageLoader?,
+    quoteSelection: ((String) -> Unit)?,
+    fileOpener: ((List<String>, Int?) -> Unit)?,
+    activeRails: MutableIntState?,
     modifier: Modifier = Modifier,
 ) {
     // Placement springs because the app's SharedTransitionLayout is a lookahead scope: there the list
@@ -80,7 +92,14 @@ internal fun LazyItemScope.TurnItem(
                         onThoughtClick,
                         onToolCallClick,
                         onRetryMessage,
-                        Modifier.onSizeChanged { onPromptHeight(it.height) },
+                        modifier = Modifier.onSizeChanged { onPromptHeight(it.height) },
+                        artifactHost = artifactHost,
+                        audioPlaybackController = audioPlaybackController,
+                        blobCache = null,
+                        transcriptImages = null,
+                        quoteSelection = quoteSelection,
+                        fileOpener = null,
+                        activeRails = null,
                     )
                 }
             }
@@ -94,6 +113,13 @@ internal fun LazyItemScope.TurnItem(
                     onThoughtClick,
                     onToolCallClick,
                     onRetryMessage,
+                    artifactHost = artifactHost,
+                    audioPlaybackController = audioPlaybackController,
+                    blobCache = blobCache,
+                    transcriptImages = transcriptImages,
+                    quoteSelection = quoteSelection,
+                    fileOpener = fileOpener,
+                    activeRails = activeRails,
                 )
             }
         }
@@ -114,6 +140,13 @@ private fun TurnReplies(
     onThoughtClick: (String) -> Unit,
     onToolCallClick: (String) -> Unit,
     onRetryMessage: ((String) -> Unit)?,
+    artifactHost: ArtifactHost?,
+    audioPlaybackController: AudioPlaybackController?,
+    blobCache: BlobCache?,
+    transcriptImages: TranscriptImageLoader?,
+    quoteSelection: ((String) -> Unit)?,
+    fileOpener: ((List<String>, Int?) -> Unit)?,
+    activeRails: MutableIntState?,
 ) {
     val segments = remember(turn) { turn.segments }
     Column {
@@ -123,7 +156,7 @@ private fun TurnReplies(
                 // A saved paint's last turn may still be running: it reads as live, with no close.
                 val held = closes && awaitingHydration
                 CompositionLocalProvider(
-                    localWorkingTreeChanges provides if (closes) workingTree else emptyList(),
+                    LocalWorkingTreeChanges provides if (closes) workingTree else emptyList(),
                 ) {
                     TurnBubble(
                         reply,
@@ -133,6 +166,13 @@ private fun TurnReplies(
                         onThoughtClick,
                         onToolCallClick,
                         onRetryMessage,
+                        artifactHost = artifactHost,
+                        audioPlaybackController = audioPlaybackController,
+                        blobCache = blobCache,
+                        transcriptImages = transcriptImages,
+                        quoteSelection = quoteSelection,
+                        fileOpener = fileOpener,
+                        activeRails = activeRails,
                     )
                 }
             }
@@ -157,6 +197,13 @@ private fun TurnBubble(
     onThoughtClick: (String) -> Unit,
     onToolCallClick: (String) -> Unit,
     onRetryMessage: ((String) -> Unit)?,
+    artifactHost: ArtifactHost?,
+    audioPlaybackController: AudioPlaybackController?,
+    blobCache: BlobCache?,
+    transcriptImages: TranscriptImageLoader?,
+    quoteSelection: ((String) -> Unit)?,
+    fileOpener: ((List<String>, Int?) -> Unit)?,
+    activeRails: MutableIntState?,
     modifier: Modifier = Modifier,
 ) {
     // Keyed by the same keys the renderer draws from (run keys, not segment ids), so the document
@@ -182,6 +229,13 @@ private fun TurnBubble(
         onThoughtClick = onThoughtClick,
         onToolCallClick = onToolCallClick,
         onRetryMessage = onRetryMessage,
+        artifactHost = artifactHost,
+        audioPlaybackController = audioPlaybackController,
+        blobCache = blobCache,
+        transcriptImages = transcriptImages,
+        quoteSelection = quoteSelection,
+        fileOpener = fileOpener,
+        activeRails = activeRails,
         modifier = modifier,
     )
 }

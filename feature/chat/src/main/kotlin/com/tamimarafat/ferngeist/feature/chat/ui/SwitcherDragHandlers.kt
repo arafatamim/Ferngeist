@@ -31,7 +31,7 @@ private const val SWITCHER_FLING_VELOCITY_PX_PER_SEC = 1000f
 internal data class SwitcherDragHandlers(
     val onDragStart: () -> Unit,
     val onDragDelta: (Float) -> Unit,
-    val onDragStopped: (totalPx: Float, velocityPxPerSec: Float) -> Unit,
+    val onDragStop: (totalPx: Float, velocityPxPerSec: Float) -> Unit,
     val onDragCancel: () -> Unit,
 )
 
@@ -74,7 +74,7 @@ internal fun rememberSwitcherDragHandlers(
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 }
             },
-            onDragStopped = { totalPx, velocityPxPerSec ->
+            onDragStop = { totalPx, velocityPxPerSec ->
                 val target =
                     resolveSwipeTarget(
                         totalPx = totalPx,

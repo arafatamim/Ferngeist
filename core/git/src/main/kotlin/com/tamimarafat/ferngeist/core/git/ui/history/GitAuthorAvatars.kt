@@ -7,19 +7,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import kotlinx.coroutines.flow.filter
 import java.security.MessageDigest
 import java.util.Locale
 
@@ -31,6 +27,7 @@ import java.util.Locale
 fun AuthorAvatar(
     name: String,
     email: String,
+    modifier: Modifier = Modifier,
     size: Dp = 24.dp,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -43,7 +40,7 @@ fun AuthorAvatar(
     val (container, content) = swatches[Math.floorMod(email.lowercase().hashCode(), swatches.size)]
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.size(size).clearAndSetSemantics {},
+        modifier = modifier.size(size).clearAndSetSemantics {},
     ) {
         Surface(shape = CircleShape, color = container, contentColor = content, modifier = Modifier.size(size)) {}
         Text(

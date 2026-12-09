@@ -46,6 +46,13 @@ class TurnItemHeldRunwayTest {
                         onToolCallClick = {},
                         onRetryMessage = null,
                         modifier = Modifier.onSizeChanged { heights += it.height },
+                        artifactHost = null,
+                        audioPlaybackController = null,
+                        blobCache = null,
+                        transcriptImages = null,
+                        quoteSelection = null,
+                        fileOpener = null,
+                        activeRails = null,
                     )
                 }
             }

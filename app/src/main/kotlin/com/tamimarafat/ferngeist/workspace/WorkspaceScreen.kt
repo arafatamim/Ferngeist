@@ -25,6 +25,7 @@ import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -177,7 +178,7 @@ private fun WorkspaceChatPane(
                     chatId = workspace.selectedChatId ?: sessionId,
                 ),
             mintedSessionId = workspace.mintedSessionId,
-            onSessionMinted = workspace::recordMinted,
+            onSessionMint = workspace::recordMinted,
             chatViewModelFactory = chatViewModelFactory,
             // The workspace never gives the chat a back button: at two panes the
             // session list owns the one back affordance (it is the pane that
@@ -205,9 +206,9 @@ private fun SeedWorkspaceEffect(
     // Keyed on the list because `recentSessions` starts empty and fills in asynchronously — a
     // `Unit`-keyed effect would read that first empty value and never retry.
     var seeded by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(recentSessions) {
-        if (seeded || workspace.placeId != null) return@LaunchedEffect
-        val recent = recentSessions.firstOrNull() ?: return@LaunchedEffect
+    SideEffect(recentSessions) {
+        if (seeded || workspace.placeId != null) return@SideEffect
+        val recent = recentSessions.firstOrNull() ?: return@SideEffect
         seeded = true
         // The hub keys a chat as `"<serverId>/<sessionId>"`. `chatIdFor` owns that format but
         // is internal to acp-bridge, so the string is built here.
@@ -238,7 +239,7 @@ private fun SeedWorkspaceEffect(
 private fun SwitchingChatPane(
     selection: WorkspaceSelection,
     mintedSessionId: String?,
-    onSessionMinted: (WorkspaceSelection, String) -> Unit,
+    onSessionMint: (WorkspaceSelection, String) -> Unit,
     chatViewModelFactory: ChatViewModelFactory,
     showBackButton: Boolean,
     onNavigateBack: () -> Unit,
@@ -272,7 +273,7 @@ private fun SwitchingChatPane(
             // The minted id going in belongs to the current selection, not to one sliding out;
             // one the outgoing pane mints is kept under its own chat id by the workspace.
             mintedSessionId = mintedSessionId.takeIf { shown.chatKey() == selection.chatKey() },
-            onSessionMinted = { id -> onSessionMinted(shown, id) },
+            onSessionMint = { id -> onSessionMint(shown, id) },
             chatViewModelFactory = chatViewModelFactory,
             showBackButton = showBackButton,
             onNavigateBack = onNavigateBack,
@@ -312,7 +313,7 @@ private fun WorkspaceSelection.chatKey(): String = "$serverId/$chatId"
 private fun ChatPane(
     selection: WorkspaceSelection,
     mintedSessionId: String?,
-    onSessionMinted: (String) -> Unit,
+    onSessionMint: (String) -> Unit,
     chatViewModelFactory: ChatViewModelFactory,
     showBackButton: Boolean,
     onNavigateBack: () -> Unit,
@@ -348,7 +349,7 @@ private fun ChatPane(
         )
     // The pane builds its own handle, so nothing else would persist the minted id across
     // process death: copy it into the workspace, whose saver does.
-    LaunchedEffect(viewModel) { viewModel.mintedSessionIds.filterNotNull().collect(onSessionMinted) }
+    LaunchedEffect(viewModel) { viewModel.mintedSessionIds.filterNotNull().collect(onSessionMint) }
     ChatScreen(
         sessionId = sessionId,
         // The view model resolves the title (nav arg, then the session store); this is

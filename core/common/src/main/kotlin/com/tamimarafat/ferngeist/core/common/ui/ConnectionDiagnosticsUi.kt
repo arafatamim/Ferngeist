@@ -1,6 +1,7 @@
 package com.tamimarafat.ferngeist.core.common.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.res.stringResource
 import com.tamimarafat.ferngeist.core.common.R
 import com.tamimarafat.ferngeist.core.model.ChatConnectionState
@@ -14,6 +15,7 @@ private const val TOKENS_PER_B = 1_000_000_000L
 
 /** Maps a chat connection state to a localized label. */
 @Composable
+@ReadOnlyComposable
 fun connectionStateLabel(state: ChatConnectionState): String =
     when (state) {
         is ChatConnectionState.Connecting -> stringResource(R.string.common_connecting)

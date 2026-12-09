@@ -74,17 +74,11 @@ internal fun chipCandidates(id: String): List<String> = id.split(CANDIDATE_SEPAR
 
 private const val CANDIDATE_SEPARATOR = "\n"
 
-/**
- * Opens the file a chip names, or a picker when its name is shared ([chipCandidates]); null where
- * there is no workspace to read it from.
- */
-internal val localFileOpener = compositionLocalOf<((List<String>, Int?) -> Unit)?> { null }
-
 /** The workspace's files by file name (`ChatState.workspaceFiles`); null until the gateway lists them. */
-internal val localWorkspaceFiles = compositionLocalOf<Map<String, List<String>>?> { null }
+internal val LocalWorkspaceFiles = compositionLocalOf<Map<String, List<String>>?> { null }
 
 /** The active project's directory on the gateway. */
-internal val localWorkspaceRoot = compositionLocalOf { "" }
+internal val LocalWorkspaceRoot = compositionLocalOf { "" }
 
 // Mirrors FileChip's chrome: 6dp padding each side, the 14dp icon and the 4dp gap; 2dp above and below.
 private val chipChromeWidth = 30.dp
@@ -93,7 +87,7 @@ private val chipIcon = 14.dp
 
 /**
  * Text file mentions in a turn's prose as inline [FileChip]s that open the whole file
- * ([localFileOpener]), [paths] being the turn's files; none without an opener. None while the
+ * ([fileOpener]), [paths] being the turn's files; none without an opener. None while the
  * turn streams: a file edited late would chip prose already on screen. Other files are
  * attachment cards only; HTML is both.
  */
@@ -101,11 +95,11 @@ private val chipIcon = 14.dp
 internal fun rememberFileChips(
     paths: Set<String>,
     isStreaming: Boolean,
+    fileOpener: ((List<String>, Int?) -> Unit)?,
 ): InlineChips? {
-    val opener = localFileOpener.current
-    val workspace = localWorkspaceFiles.current
-    val cwd = localWorkspaceRoot.current
-    val open by rememberUpdatedState(opener)
+    val workspace = LocalWorkspaceFiles.current
+    val cwd = LocalWorkspaceRoot.current
+    val open by rememberUpdatedState(fileOpener)
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.bodySmall
     val density = LocalDensity.current
@@ -143,7 +137,7 @@ internal fun rememberFileChips(
                 },
             )
         }
-    return chips.takeIf { opener != null && !isStreaming }
+    return chips.takeIf { fileOpener != null && !isStreaming }
 }
 
 /**

@@ -12,10 +12,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.materialkolor.material3.dynamicColorScheme
+import com.tamimarafat.ferngeist.core.common.ui.LocalGitSemanticColors
+import com.tamimarafat.ferngeist.core.common.ui.LocalSyntaxColors
 import com.tamimarafat.ferngeist.core.common.ui.darkGitSemanticColors
 import com.tamimarafat.ferngeist.core.common.ui.lightGitSemanticColors
-import com.tamimarafat.ferngeist.core.common.ui.localGitSemanticColors
-import com.tamimarafat.ferngeist.core.common.ui.localSyntaxColors
 import com.tamimarafat.ferngeist.core.common.ui.syntaxColorsFor
 
 internal fun fernColorScheme(dark: Boolean) = dynamicColorScheme(seedColor = fernSeed, isDark = dark)
@@ -39,8 +39,8 @@ fun FerngeistTheme(
     val syntaxColors = remember(colorScheme) { syntaxColorsFor(colorScheme) }
 
     CompositionLocalProvider(
-        localGitSemanticColors provides gitSemanticColors,
-        localSyntaxColors provides syntaxColors,
+        LocalGitSemanticColors provides gitSemanticColors,
+        LocalSyntaxColors provides syntaxColors,
     ) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,

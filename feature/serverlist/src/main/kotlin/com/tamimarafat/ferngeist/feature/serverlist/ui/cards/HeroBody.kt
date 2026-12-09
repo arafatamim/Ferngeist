@@ -4,7 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,7 +28,7 @@ internal fun HeroBody(
     modifier: Modifier = Modifier,
 ) {
     var promoted by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { promoted = true }
+    SideEffect(Unit) { promoted = true }
     val progress by animateFloatAsState(
         targetValue = if (promoted) 1f else 0f,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),

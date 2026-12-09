@@ -21,8 +21,8 @@ class FileChipsTest {
     fun `source and html links chip, media and documents do not`() {
         var chips: InlineChips? = null
         compose.setContent {
-            CompositionLocalProvider(localFileOpener provides { _, _ -> }, localWorkspaceRoot provides "/home/u/app") {
-                chips = rememberFileChips(emptySet(), isStreaming = false)
+            CompositionLocalProvider(LocalWorkspaceRoot provides "/home/u/app") {
+                chips = rememberFileChips(emptySet(), isStreaming = false, fileOpener = { _, _ -> })
             }
         }
         val links = listOf("src/A.kt", "report/index.html", "out/clip.mp4", "docs/a.pdf")

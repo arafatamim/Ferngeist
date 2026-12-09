@@ -113,8 +113,8 @@ fun BoxScope.EdgeFade(
     EdgeFadeBands(
         scrollState.canScrollBackward,
         scrollState.canScrollForward,
-        bands.start,
-        bands.end,
+        { bands.start.value },
+        { bands.end.value },
         fadeColor,
         orientation,
     )
@@ -133,8 +133,8 @@ fun BoxScope.EdgeFade(
     EdgeFadeBands(
         listState.canScrollBackward,
         listState.canScrollForward,
-        bands.start,
-        bands.end,
+        { bands.start.value },
+        { bands.end.value },
         fadeColor,
         orientation,
     )
@@ -296,8 +296,8 @@ private fun rememberLazyBands(
 private fun BoxScope.EdgeFadeBands(
     canScrollBackward: Boolean,
     canScrollForward: Boolean,
-    startBand: State<Float>,
-    endBand: State<Float>,
+    startBand: () -> Float,
+    endBand: () -> Float,
     fadeColor: Color,
     orientation: Orientation,
 ) {
@@ -328,19 +328,19 @@ private fun BoxScope.EdgeFadeBands(
 /** One overlay band, stretched across the content and [bandPx] deep from [edge]. */
 @Composable
 private fun BoxScope.EdgeFadeBand(
-    bandPx: State<Float>,
+    bandPx: () -> Float,
     bandAlpha: Float,
     brush: Brush,
     orientation: Orientation,
     edge: Alignment,
 ) {
-    val band by bandPx
     // matchParentSize, not fillMax*: the band must cover the content's measured cross size, and
     // filling the parent's constraint instead would inflate a wrap-content Box.
     Box(Modifier.matchParentSize().graphicsLayer { alpha = bandAlpha }) {
         Box(
             modifier =
                 with(LocalDensity.current) {
+                    val band = bandPx()
                     when (orientation) {
                         Orientation.Vertical -> Modifier.fillMaxWidth().height(band.toDp())
                         Orientation.Horizontal -> Modifier.fillMaxHeight().width(band.toDp())

@@ -19,8 +19,8 @@ import com.adamglin.compose.markdown.core.api.MarkdownEngine
 import com.adamglin.compose.markdown.core.dialect.MarkdownDialect
 import com.tamimarafat.ferngeist.core.model.artifact.ChatArtifactStat
 import com.tamimarafat.ferngeist.feature.chat.MarkdownRenderedDocument
+import com.tamimarafat.ferngeist.feature.chat.ui.LocalWorkspaceRoot
 import com.tamimarafat.ferngeist.feature.chat.ui.RenderedMarkdown
-import com.tamimarafat.ferngeist.feature.chat.ui.localWorkspaceRoot
 import java.io.IOException
 
 private val previewHost =
@@ -45,8 +45,7 @@ private fun PreviewSurface(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
         Surface {
             CompositionLocalProvider(
-                localArtifactHost provides previewHost,
-                localWorkspaceRoot provides "/home/u/app",
+                LocalWorkspaceRoot provides "/home/u/app",
                 content = content,
             )
         }
@@ -59,7 +58,15 @@ private fun TranscriptExcerpt() {
         MarkdownEngine(MarkdownDialect.GfmCompat)
             .append(TRANSCRIPT)
             .snapshot.document.blocks
-    RenderedMarkdown(TRANSCRIPT, MarkdownRenderedDocument(blocks), Modifier.padding(16.dp))
+    RenderedMarkdown(
+        text = TRANSCRIPT,
+        document = MarkdownRenderedDocument(blocks),
+        modifier = Modifier.padding(16.dp),
+        artifactHost = previewHost,
+        transcriptImages = null,
+        quoteSelection = null,
+        inlineChips = null,
+    )
 }
 
 @Preview(name = "Transcript", widthDp = 400)
@@ -79,7 +86,15 @@ internal fun AttachmentNarrowPreview() =
             MarkdownEngine(MarkdownDialect.GfmCompat)
                 .append(markdown)
                 .snapshot.document.blocks
-        RenderedMarkdown(markdown, MarkdownRenderedDocument(blocks), Modifier.padding(8.dp))
+        RenderedMarkdown(
+            text = markdown,
+            document = MarkdownRenderedDocument(blocks),
+            modifier = Modifier.padding(8.dp),
+            artifactHost = previewHost,
+            transcriptImages = null,
+            quoteSelection = null,
+            inlineChips = null,
+        )
     }
 
 @Preview(name = "Card states", widthDp = 440)
@@ -88,8 +103,35 @@ internal fun AttachmentCardStatesPreview() =
     PreviewSurface {
         Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val card = Modifier.size(128.dp)
-            AttachmentCard("/tmp/clip.mp4", "clip.mp4", "12 MB", loading = false, failed = false, {}, {}, card)
-            AttachmentCard("/tmp/report.pdf", "report.pdf", "840 kB", loading = true, failed = false, {}, {}, card)
-            AttachmentCard("/tmp/gone.zip", "gone.zip", null, loading = false, failed = true, {}, {}, card)
+            AttachmentCard(
+                path = "/tmp/clip.mp4",
+                label = "clip.mp4",
+                size = "12 MB",
+                loading = false,
+                failed = false,
+                modifier = card,
+                onOpen = {},
+                onDownload = {},
+            )
+            AttachmentCard(
+                path = "/tmp/report.pdf",
+                label = "report.pdf",
+                size = "840 kB",
+                loading = true,
+                failed = false,
+                modifier = card,
+                onOpen = {},
+                onDownload = {},
+            )
+            AttachmentCard(
+                path = "/tmp/gone.zip",
+                label = "gone.zip",
+                size = null,
+                loading = false,
+                failed = true,
+                modifier = card,
+                onOpen = {},
+                onDownload = {},
+            )
         }
     }

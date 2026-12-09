@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
@@ -19,6 +20,7 @@ import com.tamimarafat.ferngeist.core.common.R
 @Composable
 fun RecentlyActiveHint(
     updatedAt: Long?,
+    modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     val owner = LocalLifecycleOwner.current
@@ -36,6 +38,7 @@ fun RecentlyActiveHint(
     if (recent) {
         Text(
             text = stringResource(R.string.common_recently_active),
+            modifier = modifier,
             style = MaterialTheme.typography.labelSmall,
             color = color,
         )

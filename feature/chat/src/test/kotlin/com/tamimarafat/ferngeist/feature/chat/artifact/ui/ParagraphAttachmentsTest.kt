@@ -28,10 +28,10 @@ import com.tamimarafat.ferngeist.core.model.artifact.ChatArtifactStat
 import com.tamimarafat.ferngeist.core.model.text
 import com.tamimarafat.ferngeist.feature.chat.MarkdownRenderedDocument
 import com.tamimarafat.ferngeist.feature.chat.markdown.image.MAX_IMAGE_BYTES
+import com.tamimarafat.ferngeist.feature.chat.ui.LocalWorkspaceFiles
+import com.tamimarafat.ferngeist.feature.chat.ui.LocalWorkspaceRoot
 import com.tamimarafat.ferngeist.feature.chat.ui.MessageBubble
 import com.tamimarafat.ferngeist.feature.chat.ui.RenderedMarkdown
-import com.tamimarafat.ferngeist.feature.chat.ui.localWorkspaceFiles
-import com.tamimarafat.ferngeist.feature.chat.ui.localWorkspaceRoot
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentMap
 import org.junit.Assert.assertEquals
@@ -236,11 +236,25 @@ class ParagraphAttachmentsTest {
                         segment.id to MarkdownRenderedDocument(blocks)
                     }
             CompositionLocalProvider(
-                localArtifactHost provides host,
-                localWorkspaceRoot provides "/home/u/app",
-                localWorkspaceFiles provides workspace,
+                LocalWorkspaceRoot provides "/home/u/app",
+                LocalWorkspaceFiles provides workspace,
             ) {
-                MessageBubble(snapshot, documents.toPersistentMap(), false, null, {}, {}, Modifier.width(400.dp))
+                MessageBubble(
+                    message = snapshot,
+                    markdownDocuments = documents.toPersistentMap(),
+                    showStreamingIndicator = false,
+                    turnSegments = null,
+                    onThoughtClick = {},
+                    onToolCallClick = {},
+                    modifier = Modifier.width(400.dp),
+                    artifactHost = host,
+                    audioPlaybackController = null,
+                    blobCache = null,
+                    transcriptImages = null,
+                    quoteSelection = null,
+                    fileOpener = null,
+                    activeRails = null,
+                )
             }
         }
     }
@@ -254,8 +268,16 @@ class ParagraphAttachmentsTest {
                 .append(markdown)
                 .snapshot.document.blocks
         compose.setContent {
-            CompositionLocalProvider(localArtifactHost provides host, localWorkspaceRoot provides "/home/u/app") {
-                RenderedMarkdown(markdown, MarkdownRenderedDocument(blocks), Modifier.width(width.dp))
+            CompositionLocalProvider(LocalWorkspaceRoot provides "/home/u/app") {
+                RenderedMarkdown(
+                    text = markdown,
+                    document = MarkdownRenderedDocument(blocks),
+                    modifier = Modifier.width(width.dp),
+                    artifactHost = host,
+                    transcriptImages = null,
+                    quoteSelection = null,
+                    inlineChips = null,
+                )
             }
         }
     }

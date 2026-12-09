@@ -35,6 +35,7 @@ subprojects {
 fun Project.configureKtlintAndDetekt() {
     apply(plugin = "org.jlleitschuh.gradle.ktlint")
     apply(plugin = "dev.detekt")
+    dependencies.add("detektPlugins", libs.compose.rules.detekt)
 
     configure<KtlintExtension> {
         android.set(true)

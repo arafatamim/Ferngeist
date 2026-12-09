@@ -47,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -84,7 +85,7 @@ internal fun NewWorktreeSheet(
     initialBase: String,
     error: String?,
     creating: Boolean,
-    onFormChanged: () -> Unit,
+    onFormChange: () -> Unit,
     onCreate: (repo: String, base: String?, branch: String?) -> Unit,
     loadRefs: suspend (String) -> GatewayGitRefs,
     onDismiss: () -> Unit,
@@ -95,7 +96,8 @@ internal fun NewWorktreeSheet(
     var base by rememberSaveable { mutableStateOf(initialBase) }
     var customBase by rememberSaveable { mutableStateOf(false) }
     var refs by remember { mutableStateOf(GatewayGitRefs()) }
-    LaunchedEffect(repo) { refs = loadRefs(repo) }
+    val currentLoadRefs by rememberUpdatedState(loadRefs)
+    LaunchedEffect(repo) { refs = currentLoadRefs(repo) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
@@ -131,7 +133,7 @@ internal fun NewWorktreeSheet(
                 value = branch,
                 onValueChange = {
                     branch = it
-                    onFormChanged()
+                    onFormChange()
                 },
                 singleLine = true,
                 isError = error != null,
@@ -142,7 +144,7 @@ internal fun NewWorktreeSheet(
                     IconButton(
                         onClick = {
                             branch = newWorktreeBranchName()
-                            onFormChanged()
+                            onFormChange()
                         },
                         modifier = Modifier.handCursor(),
                     ) {
@@ -168,7 +170,7 @@ internal fun NewWorktreeSheet(
                     custom = customBase,
                     onBaseChange = {
                         base = it
-                        onFormChanged()
+                        onFormChange()
                     },
                     onCustomChange = { customBase = it },
                 )

@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -45,6 +46,7 @@ import com.tamimarafat.ferngeist.feature.chat.SwitcherUiState
 import com.tamimarafat.ferngeist.feature.chat.badgeStatus
 import com.tamimarafat.ferngeist.feature.chat.commandRecentsKey
 import com.tamimarafat.ferngeist.feature.chat.configOptionRecentsKey
+import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.ComposerSuggestionState
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.MAX_COMPOSER_SUGGESTIONS
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.commandSuggestions
@@ -72,6 +74,8 @@ internal fun BoxScope.ChatComposerHost(
     onSwitchSession: OnSwitchSession,
     onSwitcherClick: () -> Unit,
     dropTargetActive: Boolean,
+    audioPlaybackController: AudioPlaybackController?,
+    quoteSelection: ((String) -> Unit)?,
 ) {
     val switcherHintSeen by viewModel.switcherHintSeen.collectAsStateWithLifecycle()
     val callbacks =
@@ -97,7 +101,7 @@ internal fun BoxScope.ChatComposerHost(
                     switcherDrag.onDragStart()
                 },
                 onDragDelta = switcherDrag.onDragDelta,
-                onDragStopped = switcherDrag.onDragStopped,
+                onDragStop = switcherDrag.onDragStop,
                 onDragCancel = switcherDrag.onDragCancel,
             )
         } else {
@@ -108,7 +112,7 @@ internal fun BoxScope.ChatComposerHost(
     var queueHeightPx by remember { mutableIntStateOf(0) }
     // Keep the spacer steady when reading history so resizing the FAB can't move the jump threshold.
     val transcriptBarHeightPx = with(LocalDensity.current) { maxOf(barHeightPx, mediumComposerFabSize.roundToPx()) }
-    LaunchedEffect(transcriptBarHeightPx, queueHeightPx) {
+    SideEffect(transcriptBarHeightPx, queueHeightPx) {
         screenState.mutations.composerContentHeightPx.value = transcriptBarHeightPx + queueHeightPx
     }
     // The bar's height eased with the same spring as the panel's bounds, for the queue above to follow.
@@ -140,6 +144,8 @@ internal fun BoxScope.ChatComposerHost(
                     onForceSendMessage = { viewModel.dispatch(ChatIntent.ForceSendMessage(it)) },
                     onRemoveMessage = { viewModel.dispatch(ChatIntent.RemoveQueuedMessage(it)) },
                     onRestingHeight = { queueHeightPx = it },
+                    audioPlaybackController = audioPlaybackController,
+                    quoteSelection = quoteSelection,
                 )
                 Box(
                     Modifier.easeHeight(
@@ -157,10 +163,10 @@ internal fun BoxScope.ChatComposerHost(
                         switcherDrag = switcherDrag,
                         onSwitcherClick = onSwitcherClick,
                         dropTargetActive = dropTargetActive,
-                        onBarHeightChanged = { barHeightPx = it },
+                        onBarHeightChange = { barHeightPx = it },
                         dragDistance = dragDistance,
                         sharedTransitionScope = this@SharedTransitionLayout,
-                        modifier = composerDragModifier,
+                        composerModifier = composerDragModifier,
                     )
                 }
             }
@@ -197,11 +203,11 @@ private fun ChatComposerRow(
     switcherDrag: SwitcherDragHandlers,
     onSwitcherClick: () -> Unit,
     dropTargetActive: Boolean,
-    onBarHeightChanged: (Int) -> Unit,
+    onBarHeightChange: (Int) -> Unit,
     dragDistance: MutableFloatState,
     sharedTransitionScope: SharedTransitionScope,
     // Applied to the composer bar, not the row: it carries the switcher drag.
-    modifier: Modifier = Modifier,
+    composerModifier: Modifier = Modifier,
 ) {
     val serverId = screenState.state.serverId
     val recentCommandNames by remember(serverId, viewModel.recentSelectionStore) {
@@ -257,11 +263,11 @@ private fun ChatComposerRow(
                         transformStarted &&
                         !sharedTransitionScope.isTransitionActive,
                 hintSeen = switcherHintSeen,
-                onHintSeen = { viewModel.dispatch(ChatIntent.MarkSwitcherHintSeen) },
+                onHintSee = { viewModel.dispatch(ChatIntent.MarkSwitcherHintSeen) },
                 onClick = onSwitcherClick,
                 onDragStart = switcherDrag.onDragStart,
                 onDragDelta = switcherDrag.onDragDelta,
-                onDragStopped = switcherDrag.onDragStopped,
+                onDragStop = switcherDrag.onDragStop,
                 onDragCancel = switcherDrag.onDragCancel,
             )
         }
@@ -272,7 +278,7 @@ private fun ChatComposerRow(
             // clamps to the whole row on a narrow window, leaving the switcher a zero-width
             // sliver. `fill = false` keeps the pill hugging its actions instead of stretching
             // to the share.
-            modifier = modifier.weight(1f, fill = false),
+            modifier = composerModifier.weight(1f, fill = false),
             state = screenState.state,
             toolbarConfigOptions = screenState.derived.toolbarConfigOptions,
             recentModelValues = recentModelValues,
@@ -280,7 +286,7 @@ private fun ChatComposerRow(
             onModeChange = { screenState.mutations.composerMode.value = it },
             messageText = screenState.mutations.messageText,
             mentionState = mentionState,
-            onMentionSelected = { path, start -> selectComposerSuggestion(screenState, viewModel, path, start) },
+            onMentionSelect = { path, start -> selectComposerSuggestion(screenState, viewModel, path, start) },
             inputAlpha = { screenState.derived.inputAlphaState.value },
             buttonsAlpha = { screenState.derived.buttonsAlphaState.value },
             showModeButton = screenState.derived.showModeButton,
@@ -298,8 +304,8 @@ private fun ChatComposerRow(
                     if (!mutations.showCommandsDialog.value) mutations.focusRequester.requestFocus()
                 }
             },
-            onFocusCleared = { focusManager.clearFocus() },
-            onHeightChanged = onBarHeightChanged,
+            onFocusClear = { focusManager.clearFocus() },
+            onHeightChange = onBarHeightChange,
             dragDistance = dragDistance,
             onSend = screenState.actions.sendMessage,
             onCancelStreaming = callbacks.onCancelStreaming,
@@ -311,15 +317,15 @@ private fun ChatComposerRow(
             onJumpToBottom = callbacks.onJumpToBottom,
             canSendImages = screenState.state.canSendImages,
             selectedImages = screenState.mutations.selectedImages.value,
-            onImagesChanged = { screenState.mutations.selectedImages.value = it },
+            onImagesChange = { screenState.mutations.selectedImages.value = it },
             canSendFiles = screenState.state.supportsEmbeddedContext,
             selectedFiles = screenState.mutations.selectedFiles.value,
-            onFilesChanged = { screenState.mutations.selectedFiles.value = it },
+            onFilesChange = { screenState.mutations.selectedFiles.value = it },
             canSendAudio = screenState.state.canSendAudio,
             selectedAudios = screenState.mutations.selectedAudios.value,
-            onAudiosChanged = { screenState.mutations.selectedAudios.value = it },
+            onAudiosChange = { screenState.mutations.selectedAudios.value = it },
             selectedResourceLinks = screenState.mutations.selectedResourceLinks.value,
-            onResourceLinksChanged = { screenState.mutations.selectedResourceLinks.value = it },
+            onResourceLinksChange = { screenState.mutations.selectedResourceLinks.value = it },
             attachmentPickers = screenState.actions.attachmentPickers,
             dropTargetActive = dropTargetActive,
             onAttachUris = screenState.actions.attachUris,

@@ -9,6 +9,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,6 +37,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,7 +83,7 @@ internal const val MAX_PREVIEW_ASPECT = 2f
  * reads as the same colour. A tinted card would either vanish into the container or fight it; paper
  * keeps the card a card in every delivery state, including the error container of a FAILED prompt.
  */
-internal val localAttachmentSurface = staticCompositionLocalOf<Color?> { null }
+internal val LocalAttachmentSurface = staticCompositionLocalOf<Color?> { null }
 
 /**
  * An attachment's card surface for the blocks that draw their own container: the bubble's paper
@@ -93,7 +95,7 @@ internal fun AttachmentSurface(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val bubble = localAttachmentSurface.current
+    val bubble = LocalAttachmentSurface.current
     Surface(
         shape = shape,
         color = bubble ?: MaterialTheme.colorScheme.surfaceVariant,
@@ -114,10 +116,11 @@ internal fun AttachmentSurface(
  * card's preview width, where the text beside it would otherwise be squeezed to nothing.
  */
 @Composable
+@ReadOnlyComposable
 internal fun attachmentCardModifier(aspect: Float?): Modifier {
     if (aspect == null) return Modifier.widthIn(max = attachmentCardSize).fillMaxWidth().aspectRatio(1f)
     val clamped = aspect.coerceIn(MIN_PREVIEW_ASPECT, MAX_PREVIEW_ASPECT)
-    return if (localAttachmentSurface.current != null) {
+    return if (LocalAttachmentSurface.current != null) {
         Modifier.fillMaxWidth().aspectRatio(clamped)
     } else {
         Modifier.widthIn(max = attachmentPreviewWidth).fillMaxWidth().aspectRatio(clamped)
@@ -140,9 +143,9 @@ internal fun AttachmentCard(
     size: String?,
     loading: Boolean,
     failed: Boolean,
+    modifier: Modifier = Modifier,
     onOpen: (() -> Unit)? = null,
     onDownload: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
     failureMessage: String? = null,
     preview: ImageBitmap? = null,
     badge: (@Composable () -> Unit)? = null,
@@ -172,10 +175,9 @@ internal fun AttachmentCard(
 }
 
 /** The card's surface, its gestures and its download menu; [problem] replaces its state line. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun AttachmentCardBody(
-    modifier: Modifier,
     baseShape: CornerBasedShape,
     container: Color,
     content: Color,
@@ -190,6 +192,7 @@ private fun AttachmentCardBody(
     onClickLabel: String?,
     onDownload: (() -> Unit)?,
     badge: (@Composable () -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
     // The card sits in the message's selection container, where its text would be selectable
@@ -204,17 +207,30 @@ private fun AttachmentCardBody(
                 color = container,
                 contentColor = content,
                 modifier =
-                    Modifier.fillMaxSize().cardGestures(
-                        shape = shape,
-                        interactionSource = interactionSource,
-                        label = label,
-                        state = problem ?: size,
-                        download = downloadLabel.takeIf { onDownload != null },
-                        onOpen = onOpen,
-                        onClickLabel = onClickLabel,
-                        onLongPress = if (onDownload != null) ({ menu = true }) else null,
-                        onDownload = onDownload,
-                    ),
+                    Modifier
+                        .fillMaxSize()
+                        .clip(shape)
+                        .combinedClickable(
+                            enabled = onOpen != null,
+                            interactionSource = interactionSource,
+                            indication = ripple(),
+                            onClickLabel = onClickLabel,
+                            onClick = onOpen ?: {},
+                            onLongClick = if (onDownload != null) ({ menu = true }) else null,
+                            onLongClickLabel = downloadLabel.takeIf { onDownload != null },
+                        ).semantics(mergeDescendants = true) {
+                            contentDescription = label
+                            (problem ?: size)?.let { stateDescription = it }
+                            if (onDownload != null) {
+                                customActions =
+                                    listOf(
+                                        CustomAccessibilityAction(downloadLabel) {
+                                            onDownload()
+                                            true
+                                        },
+                                    )
+                            }
+                        },
             ) {
                 CardContent(path, label, size, loading, problem, preview, badge)
             }
@@ -239,9 +255,10 @@ private fun AttachmentCardBody(
  * one container, or a broken attachment punches a hole in it.
  */
 @Composable
+@ReadOnlyComposable
 private fun resolvedAttachmentColours(failed: Boolean): Pair<Color, Color> {
     val colors = MaterialTheme.colorScheme
-    val bubble = localAttachmentSurface.current
+    val bubble = LocalAttachmentSurface.current
     return when {
         failed && bubble == null -> Pair(colors.errorContainer, colors.onErrorContainer)
         bubble != null -> Pair(bubble, colors.onSurface)
@@ -269,46 +286,6 @@ private fun DownloadMenu(
         }
     }
 }
-
-/**
- * Tap, long press and the shared press morph, clipped to [shape], with one accessible node
- * named [label], described by [state] when set, offering [download] as an action.
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun Modifier.cardGestures(
-    shape: Shape,
-    interactionSource: MutableInteractionSource,
-    label: String,
-    state: String?,
-    download: String?,
-    onOpen: (() -> Unit)?,
-    onClickLabel: String?,
-    onLongPress: (() -> Unit)?,
-    onDownload: (() -> Unit)?,
-): Modifier =
-    clip(shape)
-        .combinedClickable(
-            enabled = onOpen != null,
-            interactionSource = interactionSource,
-            indication = ripple(),
-            onClickLabel = onClickLabel,
-            onClick = onOpen ?: {},
-            onLongClick = onLongPress,
-            onLongClickLabel = download,
-        ).semantics(mergeDescendants = true) {
-            contentDescription = label
-            state?.let { stateDescription = it }
-            if (download != null && onDownload != null) {
-                customActions =
-                    listOf(
-                        CustomAccessibilityAction(download) {
-                            onDownload()
-                            true
-                        },
-                    )
-            }
-        }
 
 /** The image face while a [preview] is in hand and the file is readable, otherwise the badge face. */
 @Composable
@@ -355,7 +332,7 @@ private fun PreviewFace(
     loading: Boolean,
 ) {
     val colors = MaterialTheme.colorScheme
-    val scrim = localAttachmentSurface.current ?: colors.surfaceContainerHigh
+    val scrim = LocalAttachmentSurface.current ?: colors.surfaceContainerHigh
     Box {
         Image(preview, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         Column(
@@ -380,7 +357,7 @@ private fun PreviewFace(
 
 /** The name above its extension and [size], or above [problem] when the file could not be read. */
 @Composable
-private fun CardLabels(
+private fun ColumnScope.CardLabels(
     label: String,
     size: String?,
     problem: String?,
@@ -390,7 +367,7 @@ private fun CardLabels(
     val secondary =
         when {
             problem == null -> MaterialTheme.colorScheme.onSurfaceVariant
-            localAttachmentSurface.current != null -> MaterialTheme.colorScheme.error
+            LocalAttachmentSurface.current != null -> MaterialTheme.colorScheme.error
             else -> LocalContentColor.current
         }
     Text(

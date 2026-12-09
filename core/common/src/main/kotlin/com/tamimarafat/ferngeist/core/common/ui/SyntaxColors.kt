@@ -56,7 +56,7 @@ fun syntaxColorsFor(scheme: ColorScheme): SyntaxColors =
     )
 
 /**
- * Fixed fallback palette: [localSyntaxColors]'s default for previews and tests. The app provides
+ * Fixed fallback palette: [LocalSyntaxColors]'s default for previews and tests. The app provides
  * the dynamic-derived palette from [syntaxColorsFor] instead.
  */
 val lightSyntaxColors =
@@ -79,4 +79,4 @@ val lightSyntaxColors =
         markup = Color(0xFF24292F),
     )
 
-val localSyntaxColors = staticCompositionLocalOf { lightSyntaxColors }
+val LocalSyntaxColors = staticCompositionLocalOf { lightSyntaxColors }

@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -211,6 +212,7 @@ private fun QuotaWindowRow(
 }
 
 @Composable
+@ReadOnlyComposable
 private fun paceLabel(
     used: Float,
     pace: Float,

@@ -11,10 +11,12 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
 import com.agentclientprotocol.annotations.UnstableApi
@@ -250,8 +252,10 @@ internal fun SessionListEventEffects(
     openCreateSessionDialogOnLaunch: Boolean,
     onNavigateToChat: (String, String, Long?, String?) -> Unit,
 ) {
+    val currentOnNavigateToChat by rememberUpdatedState(onNavigateToChat)
+
     // Restore the preferred method when the server supplies the latest saved auth values.
-    LaunchedEffect(
+    SideEffect(
         pendingAuthentication?.serverId,
         pendingAuthentication?.pendingAction,
         pendingAuthentication?.persistedEnvValues,
@@ -267,7 +271,7 @@ internal fun SessionListEventEffects(
                     // A worktree create leaves its sheet open until its chat is ready.
                     state.project.showCwdDialog.value = false
                     state.worktree.showWorktreeSheet.value = false
-                    onNavigateToChat(
+                    currentOnNavigateToChat(
                         event.sessionId,
                         event.cwd,
                         event.updatedAt,
@@ -282,7 +286,7 @@ internal fun SessionListEventEffects(
         }
     }
 
-    LaunchedEffect(openCreateSessionDialogOnLaunch) {
+    SideEffect(openCreateSessionDialogOnLaunch) {
         if (openCreateSessionDialogOnLaunch && !hasConsumedLaunchCreate.value) {
             hasConsumedLaunchCreate.value = true
             if (state.project.currentCwd.isNullOrBlank()) {

@@ -23,6 +23,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Shape
@@ -45,25 +46,31 @@ public object LoadingIndicatorDefaults {
 
     /** A [LoadingIndicator] default container [Shape]. */
     public val containerShape: Shape
-        @Composable get() = CircleShape
+        get() = CircleShape
 
     /**
      * A [LoadingIndicator] default active indicator [Color] when using an uncontained
      * [LoadingIndicator].
      */
     public val indicatorColor: Color
-        @Composable get() = MaterialTheme.colorScheme.primary
+        @Composable
+        @ReadOnlyComposable
+        get() = MaterialTheme.colorScheme.primary
 
     /**
      * A [LoadingIndicator] default active indicator [Color] when using a
      * [ContainedLoadingIndicator].
      */
     public val containedIndicatorColor: Color
-        @Composable get() = MaterialTheme.colorScheme.onPrimaryContainer
+        @Composable
+        @ReadOnlyComposable
+        get() = MaterialTheme.colorScheme.onPrimaryContainer
 
     /** A [LoadingIndicator] default container [Color] when using a [ContainedLoadingIndicator]. */
     public val containedContainerColor: Color
-        @Composable get() = MaterialTheme.colorScheme.primaryContainer
+        @Composable
+        @ReadOnlyComposable
+        get() = MaterialTheme.colorScheme.primaryContainer
 
     /**
      * The sequence of [RoundedPolygon]s that the indeterminate [LoadingIndicator] will morph

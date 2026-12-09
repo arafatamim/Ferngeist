@@ -25,9 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -41,11 +39,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tamimarafat.ferngeist.core.common.blob.BlobCache
 import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.feature.chat.ChatState
 import com.tamimarafat.ferngeist.feature.chat.R
+import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactHost
+import com.tamimarafat.ferngeist.feature.chat.markdown.image.TranscriptImageLoader
 import com.tamimarafat.ferngeist.feature.chat.ui.ChatEmptyHero
-import com.tamimarafat.ferngeist.feature.chat.ui.localActiveRails
+import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
 import com.tamimarafat.ferngeist.feature.chat.ui.scroll.BOTTOM_SPACER_KEY
 import com.tamimarafat.ferngeist.feature.chat.ui.scroll.ChatScrollHandle
 import com.tamimarafat.ferngeist.feature.chat.ui.scroll.RunwaySpacer
@@ -60,9 +61,15 @@ internal fun ChatMessageList(
     appBarScrollConnection: NestedScrollConnection,
     renderedLastMessageId: String?,
     listTopPadding: Dp,
-    listBottomPadding: State<Dp>,
+    listBottomPadding: () -> Dp,
     onThoughtClick: (String) -> Unit,
     onToolCallClick: (String) -> Unit,
+    artifactHost: ArtifactHost?,
+    audioPlaybackController: AudioPlaybackController?,
+    blobCache: BlobCache,
+    transcriptImages: TranscriptImageLoader?,
+    quoteSelection: ((String) -> Unit)?,
+    fileOpener: ((List<String>, Int?) -> Unit)?,
     onRetryMessage: ((String) -> Unit)? = null,
 ) {
     val listState = scroll.listState
@@ -76,50 +83,55 @@ internal fun ChatMessageList(
     SideEffect { scroll.rows = rows }
     val promptHeights = remember { mutableStateMapOf<String, Int>() }
     val fadePx = with(LocalDensity.current) { pinnedPromptFadeDistance.roundToPx() }
-    val runway = rememberRunway(scroll, windowed, itemKey, listBottomPadding.value)
+    val runway = rememberRunway(scroll, windowed, itemKey, listBottomPadding())
     val workingTree = state.git.turnWorkingTree()
 
     Box(modifier = Modifier.fillMaxSize()) {
-        CompositionLocalProvider(localActiveRails provides scroll.activeRails) {
-            LazyColumn(
-                state = listState,
-                modifier =
-                    Modifier
-                        .widthIn(max = 720.dp)
-                        .align(Alignment.TopCenter)
-                        .nestedScroll(scroll.userScrollDetector)
-                        // The app bar is driven by this list alone. Attaching the app bar's
-                        // connection at the Scaffold instead would also capture the scroll of any
-                        // other Scaffold descendant — notably the composer's text field, which
-                        // floats over this list as a sibling — and collapse the bar instead of
-                        // scrolling the text.
-                        .nestedScroll(appBarScrollConnection),
-                contentPadding = PaddingValues(start = 16.dp, top = contentTop, end = 16.dp, bottom = 0.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                leadingItems(rows, window.loadOlder)
-                // A turn runs that the reply does not show (a gateway turn, or one a drop left
-                // unresolved): its tail reads live, never closed.
-                val turnUnshown = state.turnRunning && state.messages.lastOrNull()?.isStreaming != true
-                // Every row is a turn, so any slot reuses any other; replies keep their remembered state by id.
-                items(items = rows.turns, key = { itemKey(it.first) }, contentType = { "turn" }) { turn ->
-                    val key = itemKey(turn.first)
-                    val isLast = turn.last.id == renderedLastMessageId
-                    TurnItem(
-                        turn = turn,
-                        isLast = isLast,
-                        awaitingHydration = isLast && (state.awaitingHydration || turnUnshown),
-                        markdownDocuments = state.markdownDocuments,
-                        workingTree = if (isLast) workingTree else emptyList(),
-                        runway = runway.of(key, scroll.following),
-                        onPromptHeight = { promptHeights[key] = it },
-                        onThoughtClick = onThoughtClick,
-                        onToolCallClick = onToolCallClick,
-                        onRetryMessage = onRetryMessage,
-                    )
-                }
-                item(key = BOTTOM_SPACER_KEY) { RunwaySpacer(runway) }
+        LazyColumn(
+            state = listState,
+            modifier =
+                Modifier
+                    .widthIn(max = 720.dp)
+                    .align(Alignment.TopCenter)
+                    .nestedScroll(scroll.userScrollDetector)
+                    // The app bar is driven by this list alone. Attaching the app bar's
+                    // connection at the Scaffold instead would also capture the scroll of any
+                    // other Scaffold descendant — notably the composer's text field, which
+                    // floats over this list as a sibling — and collapse the bar instead of
+                    // scrolling the text.
+                    .nestedScroll(appBarScrollConnection),
+            contentPadding = PaddingValues(start = 16.dp, top = contentTop, end = 16.dp, bottom = 0.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            leadingItems(rows, window.loadOlder)
+            // A turn runs that the reply does not show (a gateway turn, or one a drop left
+            // unresolved): its tail reads live, never closed.
+            val turnUnshown = state.turnRunning && state.messages.lastOrNull()?.isStreaming != true
+            // Every row is a turn, so any slot reuses any other; replies keep their remembered state by id.
+            items(items = rows.turns, key = { itemKey(it.first) }, contentType = { "turn" }) { turn ->
+                val key = itemKey(turn.first)
+                val isLast = turn.last.id == renderedLastMessageId
+                TurnItem(
+                    turn = turn,
+                    isLast = isLast,
+                    awaitingHydration = isLast && (state.awaitingHydration || turnUnshown),
+                    markdownDocuments = state.markdownDocuments,
+                    workingTree = if (isLast) workingTree else emptyList(),
+                    runway = runway.of(key, scroll.following),
+                    onPromptHeight = { promptHeights[key] = it },
+                    onThoughtClick = onThoughtClick,
+                    onToolCallClick = onToolCallClick,
+                    onRetryMessage = onRetryMessage,
+                    artifactHost = artifactHost,
+                    audioPlaybackController = audioPlaybackController,
+                    blobCache = blobCache,
+                    transcriptImages = transcriptImages,
+                    quoteSelection = quoteSelection,
+                    fileOpener = fileOpener,
+                    activeRails = scroll.activeRails,
+                )
             }
+            item(key = BOTTOM_SPACER_KEY) { RunwaySpacer(runway) }
         }
         PinnedPromptOverlays(rows, promptHeights, itemKey, scroll, contentTop, fadePx)
         AnimatedVisibility(

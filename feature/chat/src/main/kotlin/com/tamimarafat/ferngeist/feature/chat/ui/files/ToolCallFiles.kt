@@ -1,7 +1,7 @@
 package com.tamimarafat.ferngeist.feature.chat.ui.files
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -12,8 +12,8 @@ import com.agentclientprotocol.model.ToolKind
 import com.tamimarafat.ferngeist.core.git.files.entryFor
 import com.tamimarafat.ferngeist.core.git.ui.fileName
 import com.tamimarafat.ferngeist.core.model.ToolCallDisplay
-import com.tamimarafat.ferngeist.feature.chat.ui.localTurnGitFallback
-import com.tamimarafat.ferngeist.feature.chat.ui.localWorkingTreeChanges
+import com.tamimarafat.ferngeist.feature.chat.ui.LocalTurnGitFallback
+import com.tamimarafat.ferngeist.feature.chat.ui.LocalWorkingTreeChanges
 import com.tamimarafat.ferngeist.feature.chat.ui.revision
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -134,8 +134,8 @@ internal fun ToolCallDisplay.landed(): Boolean = status != ToolCallStatus.FAILED
  */
 @Composable
 internal fun ToolCallDisplay.gitFallbackDiffs(): List<ToolCallContent.Diff> {
-    val tree = localWorkingTreeChanges.current
-    val fallback = localTurnGitFallback.current
+    val tree = LocalWorkingTreeChanges.current
+    val fallback = LocalTurnGitFallback.current
     val wanted =
         remember(this) {
             kind == ToolKind.EDIT &&
@@ -143,7 +143,7 @@ internal fun ToolCallDisplay.gitFallbackDiffs(): List<ToolCallContent.Diff> {
                 diffs().all { it.oldText == null }
         }
     // The status may predate this call, so it is re-read once when the sheet opens.
-    LaunchedEffect(wanted) { if (wanted) fallback.onRefresh() }
+    SideEffect(wanted) { if (wanted) fallback.onRefresh() }
     val entries =
         remember(this, tree, wanted) {
             if (wanted) {
@@ -152,7 +152,7 @@ internal fun ToolCallDisplay.gitFallbackDiffs(): List<ToolCallContent.Diff> {
                 emptyList()
             }
         }
-    LaunchedEffect(entries) {
+    SideEffect(entries) {
         entries.forEach { fallback.onRequest(it.path, it.oldPath, it.revision()) }
     }
     return entries.flatMap { fallback.diffs[it.path].orEmpty() }

@@ -61,8 +61,8 @@ class UserBubbleAttachmentContrastTest {
                 deliveredContainer = MaterialTheme.colorScheme.primaryContainer
                 failedContainer = MaterialTheme.colorScheme.errorContainer
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(16.dp)) {
-                    bubble(MessageDeliveryStatus.SENT, SENT_FILE)
-                    bubble(MessageDeliveryStatus.FAILED, FAILED_FILE)
+                    Bubble(MessageDeliveryStatus.SENT, SENT_FILE)
+                    Bubble(MessageDeliveryStatus.FAILED, FAILED_FILE)
                 }
             }
         }
@@ -84,7 +84,7 @@ class UserBubbleAttachmentContrastTest {
         compose.setContent {
             MaterialExpressiveTheme {
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(16.dp)) {
-                    bubble(MessageDeliveryStatus.SENT, SENT_FILE, audio = AUDIO_CLIP)
+                    Bubble(MessageDeliveryStatus.SENT, SENT_FILE, audio = AUDIO_CLIP)
                 }
             }
         }
@@ -101,7 +101,7 @@ class UserBubbleAttachmentContrastTest {
         compose.setContent {
             MaterialExpressiveTheme {
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(16.dp)) {
-                    bubble(
+                    Bubble(
                         status = MessageDeliveryStatus.SENT,
                         name = SENT_FILE,
                         image = true,
@@ -123,7 +123,7 @@ class UserBubbleAttachmentContrastTest {
     }
 
     @Composable
-    private fun bubble(
+    private fun Bubble(
         status: MessageDeliveryStatus,
         name: String,
         audio: String? = null,
@@ -152,6 +152,9 @@ class UserBubbleAttachmentContrastTest {
                 ),
             onRetryMessage = null,
             onImageClick = {},
+            artifactHost = null,
+            audioPlaybackController = null,
+            quoteSelection = null,
         )
     }
 

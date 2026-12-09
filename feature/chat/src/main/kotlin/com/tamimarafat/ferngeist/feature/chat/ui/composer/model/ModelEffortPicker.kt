@@ -49,6 +49,8 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
@@ -192,7 +194,7 @@ private fun ColumnScope.ModelList(
     var query by remember { mutableStateOf("") }
     val sections = remember(option, recentValues, query) { option.modelMenuSections(query, recentValues) }
     val listState = rememberLazyListState()
-    LaunchedEffect(sections.recent) {
+    SideEffect(sections.recent) {
         // A keyed list otherwise keeps showing its old top row as new recents move above it.
         if (sections.recent.isNotEmpty()) listState.requestScrollToItem(0)
     }
@@ -267,9 +269,13 @@ private fun LazyListScope.providerGroups(
     val expanded = expandedIds == null || group.id in expandedIds
     if (expandedIds != null) {
         item(key = "fold:${group.id}") {
-            FoldHeader(group.label ?: unlabelled.orEmpty(), group.choices.size, expanded, itemMotion()) {
-                if (!expandedIds.remove(group.id)) expandedIds.add(group.id)
-            }
+            FoldHeader(
+                label = group.label ?: unlabelled.orEmpty(),
+                count = group.choices.size,
+                expanded = expanded,
+                onToggle = { if (!expandedIds.remove(group.id)) expandedIds.add(group.id) },
+                modifier = itemMotion(),
+            )
         }
     } else {
         (group.label ?: unlabelled)?.let { sectionLabel(key = "label:${group.id}", text = it) }
@@ -280,6 +286,7 @@ private fun LazyListScope.providerGroups(
 /** Re-ranking and folding move rows: fade what comes and goes, glide what stays. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
+@ReadOnlyComposable
 private fun LazyItemScope.itemMotion(): Modifier {
     val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     return Modifier.animateItem(
@@ -356,8 +363,8 @@ private fun FoldHeader(
     label: String,
     count: Int,
     expanded: Boolean,
-    modifier: Modifier = Modifier,
     onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     // Spec: a disclosure chevron turns on the standard scheme, not the expressive one.
     val rotation by animateFloatAsState(

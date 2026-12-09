@@ -11,7 +11,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -31,8 +31,8 @@ import com.tamimarafat.ferngeist.feature.chat.artifact.reference.label
 import com.tamimarafat.ferngeist.feature.chat.artifact.reference.paragraphArtifacts
 import com.tamimarafat.ferngeist.feature.chat.artifact.reference.presentation
 import com.tamimarafat.ferngeist.feature.chat.artifact.reference.showsPreview
-import com.tamimarafat.ferngeist.feature.chat.ui.localWorkspaceFiles
-import com.tamimarafat.ferngeist.feature.chat.ui.localWorkspaceRoot
+import com.tamimarafat.ferngeist.feature.chat.ui.LocalWorkspaceFiles
+import com.tamimarafat.ferngeist.feature.chat.ui.LocalWorkspaceRoot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -51,8 +51,9 @@ private data class CardSpec(
 internal fun ParagraphAttachments(
     inlines: List<InlineNode>,
     ended: Boolean,
+    artifactHost: ArtifactHost?,
 ) {
-    val host = localArtifactHost.current ?: return
+    val host = artifactHost ?: return
     val cards = rememberParagraphCards(inlines)
     val shown = ended && cards.isNotEmpty()
     // Cards already there when the paragraph composes (history, scrolling back) never animate.
@@ -70,9 +71,9 @@ internal fun ParagraphAttachments(
 internal fun ResourceLinkCards(
     links: List<ChatResourceLink>,
     animate: Boolean,
+    artifactHost: ArtifactHost?,
 ) {
-    val host = localArtifactHost.current
-    if (host == null) {
+    if (artifactHost == null) {
         // No host to read the file from: the link still shows, as the single-link renderer does.
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             links.forEach { link ->
@@ -86,7 +87,7 @@ internal fun ResourceLinkCards(
         return
     }
     val cards = remember(links) { links.map { CardSpec(it.path, it.name, it.size) } }
-    CardRow(cards, host, animate)
+    CardRow(cards, artifactHost, animate)
 }
 
 /**
@@ -95,9 +96,9 @@ internal fun ResourceLinkCards(
  */
 @Composable
 private fun rememberParagraphCards(inlines: List<InlineNode>): List<CardSpec> {
-    val cwd = localWorkspaceRoot.current
-    val workspace = localWorkspaceFiles.current
-    val turn = localTurnPaths.current
+    val cwd = LocalWorkspaceRoot.current
+    val workspace = LocalWorkspaceFiles.current
+    val turn = LocalTurnPaths.current
     return remember(inlines, cwd, workspace, turn) {
         paragraphArtifacts(inlines, cwd, turn, workspace)
             .filter { it.presentation == ArtifactPresentation.CARD }
@@ -149,7 +150,7 @@ private fun Card(
     var loading by remember(path) { mutableStateOf(false) }
     var failed by remember(path) { mutableStateOf(false) }
     // A file the host already reports unreadable shows so before a tap; a later successful open clears it.
-    LaunchedEffect(stat) { if (stat?.error != null) failed = true }
+    SideEffect(stat) { if (stat?.error != null) failed = true }
     val context = LocalContext.current
     // Leaving composition cancels a fetch in flight, and the cache drops its partial bytes.
     val scope = rememberCoroutineScope()

@@ -5,7 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
 import com.tamimarafat.ferngeist.core.model.ChatMessage
@@ -27,7 +29,7 @@ internal fun rememberChatScrollState(
     activelyStreaming: Boolean,
     restoredScrollSnapshot: ChatScrollSnapshot?,
     restoreReady: Boolean,
-    onScrollSnapshotChanged: (ChatScrollSnapshot) -> Unit,
+    onScrollSnapshotChange: (ChatScrollSnapshot) -> Unit,
 ): ChatScrollHandle {
     val handle = remember(sessionId) { ChatScrollHandle(LazyListState()) }
     val listState = handle.listState
@@ -56,8 +58,9 @@ internal fun rememberChatScrollState(
                 .toInt()
         }
     }
+    val currentOnScrollSnapshotChange by rememberUpdatedState(onScrollSnapshotChange)
     LaunchedEffect(handle, renderedMessages) {
-        observePersistence(handle, viewportWidthDp, onScrollSnapshotChanged)
+        observePersistence(handle, viewportWidthDp) { currentOnScrollSnapshotChange(it) }
     }
     LaunchedEffect(handle, restoreReady, restoreKey) {
         if (!restoreReady || !handle.restorePending || renderedMessages.isEmpty()) return@LaunchedEffect
@@ -80,7 +83,7 @@ internal fun rememberChatScrollState(
 private suspend fun observePersistence(
     handle: ChatScrollHandle,
     viewportWidthDp: () -> Int,
-    onScrollSnapshotChanged: (ChatScrollSnapshot) -> Unit,
+    onScrollSnapshotChange: (ChatScrollSnapshot) -> Unit,
 ) {
     val listState = handle.listState
     snapshotFlow {
@@ -100,7 +103,7 @@ private suspend fun observePersistence(
         .collect { observation ->
             observation ?: return@collect
             handle.restoreConsumed = true
-            onScrollSnapshotChanged(observation.copy(savedAt = System.currentTimeMillis()))
+            onScrollSnapshotChange(observation.copy(savedAt = System.currentTimeMillis()))
         }
 }
 

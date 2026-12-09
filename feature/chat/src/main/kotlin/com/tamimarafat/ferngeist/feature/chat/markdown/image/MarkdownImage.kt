@@ -1,6 +1,7 @@
 package com.tamimarafat.ferngeist.feature.chat.markdown.image
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -29,7 +30,7 @@ private val maxImageHeight = 320.dp
  * workspace secrets in its query, and a fetch would hand them to that host.
  */
 @Composable
-internal fun MarkdownImage(
+internal fun ColumnScope.MarkdownImage(
     destination: String,
     alt: String,
     loader: TranscriptImageLoader,

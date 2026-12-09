@@ -60,13 +60,13 @@ import java.text.NumberFormat
 @ExperimentalMaterial3Api
 @Composable
 fun ConnectionStatusPill(
-    modifier: Modifier = Modifier,
     connectionState: ChatConnectionState,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     totalTokens: Long? = null,
     contextWindowTokens: Long? = null,
     costAmount: Double? = null,
     costCurrency: String? = null,
-    onClick: () -> Unit,
 ) {
     val connectionLabel = connectionStateLabel(connectionState)
     val connectionStatusDesc = stringResource(R.string.common_connection_status_desc)

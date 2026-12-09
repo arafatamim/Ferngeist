@@ -14,11 +14,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -70,9 +70,9 @@ internal class AudioPlaybackController(
     private var prepareJob: Job? = null
     private var hasFocus = false
     private var progressJob: Job? = null
-    var positionMs by mutableStateOf(0)
+    var positionMs by mutableIntStateOf(0)
         private set
-    var durationMs by mutableStateOf(0)
+    var durationMs by mutableIntStateOf(0)
         private set
 
     fun isPlaying(audio: ContentBlock.Audio): Boolean = playing == audio
@@ -209,8 +209,6 @@ internal class AudioPlaybackController(
         old?.release()
     }
 }
-
-internal val localAudioPlaybackController = staticCompositionLocalOf<AudioPlaybackController?> { null }
 
 @Composable
 internal fun rememberAudioPlaybackController(

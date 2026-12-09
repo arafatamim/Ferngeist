@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -110,6 +111,7 @@ fun cardTone(
 // Opaque roles pair each card tone with its on-colour; primary stays with the hero.
 val CardTone.containerColor: Color
     @Composable
+    @ReadOnlyComposable
     get() =
         when (this) {
             CardTone.PRIMARY -> MaterialTheme.colorScheme.primaryContainer
@@ -125,12 +127,14 @@ val CardTone.containerColor: Color
  */
 val waveLineColor: Color
     @Composable
+    @ReadOnlyComposable
     get() = LocalContentColor.current.copy(alpha = WAVE_LINE_ALPHA)
 
 private const val WAVE_LINE_ALPHA = 0.45f
 
 val CardTone.contentColor: Color
     @Composable
+    @ReadOnlyComposable
     get() =
         when (this) {
             CardTone.PRIMARY -> MaterialTheme.colorScheme.onPrimaryContainer
@@ -148,6 +152,7 @@ val CardTone.contentColor: Color
  */
 val CardTone.markFillColor: Color
     @Composable
+    @ReadOnlyComposable
     get() =
         when (this) {
             CardTone.PRIMARY -> MaterialTheme.colorScheme.onPrimaryContainer
@@ -160,6 +165,7 @@ val CardTone.markFillColor: Color
 /** The glyph colour paired with [markFillColor]: the tone's container, punched out of the ink. */
 val CardTone.markContentColor: Color
     @Composable
+    @ReadOnlyComposable
     get() =
         when (this) {
             CardTone.PRIMARY -> MaterialTheme.colorScheme.primaryContainer
@@ -214,9 +220,9 @@ fun AgentMark(
     iconUrl: String?,
     size: Dp,
     active: Boolean,
+    modifier: Modifier = Modifier,
     status: TurnStatus = TurnStatus.UNKNOWN,
     tone: CardTone? = null,
-    modifier: Modifier = Modifier,
     fallback: ImageVector = Icons.Default.SmartToy,
     glyphSize: Dp = size / 2,
     contentDescription: String? = null,
@@ -269,9 +275,9 @@ fun AgentMark(
     target: LaunchableTarget,
     size: Dp,
     active: Boolean,
+    modifier: Modifier = Modifier,
     status: TurnStatus = TurnStatus.UNKNOWN,
     tone: CardTone? = null,
-    modifier: Modifier = Modifier,
     fallback: ImageVector = Icons.Default.SmartToy,
     glyphSize: Dp = size / 2,
     contentDescription: String? = null,

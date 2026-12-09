@@ -16,10 +16,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -50,13 +53,14 @@ import kotlinx.coroutines.flow.first
 internal fun DeepLinkEffect(
     navController: NavHostController,
     latestIntent: StateFlow<Intent?>,
-    onIntentConsumed: () -> Unit,
+    onIntentConsume: () -> Unit,
     workspace: WorkspaceState?,
 ) {
     // Taps on our own notifications (connection and push) carry the target chat as extras.
     val pendingIntent by latestIntent.collectAsState()
-    LaunchedEffect(pendingIntent) {
-        val intent = pendingIntent ?: return@LaunchedEffect
+    val currentOnIntentConsume by rememberUpdatedState(onIntentConsume)
+    SideEffect(pendingIntent) {
+        val intent = pendingIntent ?: return@SideEffect
         resolveChatDeepLink(intent)?.let { target ->
             if (workspace != null) {
                 selectPinnedChat(workspace, target)
@@ -64,7 +68,7 @@ internal fun DeepLinkEffect(
                 openChatRoute(navController, target)
             }
         }
-        onIntentConsumed()
+        currentOnIntentConsume()
     }
 }
 
@@ -135,8 +139,8 @@ internal fun BatteryOptimizationGate(
     // and drops to false the moment the last of them is torn down — opening a chat releases
     // the agent screen's transport before the chat's own connects — so tracking it live made
     // the prompt blink out and back for as long as the handoff took.
-    LaunchedEffect(anyConnected, prefsLoaded) {
-        if (!anyConnected) return@LaunchedEffect
+    SideEffect(anyConnected, prefsLoaded) {
+        if (!anyConnected) return@SideEffect
         val exemptionMissing = !BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context)
         if (prefsLoaded && !dismissed && exemptionMissing) {
             showBatteryDialog = true
@@ -167,8 +171,10 @@ internal fun BatteryOptimizationGate(
  */
 @Composable
 internal fun LocalNetworkPermissionGate(content: @Composable () -> Unit) {
+    val currentContent by rememberUpdatedState(content)
+    val movableContent = remember { movableContentOf { currentContent() } }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
-        content()
+        movableContent()
         return
     }
 
@@ -198,7 +204,7 @@ internal fun LocalNetworkPermissionGate(content: @Composable () -> Unit) {
         onPauseOrDispose { }
     }
 
-    content()
+    movableContent()
     if (granted || dismissed) return
     AlertDialog(
         onDismissRequest = { dismissed = true },
@@ -260,7 +266,7 @@ internal fun StartupPermissionsEffect() {
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.RequestMultiplePermissions(),
         ) { }
-    LaunchedEffect(Unit) {
+    SideEffect(Unit) {
         if (!asked) {
             asked = true
             launcher.launch(missing.toTypedArray())

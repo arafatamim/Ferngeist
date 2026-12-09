@@ -3,6 +3,7 @@ package com.tamimarafat.ferngeist.core.common.ui.typography
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +54,7 @@ private val urgentFeaturedEditorialStyle =
 
 /** A hero card's title: the featured step when promoted, blackened when its turn is an error or a wait. */
 @Composable
+@ReadOnlyComposable
 fun heroContentEditorialStyle(
     featured: Boolean,
     urgent: Boolean,

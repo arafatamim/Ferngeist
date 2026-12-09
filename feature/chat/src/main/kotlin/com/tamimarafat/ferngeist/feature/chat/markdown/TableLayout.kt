@@ -28,10 +28,10 @@ internal fun TableLayout(
     alignments: List<TableAlignment>,
     availableWidth: Dp,
     minColumnWidth: Dp,
+    divider: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     columnSpacing: Dp = 8.dp,
     rowSpacing: Dp = 6.dp,
-    divider: @Composable () -> Unit,
     cell: @Composable (rowIndex: Int, columnIndex: Int, alignment: TableAlignment) -> Unit,
 ) {
     SubcomposeLayout(modifier) { constraints ->

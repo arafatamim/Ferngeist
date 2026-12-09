@@ -60,10 +60,12 @@ fun GatewayListScreen(
     onEditGateway: (GatewaySource) -> Unit,
     onOpenGatewayAgents: (String) -> Unit,
     viewModel: GatewayListViewModel,
+    modifier: Modifier = Modifier,
 ) {
     val gateways by viewModel.gateways.collectAsState()
 
     Scaffold(
+        modifier = modifier,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.serverlist_gateway_list_title)) },

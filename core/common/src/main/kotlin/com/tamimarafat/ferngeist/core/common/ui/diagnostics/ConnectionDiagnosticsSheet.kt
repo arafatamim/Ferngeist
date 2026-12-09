@@ -25,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -164,6 +165,7 @@ private fun DiagnosticsHeader(
 }
 
 @Composable
+@ReadOnlyComposable
 private fun connectionStateColor(state: ChatConnectionState): Color =
     when (state) {
         is ChatConnectionState.Connecting -> MaterialTheme.colorScheme.secondary

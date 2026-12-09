@@ -54,6 +54,13 @@ class TurnFoldFollowTest {
                             onToolCallClick = {},
                             onRetryMessage = null,
                             modifier = if (turn === next) tracked else Modifier,
+                            artifactHost = null,
+                            audioPlaybackController = null,
+                            blobCache = null,
+                            transcriptImages = null,
+                            quoteSelection = null,
+                            fileOpener = null,
+                            activeRails = null,
                         )
                     }
                 }

@@ -51,7 +51,7 @@ fun ChatCard(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             content()
-            if (trailingStamp) ChatCardStamp(updatedAt, status, workingColor)
+            if (trailingStamp) ChatCardStamp(updatedAt, status, workingColor = workingColor)
         }
     }
 }
@@ -61,6 +61,7 @@ fun ChatCard(
 fun ChatCardStamp(
     updatedAt: Long?,
     status: TurnActivity,
+    modifier: Modifier = Modifier,
     workingColor: Color = MaterialTheme.colorScheme.primary,
     color: Color =
         MaterialTheme.colorScheme.turnStatusContentColor(
@@ -81,6 +82,7 @@ fun ChatCardStamp(
     stamp?.let {
         Text(
             text = it,
+            modifier = modifier,
             style = MaterialTheme.typography.labelMedium,
             color = if (it == working) workingColor else color,
         )

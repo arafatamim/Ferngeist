@@ -14,7 +14,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import com.tamimarafat.ferngeist.core.model.ChatMessage
-import com.tamimarafat.ferngeist.feature.chat.ui.localActiveRails
 import com.tamimarafat.ferngeist.feature.chat.ui.transcript.TranscriptRows
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -51,7 +50,7 @@ internal class ChatScrollHandle(
     var runwayMessageId by mutableStateOf<String?>(null)
         private set
 
-    /** Open, live tool rails; see [localActiveRails]. */
+    /** Open, live tool rails in the transcript. */
     val activeRails = mutableIntStateOf(0)
 
     /** The runway prompt's list key, set from composition; see [rememberRunway]. */

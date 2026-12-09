@@ -81,6 +81,7 @@ fun GatewayAgentsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToAddCustomAgent: () -> Unit,
     viewModel: GatewayAgentsViewModel,
+    modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val pendingDelete by viewModel.pendingDelete.collectAsState()
@@ -112,6 +113,7 @@ fun GatewayAgentsScreen(
     )
 
     Scaffold(
+        modifier = modifier,
         topBar = {
             TopAppBar(
                 title = { Text(uiState.gateway?.name ?: stringResource(R.string.serverlist_gateway_agents_title)) },

@@ -105,7 +105,7 @@ internal fun SessionListContent(
     onCloseSession: (String) -> Unit,
     onDeleteSession: (String) -> Unit,
     createSession: () -> Unit,
-    onChatOpened: () -> Unit,
+    onChatOpen: () -> Unit,
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
     sharedBoundsEnabled: Boolean,
@@ -140,7 +140,7 @@ internal fun SessionListContent(
             onCloseSession,
             onDeleteSession,
             createSession,
-            onChatOpened,
+            onChatOpen,
             sharedTransitionScope,
             animatedContentScope,
             sharedBoundsEnabled,
@@ -164,7 +164,7 @@ private fun SessionListContentFor(
     onCloseSession: (String) -> Unit,
     onDeleteSession: (String) -> Unit,
     createSession: () -> Unit,
-    onChatOpened: () -> Unit,
+    onChatOpen: () -> Unit,
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
     sharedBoundsEnabled: Boolean,
@@ -226,7 +226,7 @@ private fun SessionListContentFor(
                 // A directory is picked, so every card shares its path; the badge says which worktree.
                 showCwd = state.project.currentCwd.isNullOrBlank(),
                 removingWorktreeIds = state.worktree.removingWorktreeIds,
-                onChatOpened = onChatOpened,
+                onChatOpen = onChatOpen,
                 sharedTransitionScope = sharedTransitionScope,
                 animatedContentScope = animatedContentScope,
                 sharedBoundsEnabled = sharedBoundsEnabled,
@@ -284,7 +284,7 @@ private fun SessionListLazyColumn(
     worktrees: List<GatewayWorktree>?,
     showCwd: Boolean,
     removingWorktreeIds: Set<String>,
-    onChatOpened: () -> Unit,
+    onChatOpen: () -> Unit,
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
     sharedBoundsEnabled: Boolean,
@@ -320,7 +320,7 @@ private fun SessionListLazyColumn(
             canOpen = session.id !in provisionalIds,
             onClick = {
                 if (gone) return@SessionCard onOpenMissing()
-                onChatOpened()
+                onChatOpen()
                 onNavigateToChat(
                     session.id,
                     session.cwd.orEmpty(),

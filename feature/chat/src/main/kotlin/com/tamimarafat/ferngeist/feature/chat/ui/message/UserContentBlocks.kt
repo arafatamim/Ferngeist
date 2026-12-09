@@ -11,8 +11,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.agentclientprotocol.model.ContentBlock
 import com.tamimarafat.ferngeist.core.model.ChatImageData
+import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactHost
 import com.tamimarafat.ferngeist.feature.chat.markdown.documentMarkdownTypography
 import com.tamimarafat.ferngeist.feature.chat.selection.QuoteSelectionContainer
+import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
 import com.tamimarafat.ferngeist.feature.chat.ui.content.ContentBlockRenderer
 
 /** Prompt text keeps its bubble style; every attachment shares the assistant and tool renderer. */
@@ -22,13 +24,16 @@ internal fun UserContentBlocks(
     textColor: Color,
     maxLines: Int,
     onImageClick: ((ChatImageData) -> Unit)?,
+    artifactHost: ArtifactHost?,
+    audioPlaybackController: AudioPlaybackController?,
+    quoteSelection: ((String) -> Unit)?,
 ) {
     val display = remember(blocks) { blocks.cappedUserContent() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         display.attachmentRuns().forEach { run ->
             val text = run.singleOrNull() as? ContentBlock.Text
             if (text != null) {
-                PromptText(text, textColor, maxLines)
+                PromptText(text, textColor, maxLines, quoteSelection)
             } else {
                 // Adjacent attachments share one row, as the transcript's artifact cards do: two
                 // small cards belong beside each other, not stacked down the bubble.
@@ -36,7 +41,7 @@ internal fun UserContentBlocks(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    run.forEach { ContentBlockRenderer(it, onImageClick) }
+                    run.forEach { ContentBlockRenderer(it, onImageClick, artifactHost, audioPlaybackController) }
                 }
             }
         }
@@ -48,9 +53,10 @@ private fun PromptText(
     block: ContentBlock.Text,
     textColor: Color,
     maxLines: Int,
+    quoteSelection: ((String) -> Unit)?,
 ) {
     if (block.text.isBlank()) return
-    QuoteSelectionContainer {
+    QuoteSelectionContainer(quoteSelection) {
         Text(
             text = block.text,
             style = documentMarkdownTypography().bodyLarge,

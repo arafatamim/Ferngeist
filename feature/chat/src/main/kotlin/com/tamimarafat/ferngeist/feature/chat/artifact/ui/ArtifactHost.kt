@@ -52,11 +52,8 @@ internal class ArtifactHost(
     val thumbnail: suspend (path: String, maxPx: Int) -> ImageBitmap,
 )
 
-/** Null where the chat has no gateway workspace, so no card renders. */
-internal val localArtifactHost = compositionLocalOf<ArtifactHost?> { null }
-
 /** The files the turn's tool calls name, so a bare name in prose resolves to the file the turn touched. */
-internal val localTurnPaths = compositionLocalOf<Set<String>> { emptySet() }
+internal val LocalTurnPaths = compositionLocalOf<Set<String>> { emptySet() }
 
 /** Runs [block], false when it failed; cancellation still propagates. */
 internal suspend fun succeeds(block: suspend () -> Unit): Boolean =

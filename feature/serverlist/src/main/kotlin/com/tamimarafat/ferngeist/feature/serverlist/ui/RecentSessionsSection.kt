@@ -40,7 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -167,7 +167,7 @@ internal fun ContinueSessionCard(
             session = session,
             status = status,
             containerColor = containerColor,
-            rotation = rotation,
+            rotation = { rotation.value },
             pop = pop.value,
             sharedTransitionScope = sharedTransitionScope,
             animatedContentScope = animatedContentScope,
@@ -181,7 +181,7 @@ private fun ContinueSessionCardContent(
     session: RecentSession,
     status: TurnActivity,
     containerColor: Color,
-    rotation: State<Float>,
+    rotation: () -> Float,
     pop: Float,
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
@@ -271,6 +271,7 @@ private const val HERO_SUPPORTING_ALPHA = 0.75f
 private const val BADGE_ENTRY_TURN = -90f
 
 @Composable
+@ReadOnlyComposable
 private fun targetDeviceLabel(target: LaunchableTarget): String =
     when (target) {
         is LaunchableTarget.GatewayAgent -> target.gatewaySource.name
@@ -377,7 +378,7 @@ private fun FolderNamePrefix(
 private fun RotatingCloverBadge(
     session: RecentSession,
     containerColor: Color,
-    rotation: State<Float>,
+    rotation: () -> Float,
     pop: Float,
     contentDescription: String?,
 ) {
@@ -390,7 +391,7 @@ private fun RotatingCloverBadge(
                 Modifier
                     .size(48.dp)
                     .graphicsLayer {
-                        rotationZ = rotation.value
+                        rotationZ = rotation()
                         scaleX = pop
                         scaleY = pop
                     }.clip(MaterialShapes.Clover4Leaf.toShape())

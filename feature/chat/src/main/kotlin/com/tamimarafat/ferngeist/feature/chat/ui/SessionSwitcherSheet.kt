@@ -63,6 +63,7 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -184,10 +185,10 @@ private val switcherHintGap = 8.dp
 internal fun Modifier.switcherDrag(
     onDragStart: () -> Unit,
     onDragDelta: (Float) -> Unit,
-    onDragStopped: (totalPx: Float, velocityPxPerSec: Float) -> Unit,
+    onDragStop: (totalPx: Float, velocityPxPerSec: Float) -> Unit,
     onDragCancel: () -> Unit,
 ): Modifier =
-    pointerInput(onDragStart, onDragDelta, onDragStopped, onDragCancel) {
+    pointerInput(onDragStart, onDragDelta, onDragStop, onDragCancel) {
         val tracker = VelocityTracker()
         var totalX = 0f
         detectHorizontalDragGestures(
@@ -197,7 +198,7 @@ internal fun Modifier.switcherDrag(
                 onDragStart()
             },
             onDragCancel = onDragCancel,
-            onDragEnd = { onDragStopped(totalX, tracker.calculateVelocity().x) },
+            onDragEnd = { onDragStop(totalX, tracker.calculateVelocity().x) },
             onHorizontalDrag = { change, dragAmount ->
                 tracker.addPosition(change.uptimeMillis, change.position)
                 totalX += dragAmount
@@ -260,11 +261,11 @@ internal fun SessionSwitcherBubble(
     groups: List<SwitcherGroup>,
     visible: Boolean,
     hintSeen: Boolean,
-    onHintSeen: () -> Unit,
+    onHintSee: () -> Unit,
     onClick: () -> Unit,
     onDragStart: () -> Unit,
     onDragDelta: (Float) -> Unit,
-    onDragStopped: (totalPx: Float, velocityPxPerSec: Float) -> Unit,
+    onDragStop: (totalPx: Float, velocityPxPerSec: Float) -> Unit,
     onDragCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -296,6 +297,7 @@ internal fun SessionSwitcherBubble(
         // bubble takes the hide arm without marking anything seen.
         var hintAlive by remember { mutableStateOf(false) }
         var hintShown by remember { mutableStateOf(false) }
+        val currentOnHintSee by rememberUpdatedState(onHintSee)
         LaunchedEffect(visible, hintSeen) {
             if (visible && !hintSeen) {
                 delay(SWITCHER_HINT_DELAY_MS)
@@ -311,7 +313,7 @@ internal fun SessionSwitcherBubble(
                 hintShown = false
                 delay(SWITCHER_HINT_EXIT_MS)
                 hintAlive = false
-                onHintSeen()
+                currentOnHintSee()
             } else {
                 hintShown = false
                 delay(SWITCHER_HINT_EXIT_MS)
@@ -321,7 +323,7 @@ internal fun SessionSwitcherBubble(
         val consumeHint: () -> Unit = {
             if (!hintSeen) {
                 hintShown = false
-                onHintSeen()
+                onHintSee()
             }
         }
         val density = LocalDensity.current
@@ -368,7 +370,7 @@ internal fun SessionSwitcherBubble(
                                 onDragStart()
                             },
                             onDragDelta = onDragDelta,
-                            onDragStopped = onDragStopped,
+                            onDragStop = onDragStop,
                             onDragCancel = onDragCancel,
                         ),
             ) {
@@ -647,7 +649,7 @@ private fun SwitcherRow(
     val dismissState = rememberSwipeToDismissBoxState()
     val scope = rememberCoroutineScope()
     val currentOnClose by rememberUpdatedState(onClose)
-    LaunchedEffect(dismissState.settledValue) {
+    SideEffect(dismissState.settledValue) {
         if (dismissState.settledValue != SwipeToDismissBoxValue.Settled) {
             // A successful close can take arbitrarily long to reach the list; reset
             // only when the model reports a refusal or failure.
@@ -718,7 +720,7 @@ private fun SwitcherRow(
 private fun SwitcherRowContent(
     session: SwitcherSession,
     shape: Shape,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     val tone = cardPresentation(listOf(session.turnStatus), live = true).tone
     ChatCard(

@@ -126,10 +126,10 @@ internal fun rememberPickerSheetState(
 internal fun PickerSheet(
     title: String,
     items: List<PickerItem>,
-    selectedValue: String? = null,
-    recentItems: List<PickerItem> = emptyList(),
     onItemClick: (value: String) -> Unit,
     onDismiss: () -> Unit,
+    selectedValue: String? = null,
+    recentItems: List<PickerItem> = emptyList(),
     emptyText: String = "",
     noResultsText: String = "",
     searchPlaceholder: String = "",
@@ -346,7 +346,7 @@ internal fun SelectConfigOptionSheet(
     option: ChatConfigOption.Select,
     serverId: String,
     recentSelectionStore: RecentSelectionStore,
-    onOptionSelected: (String) -> Unit,
+    onOptionSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     // The view model records each pick under this key; the sheet only reads it.
@@ -386,7 +386,7 @@ internal fun SelectConfigOptionSheet(
             },
         selectedValue = option.currentValue,
         recentItems = recentItems,
-        onItemClick = onOptionSelected,
+        onItemClick = onOptionSelect,
         onDismiss = onDismiss,
         emptyText = stringResource(R.string.chat_picker_no_values),
         noResultsText = stringResource(R.string.chat_picker_no_models),

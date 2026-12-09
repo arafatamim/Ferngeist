@@ -22,6 +22,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TwoRowsTopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -53,6 +57,11 @@ internal fun SessionListTopBar(
     gitAction: @Composable () -> Unit,
     filterChips: @Composable () -> Unit,
 ) {
+    val currentGitAction by rememberUpdatedState(gitAction)
+    val currentFilterChips by rememberUpdatedState(filterChips)
+    val movableGitAction = remember { movableContentOf { currentGitAction() } }
+    val movableFilterChips = remember { movableContentOf { currentFilterChips() } }
+
     if (isWindowShort()) {
         Column {
             TopAppBar(
@@ -85,13 +94,13 @@ internal fun SessionListTopBar(
                     SessionListTopBarActions(
                         state = state,
                         onShowConnectionStatusDialog = onShowConnectionStatusDialog,
-                        gitAction = gitAction,
+                        gitAction = movableGitAction,
                     )
                 },
                 scrollBehavior = state.screen.scrollBehavior,
             )
             Box(Modifier.padding(horizontal = 16.dp)) {
-                filterChips()
+                movableFilterChips()
             }
         }
         return
@@ -111,7 +120,7 @@ internal fun SessionListTopBar(
                 sharedBoundsEnabled = sharedBoundsEnabled,
             )
         },
-        subtitle = { filterChips() },
+        subtitle = { movableFilterChips() },
         navigationIcon = {
             if (showBackButton) {
                 FilledTonalIconButton(onClick = onNavigateBack, modifier = Modifier.handCursor()) {
@@ -129,7 +138,7 @@ internal fun SessionListTopBar(
             SessionListTopBarActions(
                 state = state,
                 onShowConnectionStatusDialog = onShowConnectionStatusDialog,
-                gitAction = gitAction,
+                gitAction = movableGitAction,
             )
         },
         collapsedHeight = TopAppBarDefaults.LargeAppBarCollapsedHeight,

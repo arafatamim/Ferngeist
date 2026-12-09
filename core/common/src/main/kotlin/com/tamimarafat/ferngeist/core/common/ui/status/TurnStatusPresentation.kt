@@ -2,6 +2,7 @@ package com.tamimarafat.ferngeist.core.common.ui.status
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
@@ -11,6 +12,7 @@ import com.tamimarafat.ferngeist.core.model.TurnStatus
 
 /** Stable text for every state a label can honestly claim; null makes no claim at all. */
 @Composable
+@ReadOnlyComposable
 fun turnStatusLabel(status: TurnStatus): String? =
     when (status) {
         TurnStatus.NEEDS_ATTENTION -> stringResource(R.string.common_status_needs_attention)

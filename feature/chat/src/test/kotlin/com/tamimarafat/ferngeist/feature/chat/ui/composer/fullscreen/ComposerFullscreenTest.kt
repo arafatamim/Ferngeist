@@ -364,7 +364,7 @@ class ComposerFullscreenTest {
 
     @Composable
     private fun ComposerInNarrowPane(
-        modifier: Modifier,
+        modifier: Modifier = Modifier,
         initialMode: ComposerMode = ComposerMode.EXPANDED,
         configOptions: List<ChatConfigOption> = emptyList(),
         suggestions: List<ComposerSuggestion> = emptyList(),
@@ -383,7 +383,7 @@ class ComposerFullscreenTest {
                     remember(suggestions, mode.isExpanded) {
                         ComposerSuggestionState(0, suggestions, mode.isExpanded)
                     },
-                onMentionSelected = { _, _ -> },
+                onMentionSelect = { _, _ -> },
                 inputAlpha = { 1f },
                 buttonsAlpha = { 1f },
                 showModeButton = false,
@@ -392,8 +392,8 @@ class ComposerFullscreenTest {
                 showStopAction = false,
                 focusRequester = remember { FocusRequester() },
                 focusEditor = {},
-                onFocusCleared = {},
-                onHeightChanged = {},
+                onFocusClear = {},
+                onHeightChange = {},
                 onSend = {},
                 onCancelStreaming = {},
                 onSetStringConfigOption = { _, _ -> },
@@ -404,15 +404,15 @@ class ComposerFullscreenTest {
                 onJumpToBottom = {},
                 canSendImages = false,
                 selectedImages = emptyList(),
-                onImagesChanged = {},
+                onImagesChange = {},
                 canSendFiles = false,
                 selectedFiles = emptyList(),
-                onFilesChanged = {},
+                onFilesChange = {},
                 canSendAudio = false,
                 selectedAudios = emptyList(),
-                onAudiosChanged = {},
+                onAudiosChange = {},
                 selectedResourceLinks = emptyList(),
-                onResourceLinksChanged = {},
+                onResourceLinksChange = {},
                 attachmentPickers = AttachmentPickers(pickPhotos = {}, takePhoto = null, pickFiles = {}),
                 dropTargetActive = false,
                 onAttachUris = {},

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -58,11 +57,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tamimarafat.ferngeist.core.common.ui.EdgeFade
 import com.tamimarafat.ferngeist.core.common.ui.ErrorStateCard
+import com.tamimarafat.ferngeist.core.common.ui.LocalGitSemanticColors
 import com.tamimarafat.ferngeist.core.common.ui.copy.CopyGlyph
 import com.tamimarafat.ferngeist.core.common.ui.copy.rememberCopyState
 import com.tamimarafat.ferngeist.core.common.ui.darkGitSemanticColors
 import com.tamimarafat.ferngeist.core.common.ui.handCursor
-import com.tamimarafat.ferngeist.core.common.ui.localGitSemanticColors
 import com.tamimarafat.ferngeist.core.git.R
 import com.tamimarafat.ferngeist.core.git.localizeGitError
 import com.tamimarafat.ferngeist.core.git.ui.history.AuthorAvatar
@@ -93,10 +92,11 @@ fun GitCommitDetailContent(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onFileClick: (ChatChangedFile) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
@@ -234,7 +234,7 @@ private fun ShaChip(sha: String) {
                 CopyGlyph(
                     copied = copied,
                     size = 14.dp,
-                    doneTint = localGitSemanticColors.current.added,
+                    doneTint = LocalGitSemanticColors.current.added,
                 )
             }
         }
@@ -423,7 +423,7 @@ private fun GitCommitPreview() {
 @Composable
 private fun GitCommitDarkPreview() {
     MaterialTheme(colorScheme = darkColorScheme()) {
-        CompositionLocalProvider(localGitSemanticColors provides darkGitSemanticColors) { GitCommitPreviewFrame() }
+        CompositionLocalProvider(LocalGitSemanticColors provides darkGitSemanticColors) { GitCommitPreviewFrame() }
     }
 }
 

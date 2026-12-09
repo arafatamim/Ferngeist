@@ -43,30 +43,41 @@ internal fun rememberComposerInsets(
             (!state.isLoading || state.messages.isNotEmpty())
 
     // The composer plus the system inset it floats above, and the 0dp a hidden composer clears.
-    fun clearance(extra: Dp): State<Dp> =
-        derivedStateOf {
-            if (!showComposerToolbar) return@derivedStateOf 0.dp
-            val systemBottomInsetPx = maxOf(ime.getBottom(density), navigationBars.getBottom(density))
-            with(density) { (composerContentHeightPx.value + systemBottomInsetPx).toDp() } +
-                FloatingToolbarDefaults.ScreenOffset +
-                extra
-        }
+    fun clearance(extra: Dp): Dp {
+        if (!showComposerToolbar) return 0.dp
+        val systemBottomInsetPx = maxOf(ime.getBottom(density), navigationBars.getBottom(density))
+        return with(density) { (composerContentHeightPx.value + systemBottomInsetPx).toDp() } +
+            FloatingToolbarDefaults.ScreenOffset +
+            extra
+    }
 
-    return remember(showComposerToolbar, density, ime, navigationBars, composerContentHeightPx) {
+    val listBottomPadding =
+        remember(showComposerToolbar, density, ime, navigationBars, composerContentHeightPx) {
+            derivedStateOf { clearance(36.dp) }
+        }
+    val bottomFadeBandHeight =
+        remember(showComposerToolbar, density, ime, navigationBars, composerContentHeightPx) {
+            derivedStateOf { clearance(bottomFadeLead) }
+        }
+    val snackbarBottomPadding =
+        remember(showComposerToolbar, density, ime, navigationBars, composerContentHeightPx) {
+            derivedStateOf { clearance(16.dp) }
+        }
+    return remember(showComposerToolbar, listBottomPadding, bottomFadeBandHeight, snackbarBottomPadding) {
         ComposerInsets(
             showComposerToolbar = showComposerToolbar,
             // Bottom padding for message list: composer height + floating offset + 36dp, plus any
             // system inset the floating composer does not already sit above. The window does not
             // resize for the IME (edge-to-edge + targetSdk 37), so without this the follow-to-bottom
             // path targets the un-inset screen bottom and the last message settles behind the keyboard.
-            listBottomPadding = clearance(36.dp),
+            listBottomPadding = listBottomPadding,
             // How far the fade climbs from the bottom of the screen: the band starts a little
             // above the composer's own top edge so content begins to dim just before it slides
             // under the pill. [bottomFadeLead] must stay under the 36dp of clearance the list
             // keeps above the composer, otherwise the last message would be tinted while at rest.
-            bottomFadeBandHeight = clearance(bottomFadeLead),
+            bottomFadeBandHeight = bottomFadeBandHeight,
             // Snackbar also needs to sit above the composer bar but with less extra padding.
-            snackbarBottomPadding = clearance(16.dp),
+            snackbarBottomPadding = snackbarBottomPadding,
         )
     }
 }

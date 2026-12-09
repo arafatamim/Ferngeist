@@ -6,7 +6,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.tamimarafat.ferngeist.core.git.files.FileView
 import com.tamimarafat.ferngeist.core.git.ui.FileSheet
-import com.tamimarafat.ferngeist.feature.chat.markdown.files.ProvideFileMarkdown
+import com.tamimarafat.ferngeist.feature.chat.markdown.files.ChatFileMarkdownRenderer
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -27,16 +27,15 @@ class FileSheetTableScrollTest {
     fun wideTableInPreview_scrollsInsteadOfSqueezingColumns() {
         compose.setContent {
             MaterialTheme {
-                ProvideFileMarkdown {
-                    FileSheet(
-                        file = FileView(path = "README.md", isLoading = false, text = PROSE_TABLE),
-                        softWrap = false,
-                        onSoftWrapChange = {},
-                        markdownPreview = true,
-                        onMarkdownPreviewChange = {},
-                        onDismiss = {},
-                    )
-                }
+                FileSheet(
+                    file = FileView(path = "README.md", isLoading = false, text = PROSE_TABLE),
+                    softWrap = false,
+                    onSoftWrapChange = {},
+                    markdownPreview = true,
+                    onMarkdownPreviewChange = {},
+                    onDismiss = {},
+                    markdownRenderer = ChatFileMarkdownRenderer,
+                )
             }
         }
 

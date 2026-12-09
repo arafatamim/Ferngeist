@@ -45,10 +45,13 @@ internal fun List<InlineNode>.toAnnotatedString(
         appendInlineNodes(nodes = this@toAnnotatedString, styles = styles, chips = chips)
     }
 
-/** [localInlineChips] once [reveal] has settled: a chip landing mid-reveal would jump under the cursor. */
+/** [inlineChips] once [reveal] has settled: a chip landing mid-reveal would jump under the cursor. */
 @Composable
-internal fun settledChips(reveal: BlockReveal?): InlineChips? {
-    val chips = localInlineChips.current ?: return null
+private fun settledChips(
+    reveal: BlockReveal?,
+    inlineChips: InlineChips?,
+): InlineChips? {
+    val chips = inlineChips ?: return null
     val settled by remember(reveal) { derivedStateOf { reveal == null || reveal.run.isSettled } }
     return chips.takeIf { settled }
 }
@@ -67,16 +70,17 @@ internal fun MarkdownInlineText(
     )
 }
 
-/** Body text that reveals with [reveal], [localInlineChips]' matches drawn once it settles. */
+/** Body text that reveals with [reveal], [inlineChips]' matches drawn once it settles. */
 @Composable
 internal fun RevealInlines(
     inlines: List<InlineNode>,
     styles: MarkdownBlockStyles,
-    modifier: Modifier,
     reveal: BlockReveal?,
+    inlineChips: InlineChips?,
+    modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier = modifier.widthIn(max = markdownReadingWidth).fillMaxWidth()) {
-        val chips = settledChips(reveal)
+        val chips = settledChips(reveal, inlineChips)
         val (text, inlineContent) = inlines.toChipText(styles.inline, chips, constraints.maxWidth)
         RevealText(
             text = text,
@@ -206,11 +210,12 @@ private fun InlineNode.isBreak(): Boolean = this is InlineNode.SoftBreak || this
 internal fun MarkdownHeading(
     block: BlockNode.Heading,
     styles: MarkdownBlockStyles,
-    modifier: Modifier,
     reveal: BlockReveal?,
+    inlineChips: InlineChips?,
+    modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier = modifier.widthIn(max = markdownReadingWidth).fillMaxWidth()) {
-        val chips = settledChips(reveal)
+        val chips = settledChips(reveal, inlineChips)
         val (text, inlineContent) = block.children.toChipText(styles.inline, chips, constraints.maxWidth)
         RevealText(
             text = text,

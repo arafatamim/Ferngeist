@@ -28,12 +28,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -116,7 +117,8 @@ fun GitStatusSheet(
     // Each page's scroll outlives its exit animation, so back lands where the reader left it.
     val pageStates = rememberSaveableStateHolder()
     var showPicker by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { onOpen() }
+    val currentOnOpen by rememberUpdatedState(onOpen)
+    SideEffect(Unit) { currentOnOpen() }
 
     GitSheetRequests(
         route = route,
@@ -131,7 +133,7 @@ fun GitStatusSheet(
         onRedirect = { route = it },
     )
     // The tab is hidden on a gateway without history, so nothing may be left showing it.
-    LaunchedEffect(history.unsupported) { if (history.unsupported) route = GitSheetRoute.Changes }
+    SideEffect(history.unsupported) { if (history.unsupported) route = GitSheetRoute.Changes }
 
     val motion = MaterialTheme.motionScheme
     ModalBottomSheet(
@@ -359,10 +361,12 @@ private fun GitSheetRequests(
     onLoadGitCommit: (sha: String) -> Unit,
     onRedirect: (GitSheetRoute) -> Unit,
 ) {
-    LaunchedEffect(route) {
+    val currentOnLoadGitLog by rememberUpdatedState(onLoadGitLog)
+    val currentOnLoadGitCommit by rememberUpdatedState(onLoadGitCommit)
+    SideEffect(route) {
         val sha = route.commitSha
-        if ((sha != null || route == GitSheetRoute.History) && !history.isLoaded) onLoadGitLog(false)
-        if (sha != null && sha != history.commitSha) onLoadGitCommit(sha)
+        if ((sha != null || route == GitSheetRoute.History) && !history.isLoaded) currentOnLoadGitLog(false)
+        if (sha != null && sha != history.commitSha) currentOnLoadGitCommit(sha)
     }
     if (route is GitSheetRoute.FileDiff) {
         FileDiffRequest(
@@ -388,15 +392,17 @@ private fun FileDiffRequest(
     onLoadGitDiff: (path: String, commit: String?, oldPath: String?) -> Unit,
     onRedirect: (GitSheetRoute) -> Unit,
 ) {
-    LaunchedEffect(route) {
+    val currentOnLoadGitDiff by rememberUpdatedState(onLoadGitDiff)
+    val currentOnRedirect by rememberUpdatedState(onRedirect)
+    SideEffect(route) {
         val sha = route.commitSha
         val wantedCompare = if (sha == null) compare else null
         when {
-            sha == null && isDirectoryPath(route.path) -> onRedirect(GitSheetRoute.Changes)
+            sha == null && isDirectoryPath(route.path) -> currentOnRedirect(GitSheetRoute.Changes)
             // A diff read under one target is never shown under another.
             route.path != gitFileDiffPath ||
                 sha != gitFileDiffCommit ||
-                wantedCompare != gitFileDiffCompare -> onLoadGitDiff(route.path, sha, route.oldPath)
+                wantedCompare != gitFileDiffCompare -> currentOnLoadGitDiff(route.path, sha, route.oldPath)
         }
     }
 }
@@ -573,7 +579,10 @@ private fun GitCommitPage(
     if (commit == null) {
         // shortcut: a commit past page 1 is not reloaded after process death, so the page goes back to
         // History once page 1 lands without it; load pages until it appears if that ever matters.
-        LaunchedEffect(history.isLoaded, history.isLoading) { if (history.isLoaded && !history.isLoading) onBack() }
+        val currentOnBack by rememberUpdatedState(onBack)
+        SideEffect(history.isLoaded, history.isLoading) {
+            if (history.isLoaded && !history.isLoading) currentOnBack()
+        }
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { GitFileListSkeleton() }
         return
     }

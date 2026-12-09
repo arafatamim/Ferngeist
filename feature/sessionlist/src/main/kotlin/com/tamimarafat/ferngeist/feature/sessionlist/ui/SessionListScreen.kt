@@ -35,6 +35,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.agentclientprotocol.annotations.UnstableApi
 import com.tamimarafat.ferngeist.core.common.ui.ServerSharedBoundsKey
 import com.tamimarafat.ferngeist.core.common.ui.refresh.PullToRefreshLoadingIndicator
+import com.tamimarafat.ferngeist.core.git.ui.FileMarkdownRenderer
 import com.tamimarafat.ferngeist.core.git.ui.ProjectGitAction
 import com.tamimarafat.ferngeist.core.model.LaunchableTarget
 import com.tamimarafat.ferngeist.core.model.isSameCwd
@@ -71,14 +72,15 @@ fun SessionListScreen(
     navArgName: String?,
     loadedName: String?,
     serverId: String,
-    openCreateSessionDialogOnLaunch: Boolean = false,
-    showBackButton: Boolean = true,
-    sharedBoundsEnabled: Boolean = true,
     onNavigateBack: () -> Unit,
     onNavigateToChat: (String, String, Long?, String?) -> Unit,
     viewModel: SessionListViewModel,
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
+    markdownRenderer: FileMarkdownRenderer,
+    openCreateSessionDialogOnLaunch: Boolean = false,
+    showBackButton: Boolean = true,
+    sharedBoundsEnabled: Boolean = true,
 ) {
     val state = rememberSessionListState(viewModel, navArgName, loadedName)
     val currentCwd = state.project.currentCwd
@@ -143,7 +145,7 @@ fun SessionListScreen(
         loadRefs = viewModel::repoRefs,
         worktreeError = state.worktree.worktreeError,
         creatingWorktree = state.worktree.creatingWorktree,
-        onWorktreeFormChanged = viewModel::clearWorktreeError,
+        onWorktreeFormChange = viewModel::clearWorktreeError,
         onDismissWorktreeSheet = {
             state.worktree.showWorktreeSheet.value = false
             viewModel.clearWorktreeError()
@@ -174,7 +176,7 @@ fun SessionListScreen(
         state = state,
         serverId = serverId,
         currentCwd = currentCwd,
-        gitAction = { ProjectGitAction(gitTarget, viewModel.gitReaderFactory) },
+        gitAction = { ProjectGitAction(gitTarget, viewModel.gitReaderFactory, markdownRenderer) },
         onShowCwdDialog = {
             state.project.cwdDialogValue.value = currentCwd.orEmpty()
             state.project.showCwdDialog.value = true
@@ -208,7 +210,7 @@ fun SessionListScreen(
         },
         onSelectScope = viewModel::selectScope,
         onRefresh = { viewModel.refreshSessions(isUserInitiated = true) },
-        onChatOpened = viewModel::onChatOpened,
+        onChatOpen = viewModel::onChatOpened,
         sharedTransitionScope = sharedTransitionScope,
         animatedContentScope = animatedContentScope,
     )
@@ -240,7 +242,7 @@ private fun SessionListScaffold(
     createWorktreeSession: () -> Unit,
     onSelectScope: (WorktreeScope) -> Unit,
     onRefresh: () -> Unit,
-    onChatOpened: () -> Unit,
+    onChatOpen: () -> Unit,
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
 ) {
@@ -359,7 +361,7 @@ private fun SessionListScaffold(
                     choosingChatLocation = true
                     showFilters = true
                 },
-                onChatOpened = onChatOpened,
+                onChatOpen = onChatOpen,
                 sharedTransitionScope = sharedTransitionScope,
                 animatedContentScope = animatedContentScope,
                 sharedBoundsEnabled = sharedBoundsEnabled,

@@ -3,6 +3,7 @@ package com.tamimarafat.ferngeist.feature.chat.activity
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
@@ -181,13 +182,13 @@ class GuardedSendTest : ChatViewModelTestBase() {
             showConnectionStatusDialog = mutableStateOf(false),
             showGitStatusSheet = mutableStateOf(false),
             showSwitcherSheet = mutableStateOf(false),
-            composerContentHeightPx = mutableStateOf(0),
+            composerContentHeightPx = mutableIntStateOf(0),
             messageText = TextFieldState(draft),
             selectedImages = mutableStateOf(emptyList()),
             selectedFiles = mutableStateOf(emptyList()),
             composerMode = mutableStateOf(ComposerMode.EXPANDED),
             focusRequester = FocusRequester(),
-            imageFocusTrigger = mutableStateOf(0),
-            composerFocusTrigger = mutableStateOf(0),
+            imageFocusTrigger = mutableIntStateOf(0),
+            composerFocusTrigger = mutableIntStateOf(0),
         )
 }

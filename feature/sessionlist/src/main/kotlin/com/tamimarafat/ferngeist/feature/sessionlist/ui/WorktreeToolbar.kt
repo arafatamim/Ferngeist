@@ -5,6 +5,7 @@ import android.icu.util.Measure
 import android.icu.util.MeasureUnit
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -301,7 +302,7 @@ private fun sheetTitle(onStartChat: (() -> Unit)?): Int =
     if (onStartChat == null) R.string.sessionlist_filters else R.string.sessionlist_new_session_desc
 
 @Composable
-private fun SheetWorktreeAndStart(
+private fun ColumnScope.SheetWorktreeAndStart(
     worktreesEnabled: Boolean,
     scope: WorktreeScope,
     options: List<ScopeOption>,
@@ -332,7 +333,7 @@ private fun SheetWorktreeAndStart(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun WorktreeRows(
+internal fun ColumnScope.WorktreeRows(
     scope: WorktreeScope,
     options: List<ScopeOption>,
     onSelectScope: (WorktreeScope) -> Unit,

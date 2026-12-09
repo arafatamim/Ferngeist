@@ -22,8 +22,11 @@ import com.tamimarafat.ferngeist.feature.chat.artifact.ui.attachmentCardModifier
  * failure its error badge.
  */
 @Composable
-internal fun AudioContentBlock(audio: ContentBlock.Audio) {
-    val controller = localAudioPlaybackController.current
+internal fun AudioContentBlock(
+    audio: ContentBlock.Audio,
+    audioPlaybackController: AudioPlaybackController?,
+) {
+    val controller = audioPlaybackController
     val playing = controller?.isPlaying(audio) == true
     val position = if (controller?.current == audio) controller.positionMs else 0
     val duration = if (controller?.current == audio) controller.durationMs else 0

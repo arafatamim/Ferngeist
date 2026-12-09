@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -59,8 +60,9 @@ import com.tamimarafat.ferngeist.feature.serverlist.R
 @Composable
 fun AddCustomAgentScreen(
     onNavigateBack: () -> Unit,
-    onCreated: () -> Unit,
+    onCreate: () -> Unit,
     viewModel: AddCustomAgentViewModel,
+    modifier: Modifier = Modifier,
 ) {
     val displayName by viewModel.displayName.collectAsState()
     val command by viewModel.command.collectAsState()
@@ -69,20 +71,22 @@ fun AddCustomAgentScreen(
     val isSubmitting by viewModel.isSubmitting.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val currentOnCreate by rememberUpdatedState(onCreate)
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
                 // A not-detected result is not an error the user must acknowledge:
                 // the catalog card carries the warning (Task 5).
-                AddCustomAgentEvent.Created -> onCreated()
-                is AddCustomAgentEvent.CreatedNotDetected -> onCreated()
+                AddCustomAgentEvent.Created -> currentOnCreate()
+                is AddCustomAgentEvent.CreatedNotDetected -> currentOnCreate()
                 is AddCustomAgentEvent.ShowError -> snackbarHostState.showSnackbar(event.message)
             }
         }
     }
 
     Scaffold(
+        modifier = modifier,
         topBar = {
             TopAppBar(
                 title = {

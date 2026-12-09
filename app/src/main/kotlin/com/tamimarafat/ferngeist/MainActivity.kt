@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,7 +32,6 @@ import androidx.navigation.compose.rememberNavController
 import com.tamimarafat.ferngeist.acp.bridge.hub.ChatConnectionHub
 import com.tamimarafat.ferngeist.core.common.ui.browser.ProvideInAppBrowser
 import com.tamimarafat.ferngeist.core.common.ui.isWindowCompact
-import com.tamimarafat.ferngeist.feature.chat.markdown.files.ProvideFileMarkdown
 import com.tamimarafat.ferngeist.feature.sessionlist.project.PROJECT_GATEWAY_ARG
 import com.tamimarafat.ferngeist.feature.sessionlist.project.PROJECT_REPO_ARG
 import com.tamimarafat.ferngeist.notification.resolveChatDeepLink
@@ -125,20 +124,18 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             ProvideInAppBrowser {
-                ProvideFileMarkdown {
-                    FerngeistTheme {
-                        Surface(
-                            modifier = Modifier.fillMaxSize(),
-                            color = MaterialTheme.colorScheme.background,
-                        ) {
-                            FerngeistNavHost(
-                                latestIntent = latestIntent,
-                                onIntentConsumed = { latestIntent.value = null },
-                                chatConnectionHub = chatConnectionHub,
-                                chatViewModelFactory = chatViewModelFactory,
-                                onHomeScreenReady = { homeScreenReady.value = it },
-                            )
-                        }
+                FerngeistTheme {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background,
+                    ) {
+                        FerngeistNavHost(
+                            latestIntent = latestIntent,
+                            onIntentConsume = { latestIntent.value = null },
+                            chatConnectionHub = chatConnectionHub,
+                            chatViewModelFactory = chatViewModelFactory,
+                            onHomeScreenReady = { homeScreenReady.value = it },
+                        )
                     }
                 }
             }
@@ -162,10 +159,10 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun FerngeistNavHost(
-    latestIntent: StateFlow<Intent?> = MutableStateFlow(null),
-    onIntentConsumed: () -> Unit = {},
     chatConnectionHub: ChatConnectionHub,
     chatViewModelFactory: ChatViewModelFactory,
+    latestIntent: StateFlow<Intent?> = MutableStateFlow(null),
+    onIntentConsume: () -> Unit = {},
     onHomeScreenReady: (Boolean) -> Unit = {},
 ) {
     val navController = rememberNavController()
@@ -192,7 +189,7 @@ fun FerngeistNavHost(
     DeepLinkEffect(
         navController,
         latestIntent,
-        onIntentConsumed,
+        onIntentConsume,
         if (compact) null else workspace,
     )
 
@@ -203,8 +200,8 @@ fun FerngeistNavHost(
     // `NavHost` to install the graph; neither branch suspends, so a navigation it starts cannot
     // be cancelled half-done by the key change that navigation causes.
     val currentEntry by navController.currentBackStackEntryAsState()
-    LaunchedEffect(compact, currentEntry) {
-        val entry = currentEntry ?: return@LaunchedEffect
+    SideEffect(compact, currentEntry) {
+        val entry = currentEntry ?: return@SideEffect
         val action =
             workspaceRouteAction(
                 compact = compact,

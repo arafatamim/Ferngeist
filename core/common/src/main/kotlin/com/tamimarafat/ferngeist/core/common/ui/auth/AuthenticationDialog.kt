@@ -2,6 +2,7 @@ package com.tamimarafat.ferngeist.core.common.ui.auth
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -45,14 +46,14 @@ import com.tamimarafat.ferngeist.core.model.auth.AuthenticationRequest
 fun AuthenticationDialog(
     request: AuthenticationRequest,
     title: String,
-    gatewayBacked: Boolean = false,
-    allowEnvironmentAuth: Boolean = true,
     selectedAuthMethodId: String?,
     onSelectedAuthMethodChange: (String) -> Unit,
-    initialEnvValues: Map<String, String> = emptyMap(),
     onSubmit: (String, Map<String, String>) -> Unit,
     onReconnect: () -> Unit,
     onDismiss: () -> Unit,
+    gatewayBacked: Boolean = false,
+    allowEnvironmentAuth: Boolean = true,
+    initialEnvValues: Map<String, String> = emptyMap(),
     installProgress: AgentInstallProgress? = null,
 ) {
     val uriHandler = LocalUriHandler.current
@@ -295,7 +296,7 @@ private fun computeConfirmEnabled(
  * 3. Method is gateway-env ("env" + gateway-backed) → inline `OutlinedTextField` per env var
  */
 @Composable
-private fun AuthenticationMethodDetails(
+private fun ColumnScope.AuthenticationMethodDetails(
     method: AuthenticationMethod,
     envFields: Map<String, TextFieldState>,
     isGatewayBacked: Boolean,

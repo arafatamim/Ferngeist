@@ -127,6 +127,7 @@ dependencies {
     mockkAgent(libs.byte.buddy.agent)
     implementation(projects.core.model)
     implementation(projects.core.common)
+    implementation(projects.core.git)
     implementation(projects.data.database)
     implementation(projects.acpBridge)
     implementation(projects.feature.serverlist)

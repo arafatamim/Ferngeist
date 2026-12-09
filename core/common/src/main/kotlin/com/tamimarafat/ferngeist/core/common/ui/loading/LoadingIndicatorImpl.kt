@@ -64,11 +64,11 @@ import androidx.graphics.shapes.RoundedPolygon
 @Composable
 internal fun LoadingIndicatorImpl(
     progress: () -> Float,
-    modifier: Modifier,
     containerColor: Color,
     indicatorColor: Color,
     containerShape: Shape,
     indicatorPolygons: List<RoundedPolygon>,
+    modifier: Modifier = Modifier,
 ) {
     require(indicatorPolygons.size > 1) {
         "indicatorPolygons should have, at least, two RoundedPolygons"
@@ -169,11 +169,11 @@ internal fun LoadingIndicatorImpl(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun LoadingIndicatorImpl(
-    modifier: Modifier,
     containerColor: Color,
     indicatorColor: Color,
     containerShape: Shape,
     indicatorPolygons: List<RoundedPolygon>,
+    modifier: Modifier = Modifier,
 ) {
     require(indicatorPolygons.size > 1) {
         "indicatorPolygons should have, at least, two RoundedPolygons"

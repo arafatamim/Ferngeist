@@ -14,14 +14,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.agentclientprotocol.model.ContentBlock
+import com.tamimarafat.ferngeist.core.common.blob.BlobCache
 import com.tamimarafat.ferngeist.core.model.AssistantSegment
 import com.tamimarafat.ferngeist.core.model.ChatImageData
 import com.tamimarafat.ferngeist.core.model.content.chatImage
 import com.tamimarafat.ferngeist.feature.chat.R
+import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactHost
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.AttachmentCard
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.EmbeddedBlobCard
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.attachmentCardModifier
 import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioContentBlock
+import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
 import com.tamimarafat.ferngeist.feature.chat.ui.image.rememberDecodedImageBitmap
 
 private const val MAX_TEXT_CHARS = 5000
@@ -30,12 +33,15 @@ private const val MAX_TEXT_CHARS = 5000
 internal fun AssistantContent(
     segment: AssistantSegment,
     onImageClick: ((ChatImageData) -> Unit)?,
+    artifactHost: ArtifactHost?,
+    audioPlaybackController: AudioPlaybackController?,
+    blobCache: BlobCache?,
 ) {
     val blob = segment.cachedBlob
     if (blob != null) {
-        EmbeddedBlobCard(blob)
+        EmbeddedBlobCard(blob, checkNotNull(blobCache) { "No reply attachment cache provided" })
     } else {
-        segment.contentBlock?.let { ContentBlockRenderer(it, onImageClick) }
+        segment.contentBlock?.let { ContentBlockRenderer(it, onImageClick, artifactHost, audioPlaybackController) }
     }
 }
 
@@ -44,12 +50,14 @@ internal fun AssistantContent(
 internal fun ContentBlockRenderer(
     block: ContentBlock,
     onImageClick: ((ChatImageData) -> Unit)? = null,
+    artifactHost: ArtifactHost?,
+    audioPlaybackController: AudioPlaybackController?,
 ) {
     when (block) {
         is ContentBlock.Text -> TextContentBlock(block.text)
         is ContentBlock.Image -> block.chatImage()?.let { image -> ImageAttachmentCard(image, onImageClick) }
-        is ContentBlock.Audio -> AudioContentBlock(block)
-        is ContentBlock.ResourceLink -> ResourceLinkContentBlock(block)
+        is ContentBlock.Audio -> AudioContentBlock(block, audioPlaybackController)
+        is ContentBlock.ResourceLink -> ResourceLinkContentBlock(block, artifactHost)
         is ContentBlock.Resource -> ResourceContentBlock(block.resource)
     }
 }

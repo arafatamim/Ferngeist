@@ -3,9 +3,9 @@
  *
  * Modified from upstream in four functional ways: every block takes an optional [BlockReveal], so
  * a streaming run shows only what its reveal cursor has reached and fades the leading edge in (see
- * MarkdownReveal.kt and docs/adr/0001); paragraphs and headings draw [localInlineChips]' matches as
+ * MarkdownReveal.kt and docs/adr/0001); paragraphs and headings draw [InlineChips]' matches as
  * inline content once their reveal settles (see InlineChips.kt); paragraphs lay their top-level
- * images out between their text when [localTranscriptImages] can load them; and [MarkdownBlocksLazy]
+ * images out between their text when [TranscriptImageLoader] can load them; and [MarkdownBlocksLazy]
  * renders a whole document for a screen that owns the scroll. Upstream keeps every
  * block renderer private and offers no per-block hook, so there was no way to do that without copying.
  */
@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -60,13 +61,14 @@ import com.adamglin.compose.markdown.core.model.BlockNode
 import com.adamglin.compose.markdown.core.model.InlineNode
 import com.adamglin.compose.markdown.core.model.ListType
 import com.adamglin.compose.markdown.core.model.TaskState
-import com.tamimarafat.ferngeist.core.common.ui.localSyntaxColors
+import com.tamimarafat.ferngeist.core.common.ui.LocalSyntaxColors
 import com.tamimarafat.ferngeist.core.git.syntax.SyntaxLanguageResolver
 import com.tamimarafat.ferngeist.core.git.syntax.rememberHighlightedCode
 import com.tamimarafat.ferngeist.core.git.syntax.styledCode
+import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactHost
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ParagraphAttachments
 import com.tamimarafat.ferngeist.feature.chat.markdown.image.MarkdownImage
-import com.tamimarafat.ferngeist.feature.chat.markdown.image.localTranscriptImages
+import com.tamimarafat.ferngeist.feature.chat.markdown.image.TranscriptImageLoader
 import com.tamimarafat.ferngeist.feature.chat.selection.QuoteSelectionContainer
 
 /**
@@ -78,12 +80,16 @@ import com.tamimarafat.ferngeist.feature.chat.selection.QuoteSelectionContainer
 internal fun MarkdownBlocks(
     blocks: List<BlockNode>,
     typography: MarkdownTypography,
+    artifactHost: ArtifactHost?,
+    inlineChips: InlineChips?,
+    transcriptImages: TranscriptImageLoader?,
+    quoteSelection: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
     reveal: RunReveal? = null,
 ) {
     ProvideMarkdownTheme(typography) {
         val styles = rememberMarkdownBlockStyles()
-        QuoteSelectionContainer {
+        QuoteSelectionContainer(quoteSelection) {
             Column(
                 modifier = modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -95,6 +101,9 @@ internal fun MarkdownBlocks(
                     key(block.id.raw) {
                         RevealGate(blockReveal) {
                             MarkdownBlock(
+                                artifactHost = artifactHost,
+                                inlineChips = inlineChips,
+                                transcriptImages = transcriptImages,
                                 block = block,
                                 styles = styles,
                                 reveal = blockReveal,
@@ -135,6 +144,9 @@ internal fun MarkdownBlocksLazy(
                     MarkdownBlock(
                         block = block,
                         styles = styles,
+                        artifactHost = null,
+                        inlineChips = null,
+                        transcriptImages = null,
                     )
                 }
                 if (footer != null) {
@@ -169,12 +181,18 @@ private fun <T : BlockNode> RevealChildren(
 private fun MarkdownBlock(
     block: BlockNode,
     styles: MarkdownBlockStyles,
+    artifactHost: ArtifactHost?,
+    inlineChips: InlineChips?,
+    transcriptImages: TranscriptImageLoader?,
     modifier: Modifier = Modifier,
     reveal: BlockReveal? = null,
 ) {
     when (block) {
         is BlockNode.BlockQuote ->
             QuoteBlock(
+                artifactHost = artifactHost,
+                inlineChips = inlineChips,
+                transcriptImages = transcriptImages,
                 block = block,
                 styles = styles,
                 modifier = modifier,
@@ -192,10 +210,13 @@ private fun MarkdownBlock(
                 reveal = reveal,
             )
 
-        is BlockNode.Heading -> MarkdownHeading(block, styles, modifier, reveal)
+        is BlockNode.Heading -> MarkdownHeading(block, styles, reveal, inlineChips, modifier)
 
         is BlockNode.ListBlock ->
             ListBlock(
+                artifactHost = artifactHost,
+                inlineChips = inlineChips,
+                transcriptImages = transcriptImages,
                 block = block,
                 styles = styles,
                 modifier = modifier,
@@ -215,7 +236,16 @@ private fun MarkdownBlock(
         // List items are rendered by their ListBlock, which owns the marker column.
         is BlockNode.ListItem -> Unit
 
-        else -> MarkdownLeafBlock(block = block, styles = styles, modifier = modifier, reveal = reveal)
+        else ->
+            MarkdownLeafBlock(
+                block = block,
+                styles = styles,
+                reveal = reveal,
+                artifactHost = artifactHost,
+                inlineChips = inlineChips,
+                transcriptImages = transcriptImages,
+                modifier = modifier,
+            )
     }
 }
 
@@ -224,8 +254,11 @@ private fun MarkdownBlock(
 private fun MarkdownLeafBlock(
     block: BlockNode,
     styles: MarkdownBlockStyles,
-    modifier: Modifier,
     reveal: BlockReveal?,
+    artifactHost: ArtifactHost?,
+    inlineChips: InlineChips?,
+    transcriptImages: TranscriptImageLoader?,
+    modifier: Modifier = Modifier,
 ) {
     when (block) {
         is BlockNode.TableRow ->
@@ -246,7 +279,8 @@ private fun MarkdownLeafBlock(
                 modifier = modifier,
             )
 
-        is BlockNode.Paragraph -> ParagraphBlock(block, styles, modifier, reveal)
+        is BlockNode.Paragraph ->
+            ParagraphBlock(block, styles, reveal, artifactHost, inlineChips, transcriptImages, modifier)
 
         is BlockNode.IndentedCodeBlock ->
             CodeBlock(
@@ -293,18 +327,20 @@ private fun MarkdownLeafBlock(
 private fun ParagraphBlock(
     block: BlockNode.Paragraph,
     styles: MarkdownBlockStyles,
-    modifier: Modifier,
     reveal: BlockReveal?,
+    artifactHost: ArtifactHost?,
+    inlineChips: InlineChips?,
+    transcriptImages: TranscriptImageLoader?,
+    modifier: Modifier = Modifier,
 ) {
-    val images = localTranscriptImages.current
     // Per paragraph rather than the run's settle, which flips with every pause in the stream.
     val ended by remember(reveal, block) { derivedStateOf { reveal == null || reveal.hasEnded(block.revealLength()) } }
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (images == null || block.children.none { it is InlineNode.Image }) {
-            RevealInlines(block.children, styles, Modifier, reveal)
+        if (transcriptImages == null || block.children.none { it is InlineNode.Image }) {
+            RevealInlines(block.children, styles, reveal, inlineChips = inlineChips)
         } else {
             val segments = remember(block.children) { block.children.imageSegments() }
             var offset = reveal?.offset ?: 0
@@ -313,7 +349,9 @@ private fun ParagraphBlock(
                 if (reveal != null) offset += segment.revealLength()
                 RevealGate(segmentReveal) {
                     when (segment) {
-                        is InlineSegment.Text -> RevealInlines(segment.nodes, styles, Modifier, segmentReveal)
+                        is InlineSegment.Text ->
+                            RevealInlines(segment.nodes, styles, segmentReveal, inlineChips = inlineChips)
+
                         is InlineSegment.Image -> {
                             val alpha = rememberAtomicRevealAlpha(segmentReveal)
                             MarkdownImage(
@@ -322,7 +360,7 @@ private fun ParagraphBlock(
                                     segment.node.alt
                                         .toAnnotatedString(styles.inline)
                                         .text,
-                                loader = images,
+                                loader = transcriptImages,
                                 fallbackStyle =
                                     MarkdownTheme.typography.bodyLarge.copy(
                                         color = MarkdownTheme.colors.textSecondary,
@@ -334,7 +372,7 @@ private fun ParagraphBlock(
                 }
             }
         }
-        ParagraphAttachments(block.children, ended = ended)
+        ParagraphAttachments(block.children, ended = ended, artifactHost = artifactHost)
     }
 }
 
@@ -342,6 +380,9 @@ private fun ParagraphBlock(
 private fun QuoteBlock(
     block: BlockNode.BlockQuote,
     styles: MarkdownBlockStyles,
+    artifactHost: ArtifactHost?,
+    inlineChips: InlineChips?,
+    transcriptImages: TranscriptImageLoader?,
     modifier: Modifier = Modifier,
     reveal: BlockReveal? = null,
 ) {
@@ -364,6 +405,9 @@ private fun QuoteBlock(
     ) {
         RevealChildren(block.children, reveal) { child, _, childReveal ->
             MarkdownBlock(
+                artifactHost = artifactHost,
+                inlineChips = inlineChips,
+                transcriptImages = transcriptImages,
                 block = child,
                 styles = styles,
                 reveal = childReveal,
@@ -384,7 +428,7 @@ private fun CodeBlock(
 ) {
     val language = SyntaxLanguageResolver.fromFence(languageHint ?: infoString)
     val highlighted = rememberHighlightedCode(literal, language, streaming = !isClosed)
-    val colors = localSyntaxColors.current
+    val colors = LocalSyntaxColors.current
     val annotatedCode =
         remember(literal, highlighted, language, colors) {
             styledCode(literal, highlighted, language, colors)
@@ -435,6 +479,9 @@ private fun CodeBlock(
 private fun ListBlock(
     block: BlockNode.ListBlock,
     styles: MarkdownBlockStyles,
+    artifactHost: ArtifactHost?,
+    inlineChips: InlineChips?,
+    transcriptImages: TranscriptImageLoader?,
     modifier: Modifier = Modifier,
     reveal: BlockReveal? = null,
 ) {
@@ -444,6 +491,9 @@ private fun ListBlock(
     ) {
         RevealChildren(block.items, reveal) { item, index, itemReveal ->
             ListItemBlock(
+                artifactHost = artifactHost,
+                inlineChips = inlineChips,
+                transcriptImages = transcriptImages,
                 block = item,
                 marker =
                     when (val type = block.type) {
@@ -462,6 +512,9 @@ private fun ListItemBlock(
     block: BlockNode.ListItem,
     marker: String,
     styles: MarkdownBlockStyles,
+    artifactHost: ArtifactHost?,
+    inlineChips: InlineChips?,
+    transcriptImages: TranscriptImageLoader?,
     modifier: Modifier = Modifier,
     reveal: BlockReveal? = null,
 ) {
@@ -489,6 +542,9 @@ private fun ListItemBlock(
         ) {
             RevealChildren(block.children, reveal) { child, _, childReveal ->
                 MarkdownBlock(
+                    artifactHost = artifactHost,
+                    inlineChips = inlineChips,
+                    transcriptImages = transcriptImages,
                     block = child,
                     styles = styles,
                     reveal = childReveal,
@@ -563,6 +619,7 @@ private fun MarkdownText(
 }
 
 @Composable
+@NonRestartableComposable
 private fun MarkdownText(
     text: String,
     style: TextStyle,

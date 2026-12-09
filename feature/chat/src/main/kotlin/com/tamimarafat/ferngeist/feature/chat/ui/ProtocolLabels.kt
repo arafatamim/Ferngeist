@@ -1,12 +1,14 @@
 package com.tamimarafat.ferngeist.feature.chat.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.res.stringResource
 import com.agentclientprotocol.model.ToolCallStatus
 import com.agentclientprotocol.model.ToolKind
 import com.tamimarafat.ferngeist.feature.chat.R
 
 @Composable
+@ReadOnlyComposable
 internal fun toolKindLabel(kind: ToolKind): String =
     when (kind) {
         ToolKind.READ -> stringResource(R.string.chat_tool_kind_read)
@@ -22,6 +24,7 @@ internal fun toolKindLabel(kind: ToolKind): String =
     }
 
 @Composable
+@ReadOnlyComposable
 internal fun toolCallStatusLabel(status: ToolCallStatus): String =
     when (status) {
         ToolCallStatus.PENDING -> stringResource(R.string.chat_tool_status_pending)
@@ -31,6 +34,7 @@ internal fun toolCallStatusLabel(status: ToolCallStatus): String =
     }
 
 @Composable
+@ReadOnlyComposable
 internal fun permissionKindLabel(kind: String): String =
     when (kind) {
         "allow_once" -> stringResource(R.string.chat_permission_kind_allow_once)

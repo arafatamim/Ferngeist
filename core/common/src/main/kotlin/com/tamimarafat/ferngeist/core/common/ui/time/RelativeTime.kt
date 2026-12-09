@@ -7,6 +7,7 @@ import android.text.format.DateFormat
 import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +38,7 @@ fun rememberPresentationTime(refreshing: Boolean = false): Long {
 }
 
 @Composable
+@ReadOnlyComposable
 fun relativeTime(
     updatedAt: Long,
     now: Long,

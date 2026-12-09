@@ -47,11 +47,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -119,7 +121,7 @@ private fun AddGatewayFlow(
 
     // A scanned or pasted payload fills in everything, so go straight to review instead of
     // making the user press Next on a screen that has nothing left to do.
-    LaunchedEffect(ui.uiState.importedPairingPayload) {
+    SideEffect(ui.uiState.importedPairingPayload) {
         if (ui.uiState.importedPairingPayload != null && stepIndex == 1) stepIndex = 2
     }
 
@@ -183,7 +185,7 @@ private fun AddGatewayPairingDialogHost(
     var dialogPairingCode by rememberSaveable { mutableStateOf("") }
     var dialogOpenedWhileSaving by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(openRequest) {
+    SideEffect(openRequest) {
         if (openRequest > 0) {
             visible = true
         }
@@ -206,7 +208,7 @@ private fun AddGatewayPairingDialogHost(
         },
         isLoading = isSaving,
     )
-    LaunchedEffect(isSaving) {
+    SideEffect(isSaving) {
         if (dialogOpenedWhileSaving && !isSaving) {
             visible = false
             dialogPairingCode = ""
@@ -229,11 +231,12 @@ private fun rememberAddGatewayUi(
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val resources = LocalResources.current
+    val currentOnNavigateBack by rememberUpdatedState(onNavigateBack)
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
-                AddGatewayEvent.GatewaySaved -> onNavigateBack()
+                AddGatewayEvent.GatewaySaved -> currentOnNavigateBack()
                 is AddGatewayEvent.ShowError -> snackbarHostState.showSnackbar(event.message)
             }
         }
@@ -274,7 +277,6 @@ private data class AddGatewayUi(
 
 @Composable
 private fun AddGatewayScaffoldContent(
-    modifier: Modifier = Modifier,
     stepIndex: Int,
     totalSteps: Int,
     step: GatewayPairingStep,
@@ -293,6 +295,7 @@ private fun AddGatewayScaffoldContent(
     onUpdateHost: (String) -> Unit,
     onCheckStatus: () -> Unit,
     onNext: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Box(
         modifier =
@@ -534,7 +537,7 @@ private fun ColumnScope.AddGatewayStepCard(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun StepHeader(step: GatewayPairingStep) {
+private fun ColumnScope.StepHeader(step: GatewayPairingStep) {
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.primaryContainer,
@@ -562,7 +565,7 @@ private fun StepHeader(step: GatewayPairingStep) {
 }
 
 @Composable
-private fun StepBody(
+private fun ColumnScope.StepBody(
     stepIndex: Int,
     pairingQrPayload: String,
     name: String,

@@ -111,7 +111,7 @@ fun CwdDialog(
             if (suggestions.isNotEmpty()) {
                 CwdSuggestionList(
                     suggestions = suggestions,
-                    onCwdSelected = onCwdDialogValueChange,
+                    onCwdSelect = onCwdDialogValueChange,
                     onRemoveRecentCwd = onRemoveRecentCwd,
                 )
             }
@@ -139,7 +139,7 @@ fun CwdDialog(
 @Composable
 private fun CwdSuggestionList(
     suggestions: List<CwdSuggestion>,
-    onCwdSelected: (String) -> Unit,
+    onCwdSelect: (String) -> Unit,
     onRemoveRecentCwd: (String) -> Unit,
 ) {
     LazyColumn(
@@ -154,7 +154,7 @@ private fun CwdSuggestionList(
                 CwdSuggestionRow(
                     suggestion = suggestion,
                     shapes = ListItemDefaults.segmentedShapes(index, suggestions.size),
-                    onCwdSelected = onCwdSelected,
+                    onCwdSelect = onCwdSelect,
                     onRemoveRecentCwd = onRemoveRecentCwd,
                 )
             }
@@ -168,13 +168,13 @@ private fun CwdSuggestionList(
 private fun CwdSuggestionRow(
     suggestion: CwdSuggestion,
     shapes: ListItemShapes,
-    onCwdSelected: (String) -> Unit,
+    onCwdSelect: (String) -> Unit,
     onRemoveRecentCwd: (String) -> Unit,
 ) {
     val isRecent = suggestion.source == CwdSuggestionSource.RECENT
     val removeRecent = { onRemoveRecentCwd(suggestion.cwd) }
     SegmentedListItem(
-        onClick = { onCwdSelected(suggestion.cwd) },
+        onClick = { onCwdSelect(suggestion.cwd) },
         shapes = shapes,
         modifier =
             Modifier

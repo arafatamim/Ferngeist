@@ -2,6 +2,7 @@ package com.tamimarafat.ferngeist.feature.chat.ui.composer
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.focus.FocusRequester
 import com.tamimarafat.ferngeist.core.model.ChatFileData
@@ -73,13 +74,13 @@ class ComposerAttachmentModeTest {
             showConnectionStatusDialog = mutableStateOf(false),
             showGitStatusSheet = mutableStateOf(false),
             showSwitcherSheet = mutableStateOf(false),
-            composerContentHeightPx = mutableStateOf(0),
+            composerContentHeightPx = mutableIntStateOf(0),
             messageText = TextFieldState(),
             selectedImages = mutableStateOf(emptyList()),
             selectedFiles = mutableStateOf(emptyList()),
             composerMode = mutableStateOf(mode),
             focusRequester = FocusRequester(),
-            imageFocusTrigger = mutableStateOf(0),
-            composerFocusTrigger = mutableStateOf(0),
+            imageFocusTrigger = mutableIntStateOf(0),
+            composerFocusTrigger = mutableIntStateOf(0),
         )
 }

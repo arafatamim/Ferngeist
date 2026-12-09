@@ -29,7 +29,6 @@ import com.tamimarafat.ferngeist.feature.chat.R
 import com.tamimarafat.ferngeist.feature.chat.ui.TOOL_STATUS_MIN_SCALE
 import com.tamimarafat.ferngeist.feature.chat.ui.TOOL_STATUS_SETTLE_MS
 import com.tamimarafat.ferngeist.feature.chat.ui.message.PlanBubble
-import com.tamimarafat.ferngeist.feature.chat.ui.toolKindIcon
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

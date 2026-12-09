@@ -38,6 +38,9 @@ internal fun UserBubblePreview(
                 onRetryMessage = onRetryMessage,
                 onImageClick = {},
                 maxLines = maxLines,
+                artifactHost = null,
+                audioPlaybackController = null,
+                quoteSelection = null,
             )
         }
     }

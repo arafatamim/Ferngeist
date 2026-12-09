@@ -47,19 +47,20 @@ class ConventionsTest {
     }
 
     @Test
-    fun properties_useLowerCamelOrUpperSnakeForConstants() {
+    fun properties_followNamingConventions() {
         Konsist.scopeFromProduction().properties().assertTrue {
             it.hasNameMatching(lowerCamel) ||
-                (it.hasModifier(KoModifier.CONST) && it.hasNameMatching(upperSnake))
+                (it.isVal && it.hasNameMatching(upperSnake)) ||
+                (it.isTopLevel && it.isVal && it.hasNameMatching(upperCamel))
         }
     }
 
     @Test
-    fun enumConstants_useUpperSnakeCase() {
+    fun enumConstants_useUpperSnakeOrUpperCamelCase() {
         Konsist.scopeFromProduction().classes()
             .filter { it.hasModifier(KoModifier.ENUM) }
             .flatMap { it.enumConstants }
-            .assertTrue { it.hasNameMatching(upperSnake) }
+            .assertTrue { it.hasNameMatching(upperSnake) || it.hasNameMatching(upperCamel) }
     }
 
     @Test

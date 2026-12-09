@@ -4,13 +4,11 @@ config:
 
 naming:
   FunctionNaming:
-    functionPattern: '[a-zA-Z][a-zA-Z0-9]*'
-    # Compose functions are PascalCase by convention (e.g. FooButton); detekt's
-    # FunctionNaming otherwise flags every @Composable as a violation.
-    ignoreAnnotated: ['Composable']
+    # Compose function naming is checked by the dedicated Compose ruleset.
+    ignoreAnnotated: ["Composable"]
   FunctionParameterNaming:
     # Allow the Kotlin `_` prefix for intentionally-unused parameters.
-    parameterPattern: '[a-z_][A-Za-z0-9_]*'
+    parameterPattern: "[a-z_][A-Za-z0-9_]*"
 
 style:
   MaxLineLength:
@@ -23,10 +21,10 @@ style:
     max: 4
   UnusedParameter:
     # Kotlin convention: `_`-prefixed params are intentionally unused.
-    allowedNames: 'ignored|expected|_.*'
+    allowedNames: "ignored|expected|_.*"
   UnusedPrivateFunction:
     # @Preview functions are invoked by tooling rather than Kotlin callers.
-    ignoreAnnotated: ['Preview']
+    ignoreAnnotated: ["Preview"]
   # Dispatcher providers are injection boundaries; exceptions stay local to the binding.
 
 complexity:
@@ -34,11 +32,11 @@ complexity:
     # Compose UI functions are long by structure (parameter lists + UI trees),
     # same rationale as FunctionNaming above; LongMethod still guards
     # ViewModels, reducers, and other logic-bearing functions.
-    ignoreAnnotated: ['Composable']
+    ignoreAnnotated: ["Composable"]
   LongParameterList:
     # Compose state hoisting uses explicit state, callbacks, and slots;
     # Room SQL bindings and other functions retain the project parameter limit.
-    ignoreAnnotated: ['Composable']
+    ignoreAnnotated: ["Composable"]
   # Thresholds are the house limit, not a survey of current code. Anything already
   # over it is listed in the per-module detekt-baseline.xml files; raising a number
   # here instead of splitting the type is how a 1300-line file becomes acceptable.
@@ -63,3 +61,45 @@ complexity:
     active: true
     allowedDuplications: 3
     allowedWithLengthLessThan: 5
+
+Compose:
+  # Theme tokens plus transcript/workspace context the markdown renderer reads at depth.
+  CompositionLocalAllowlist:
+    allowedCompositionLocals:
+      - LocalGitSemanticColors
+      - LocalSyntaxColors
+      - LocalAttachmentSurface
+      - LocalMarkdownColors
+      - LocalMarkdownTypography
+      - LocalTurnPaths
+      - LocalWorkingTreeChanges
+      - LocalTurnGitFallback
+      - LocalWorkspaceFiles
+      - LocalWorkspaceRoot
+  # focusRequester.requestFocus() needs the frame LaunchedEffect gives it; keyed
+  # SideEffect runs in the apply phase, before the node is placed. Matched by the
+  # fully-qualified callable id, per the rule implementation.
+  UnnecessaryLaunchedEffect:
+    allowedCallNames:
+      - androidx.compose.ui.focus.FocusRequester.requestFocus
+  ParameterNaming:
+    # "Thought" is in the rule's irregular past-tense list; the param name is present tense.
+    allowedLambdaParameterNames:
+      - onDismissThought
+  # Screens are split into private hosts that share their MviViewModel's dispatch, effects and stores.
+  ViewModelForwarding:
+    active: false
+  # Workspace panes build their ViewModel from a per-selection ViewModelStoreOwner created in the body.
+  ViewModelInjection:
+    active: false
+  # Screen-local MutableState fields (fold/rail counters, drag distance) are registration channels, not public APIs.
+  MutableStateParam:
+    active: false
+  # Renderer locals (reveal offsets, gate flags) are recomputed every pass by design, not lost state.
+  VarsWithoutStateBacking:
+    active: false
+  # A lone sub-component modifier must keep its xModifier name; `modifier` is reserved for the root.
+  ModifierNaming:
+    active: false
+  # ModifierNotUsedAtRoot, ContentEmitterReturningValues, MutableParams, StateParam and
+  # MultipleEmitters stay at the ruleset default (active); the code satisfies them.

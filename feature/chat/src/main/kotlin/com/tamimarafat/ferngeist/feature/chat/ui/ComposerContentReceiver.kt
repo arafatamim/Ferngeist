@@ -50,10 +50,10 @@ internal fun acceptsAttachmentMimeType(
 internal fun Modifier.composerContentReceiver(
     canSendImages: Boolean,
     canSendFiles: Boolean,
-    canSendAudio: Boolean = false,
     onUris: (List<Uri>) -> Unit,
     onDragHoverChange: (Boolean) -> Unit,
     onNothingToAttach: () -> Unit,
+    canSendAudio: Boolean = false,
 ): Modifier {
     val contentResolver = LocalContext.current.contentResolver
     // Depth, not a flag: the text field inside this node is a drop target of its own and hands its

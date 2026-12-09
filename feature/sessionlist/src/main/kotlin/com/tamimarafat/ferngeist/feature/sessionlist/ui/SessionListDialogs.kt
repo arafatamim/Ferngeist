@@ -1,6 +1,7 @@
 package com.tamimarafat.ferngeist.feature.sessionlist.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.key
 import androidx.compose.ui.res.stringResource
 import com.tamimarafat.ferngeist.core.common.ui.auth.AuthenticationDialog
@@ -37,7 +38,7 @@ internal fun SessionListOverlays(
     loadRefs: suspend (String) -> GatewayGitRefs,
     worktreeError: String?,
     creatingWorktree: Boolean,
-    onWorktreeFormChanged: () -> Unit,
+    onWorktreeFormChange: () -> Unit,
     onDismissWorktreeSheet: () -> Unit,
     onCreateWorktreeSession: (repo: String, base: String?, branch: String?) -> Unit,
     pendingWorktreeRemoval: SessionListEvent.ConfirmRemoveWorktree?,
@@ -79,7 +80,7 @@ internal fun SessionListOverlays(
             initialBase = initialBase,
             error = worktreeError,
             creating = creatingWorktree,
-            onFormChanged = onWorktreeFormChanged,
+            onFormChange = onWorktreeFormChange,
             onCreate = onCreateWorktreeSession,
             loadRefs = loadRefs,
             onDismiss = onDismissWorktreeSheet,
@@ -158,6 +159,7 @@ private fun SessionCwdDialog(
 }
 
 @Composable
+@NonRestartableComposable
 private fun SessionConnectionStatusDialog(
     connectionState: ChatConnectionState,
     diagnostics: ChatConnectionDiagnostics,

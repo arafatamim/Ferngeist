@@ -60,7 +60,7 @@ internal fun ChatChangedFile.revision() = "$status:$added:$removed"
  * The working tree's changed files, provided to the newest turn only: git reports the tree as it is
  * now, so counts it gave an older turn would include everything since.
  */
-internal val localWorkingTreeChanges = compositionLocalOf { emptyList<ChatChangedFile>() }
+internal val LocalWorkingTreeChanges = compositionLocalOf { emptyList<ChatChangedFile>() }
 
 /**
  * Git's changed files that can stand for the newest turn's work: a file already changed when the
@@ -86,7 +86,7 @@ internal data class TurnGitFallback(
     val onRefresh: () -> Unit = {},
 )
 
-internal val localTurnGitFallback = compositionLocalOf { TurnGitFallback() }
+internal val LocalTurnGitFallback = compositionLocalOf { TurnGitFallback() }
 
 /** One file a turn changed: the diffs the turn reported for it (maybe none), and the last call that touched it. */
 internal class FileChange(
@@ -194,7 +194,7 @@ internal fun TurnChanges(
         }
         return
     }
-    val tree = localWorkingTreeChanges.current
+    val tree = LocalWorkingTreeChanges.current
     val stats =
         remember(files, tree) {
             files.map { it.stats(tree) }

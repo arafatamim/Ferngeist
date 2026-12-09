@@ -38,4 +38,4 @@ val darkGitSemanticColors =
         neutral = Color(0xFFBDBDBD), // gray 400
     )
 
-val localGitSemanticColors = staticCompositionLocalOf { lightGitSemanticColors }
+val LocalGitSemanticColors = staticCompositionLocalOf { lightGitSemanticColors }

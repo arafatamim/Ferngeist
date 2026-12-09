@@ -73,7 +73,7 @@ private fun rememberChatScrollAndAnimation(
     renderedMessages: List<ChatMessage>,
     activelyStreaming: Boolean,
     composerExpanded: Boolean,
-    onScrollSnapshotChanged: (ChatScrollSnapshot) -> Unit,
+    onScrollSnapshotChange: (ChatScrollSnapshot) -> Unit,
 ): ChatScrollAndAnimation {
     // --- Scroll system ---
     val scrollHandle =
@@ -83,7 +83,7 @@ private fun rememberChatScrollAndAnimation(
             activelyStreaming = activelyStreaming,
             restoredScrollSnapshot = state.restoredScrollSnapshot,
             restoreReady = renderedMessages.isNotEmpty() && !state.isLoading,
-            onScrollSnapshotChanged = onScrollSnapshotChanged,
+            onScrollSnapshotChange = onScrollSnapshotChange,
         )
 
     val showJumpToBottom = scrollHandle.showJumpToBottom
@@ -240,7 +240,7 @@ internal fun rememberChatDerived(
     selectedThoughtSegmentId: MutableState<String?>,
     selectedToolCallSegmentId: MutableState<String?>,
     composerExpanded: Boolean,
-    onScrollSnapshotChanged: (ChatScrollSnapshot) -> Unit,
+    onScrollSnapshotChange: (ChatScrollSnapshot) -> Unit,
 ): ChatDerivedValues {
     val configDerived =
         rememberChatConfigDerived(state, selectedConfigPickerOptionId)
@@ -255,7 +255,7 @@ internal fun rememberChatDerived(
             renderedMessages = messages.renderedMessages,
             activelyStreaming = configDerived.activelyStreaming,
             composerExpanded = composerExpanded,
-            onScrollSnapshotChanged = onScrollSnapshotChanged,
+            onScrollSnapshotChange = onScrollSnapshotChange,
         )
     return buildChatDerivedValues(
         configDerived = configDerived,

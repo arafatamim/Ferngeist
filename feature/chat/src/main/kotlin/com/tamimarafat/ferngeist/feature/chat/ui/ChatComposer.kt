@@ -80,8 +80,8 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -184,8 +184,8 @@ private val expandedComposerMinHeight = 142.dp
  * @param currentModeLabel The human-readable label for the current mode.
  * @param showStopAction Whether a turn is running that can be stopped.
  * @param focusRequester To request focus when expanding.
- * @param onFocusCleared Callback when focus is cleared (e.g., closing the composer).
- * @param onHeightChanged Callback to report the current height of the composer to the parent.
+ * @param onFocusClear Callback when focus is cleared (e.g., closing the composer).
+ * @param onHeightChange Callback to report the current height of the composer to the parent.
  * @param dragDistance How far the panel is dragged past its height; hoisted so the stack above can follow it.
  * @param onSend Action to send the current message.
  * @param onCancelStreaming Action to stop the current generation.
@@ -199,7 +199,6 @@ private val expandedComposerMinHeight = 142.dp
  */
 @Composable
 internal fun ChatComposerBar(
-    modifier: Modifier = Modifier,
     state: ChatState,
     toolbarConfigOptions: List<ChatConfigOption>,
     recentModelValues: List<String>,
@@ -207,7 +206,7 @@ internal fun ChatComposerBar(
     onModeChange: (ComposerMode) -> Unit,
     messageText: TextFieldState,
     mentionState: ComposerSuggestionState,
-    onMentionSelected: (String, Int?) -> Unit,
+    onMentionSelect: (String, Int?) -> Unit,
     inputAlpha: () -> Float,
     buttonsAlpha: () -> Float,
     showModeButton: Boolean,
@@ -216,9 +215,8 @@ internal fun ChatComposerBar(
     showStopAction: Boolean,
     focusRequester: FocusRequester,
     focusEditor: @Composable () -> Unit,
-    onFocusCleared: () -> Unit,
-    onHeightChanged: (Int) -> Unit,
-    dragDistance: MutableFloatState = remember(mode) { mutableFloatStateOf(0f) },
+    onFocusClear: () -> Unit,
+    onHeightChange: (Int) -> Unit,
     onSend: () -> Unit,
     onCancelStreaming: () -> Unit,
     onSetStringConfigOption: (String, String) -> Unit,
@@ -229,20 +227,22 @@ internal fun ChatComposerBar(
     onJumpToBottom: () -> Unit,
     canSendImages: Boolean,
     selectedImages: List<ChatImageData>,
-    onImagesChanged: (List<ChatImageData>) -> Unit,
+    onImagesChange: (List<ChatImageData>) -> Unit,
     canSendFiles: Boolean,
     selectedFiles: List<ChatFileData>,
-    onFilesChanged: (List<ChatFileData>) -> Unit,
+    onFilesChange: (List<ChatFileData>) -> Unit,
     canSendAudio: Boolean,
     selectedAudios: List<ChatAudioData>,
-    onAudiosChanged: (List<ChatAudioData>) -> Unit,
+    onAudiosChange: (List<ChatAudioData>) -> Unit,
     selectedResourceLinks: List<ChatPromptResourceLink>,
-    onResourceLinksChanged: (List<ChatPromptResourceLink>) -> Unit,
+    onResourceLinksChange: (List<ChatPromptResourceLink>) -> Unit,
     attachmentPickers: AttachmentPickers,
     dropTargetActive: Boolean,
     onAttachUris: (List<Uri>) -> Unit,
     snackbarHostState: SnackbarHostState,
     sharedTransitionScope: SharedTransitionScope,
+    modifier: Modifier = Modifier,
+    dragDistance: MutableFloatState = remember(mode) { mutableFloatStateOf(0f) },
 ) {
     var showModeMenu by remember { mutableStateOf(false) }
     var showOptionsMenu by remember { mutableStateOf(false) }
@@ -261,7 +261,7 @@ internal fun ChatComposerBar(
 
     val closeComposer: () -> Unit = {
         onModeChange(ComposerMode.COLLAPSED)
-        onFocusCleared()
+        onFocusClear()
     }
     val changePanelMode: (ComposerMode) -> Unit = { nextMode ->
         if (nextMode == ComposerMode.COLLAPSED) closeComposer() else onModeChange(nextMode)
@@ -275,7 +275,7 @@ internal fun ChatComposerBar(
             editorScroll = editorScroll,
             messageText = messageText,
             mentionState = mentionState,
-            onMentionSelected = onMentionSelected,
+            onMentionSelect = onMentionSelect,
             inlineHint = inlineHint,
             inputAlpha = inputAlpha,
             focusRequester = focusRequester,
@@ -287,15 +287,15 @@ internal fun ChatComposerBar(
             onSend = onSend,
             canSendImages = canSendImages,
             selectedImages = selectedImages,
-            onImagesChanged = onImagesChanged,
+            onImagesChange = onImagesChange,
             canSendFiles = canSendFiles,
             selectedFiles = selectedFiles,
-            onFilesChanged = onFilesChanged,
+            onFilesChange = onFilesChange,
             canSendAudio = canSendAudio,
             selectedAudios = selectedAudios,
-            onAudiosChanged = onAudiosChanged,
+            onAudiosChange = onAudiosChange,
             selectedResourceLinks = selectedResourceLinks,
-            onResourceLinksChanged = onResourceLinksChanged,
+            onResourceLinksChange = onResourceLinksChange,
             attachmentPickers = attachmentPickers,
             dropTargetActive = editorDropTargetActive,
             agentIconUrl = state.iconUrl,
@@ -338,7 +338,8 @@ internal fun ChatComposerBar(
     // re-laid out the list on every frame of the expand/collapse.
     val collapsedHeight = maxOf(collapsedComposerHeight, targetFabSize)
     val restingHeightPx = with(density) { (if (composerExpanded) expandedHeight else collapsedHeight).roundToPx() }
-    LaunchedEffect(restingHeightPx) { onHeightChanged(restingHeightPx) }
+    val currentOnHeightChange by rememberUpdatedState(onHeightChange)
+    SideEffect(restingHeightPx) { currentOnHeightChange(restingHeightPx) }
     val boundsSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Rect>()
     val boundsTransform = remember(boundsSpec) { BoundsTransform { _, _ -> boundsSpec } }
     val crossfadeIn = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec())
@@ -488,7 +489,7 @@ private fun ComposerPanel(
     onModeChange: (ComposerMode) -> Unit,
     backProgress: () -> Float,
     onContentHeightPx: (Int) -> Unit,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     content: @Composable (fillEditor: Boolean) -> Unit,
 ) {
     // Growing with the text is spatial motion, so it takes the theme's spatial spec.
@@ -549,7 +550,7 @@ private fun ComposerFab(
     dropTargetActive: Boolean,
     iconAlpha: () -> Float,
     onClick: () -> Unit,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     val icon = if (dropTargetActive) Icons.Default.MoveToInbox else Icons.Default.Edit
     val openComposer by rememberUpdatedState(onClick)
@@ -605,7 +606,7 @@ internal fun ExpandedComposerContent(
     editorScroll: ScrollState,
     messageText: TextFieldState,
     mentionState: ComposerSuggestionState,
-    onMentionSelected: (String, Int?) -> Unit,
+    onMentionSelect: (String, Int?) -> Unit,
     inlineHint: String?,
     inputAlpha: () -> Float,
     focusRequester: FocusRequester,
@@ -617,15 +618,15 @@ internal fun ExpandedComposerContent(
     onSend: () -> Unit,
     canSendImages: Boolean,
     selectedImages: List<ChatImageData>,
-    onImagesChanged: (List<ChatImageData>) -> Unit,
+    onImagesChange: (List<ChatImageData>) -> Unit,
     canSendFiles: Boolean,
     selectedFiles: List<ChatFileData>,
-    onFilesChanged: (List<ChatFileData>) -> Unit,
+    onFilesChange: (List<ChatFileData>) -> Unit,
     canSendAudio: Boolean,
     selectedAudios: List<ChatAudioData>,
-    onAudiosChanged: (List<ChatAudioData>) -> Unit,
+    onAudiosChange: (List<ChatAudioData>) -> Unit,
     selectedResourceLinks: List<ChatPromptResourceLink>,
-    onResourceLinksChanged: (List<ChatPromptResourceLink>) -> Unit,
+    onResourceLinksChange: (List<ChatPromptResourceLink>) -> Unit,
     attachmentPickers: AttachmentPickers,
     dropTargetActive: Boolean,
     agentIconUrl: String?,
@@ -656,7 +657,7 @@ internal fun ExpandedComposerContent(
         modifier =
             editorBounds
                 .graphicsLayer { alpha = inputAlpha() }
-                .onPreviewKeyEvent { mentionState.onKey(it, onMentionSelected) }
+                .onPreviewKeyEvent { mentionState.onKey(it, onMentionSelect) }
                 .onEscapeKey(onEscape = onClose)
                 // Restates the send button's contract for the keyboard: the button is disabled
                 // while the field is blank and has no attachments, so the shortcut is too.
@@ -684,12 +685,12 @@ internal fun ExpandedComposerContent(
                 audios = selectedAudios,
                 files = selectedFiles,
                 links = selectedResourceLinks,
-                onImagesChanged = onImagesChanged,
-                onAudiosChanged = onAudiosChanged,
-                onFilesChanged = onFilesChanged,
-                onLinksChanged = onResourceLinksChanged,
+                onImagesChange = onImagesChange,
+                onAudiosChange = onAudiosChange,
+                onFilesChange = onFilesChange,
+                onLinksChange = onResourceLinksChange,
             )
-            ComposerSuggestionRow(mentionState, onMentionSelected)
+            ComposerSuggestionRow(mentionState, onMentionSelect)
             Surface(
                 // Concentric with the panel: its 28dp corner less the 12dp inset.
                 shape = MaterialTheme.shapes.large,
@@ -823,7 +824,7 @@ private fun ExpandedComposerTextField(
     focusRequester: FocusRequester,
     onSend: () -> Unit,
     lineLimits: TextFieldLineLimits,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val scrollState = rememberScrollState()
@@ -1049,10 +1050,10 @@ private fun JumpToBottomButton(onJumpToBottom: () -> Unit) {
  */
 @Composable
 internal fun PrimaryComposerActionButton(
-    enabled: Boolean = true,
-    modifier: Modifier = Modifier,
     onClick: () -> Unit,
     chatIcon: ImageVector,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     FilledIconButton(
         onClick = onClick,

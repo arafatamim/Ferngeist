@@ -100,6 +100,9 @@ class UserBubbleSendingPulseTest {
                             ),
                         onRetryMessage = null,
                         onImageClick = {},
+                        artifactHost = null,
+                        audioPlaybackController = null,
+                        quoteSelection = null,
                     )
                 }
             }

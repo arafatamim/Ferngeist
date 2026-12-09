@@ -25,7 +25,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.agentclientprotocol.model.ContentBlock
 import com.agentclientprotocol.model.EmbeddedResourceResource
-import com.tamimarafat.ferngeist.core.common.ui.localSyntaxColors
+import com.tamimarafat.ferngeist.core.common.ui.LocalSyntaxColors
 import com.tamimarafat.ferngeist.core.git.syntax.SyntaxLanguageResolver
 import com.tamimarafat.ferngeist.core.git.syntax.rememberHighlightedCode
 import com.tamimarafat.ferngeist.core.git.syntax.styledCode
@@ -33,6 +33,7 @@ import com.tamimarafat.ferngeist.core.model.content.chatFile
 import com.tamimarafat.ferngeist.core.model.content.chatResourceLink
 import com.tamimarafat.ferngeist.feature.chat.FileAttachmentHelper
 import com.tamimarafat.ferngeist.feature.chat.R
+import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactHost
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.AttachmentCard
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ResourceLinkCards
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.attachmentCardModifier
@@ -41,10 +42,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun ResourceLinkContentBlock(block: ContentBlock.ResourceLink) {
+internal fun ResourceLinkContentBlock(
+    block: ContentBlock.ResourceLink,
+    artifactHost: ArtifactHost?,
+) {
     val file = remember(block) { block.chatResourceLink() }
     if (file != null) {
-        ResourceLinkCards(listOf(file), animate = false)
+        ResourceLinkCards(listOf(file), animate = false, artifactHost = artifactHost)
     } else {
         val uriHandler = LocalUriHandler.current
         val context = LocalContext.current
@@ -141,7 +145,7 @@ private fun EmbeddedTextReader(
                     items(chunks.size) { index ->
                         val text = resource.text.substring(chunks[index])
                         val highlighted = rememberHighlightedCode(text, label, streaming = false)
-                        val colors = localSyntaxColors.current
+                        val colors = LocalSyntaxColors.current
                         val body =
                             remember(text, highlighted, label, colors) { styledCode(text, highlighted, label, colors) }
                         Text(body, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))

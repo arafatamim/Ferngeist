@@ -23,8 +23,11 @@ import com.tamimarafat.ferngeist.core.common.R
 import com.tamimarafat.ferngeist.core.model.AgentInstallProgress
 
 @Composable
-fun AgentInstallStatus(progress: AgentInstallProgress) {
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+fun AgentInstallStatus(
+    progress: AgentInstallProgress,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         AgentInstallIndicator(progress, Modifier.size(48.dp))
     }
 }

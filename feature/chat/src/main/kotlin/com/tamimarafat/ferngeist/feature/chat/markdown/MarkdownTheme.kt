@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -71,16 +72,20 @@ internal data class MarkdownTypography(
     }
 }
 
-private val localMarkdownColors = staticCompositionLocalOf<MarkdownColors> { error("No ProvideMarkdownTheme") }
-private val localMarkdownTypography =
+private val LocalMarkdownColors = staticCompositionLocalOf<MarkdownColors> { error("No ProvideMarkdownTheme") }
+private val LocalMarkdownTypography =
     staticCompositionLocalOf<MarkdownTypography> { error("No ProvideMarkdownTheme") }
 
 internal object MarkdownTheme {
     val colors: MarkdownColors
-        @Composable get() = localMarkdownColors.current
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalMarkdownColors.current
 
     val typography: MarkdownTypography
-        @Composable get() = localMarkdownTypography.current
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalMarkdownTypography.current
 }
 
 /**
@@ -126,8 +131,8 @@ internal fun ProvideMarkdownTheme(
         }
     val tinted = remember(typography, scheme) { typography.withTextColors(scheme.onSurface, scheme.onSurfaceVariant) }
     CompositionLocalProvider(
-        localMarkdownColors provides colors,
-        localMarkdownTypography provides tinted,
+        LocalMarkdownColors provides colors,
+        LocalMarkdownTypography provides tinted,
         content = content,
     )
 }

@@ -44,10 +44,10 @@ internal fun SessionListEmptyContent(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun EmptySessionList(
-    modifier: Modifier = Modifier,
     supportsSessionList: Boolean,
-    scopeName: String? = null,
     onCreateSession: () -> Unit,
+    modifier: Modifier = Modifier,
+    scopeName: String? = null,
 ) {
     Box(
         modifier = modifier,

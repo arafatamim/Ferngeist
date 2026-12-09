@@ -3,7 +3,6 @@ package com.tamimarafat.ferngeist.feature.chat.markdown
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.withStyle
@@ -19,9 +18,6 @@ internal class InlineChips(
     val content: (String, Int) -> InlineTextContent,
     val link: (String) -> Pair<String, String>? = { null },
 )
-
-/** Null (no chips) by default, so previews and every renderer outside an assistant run are untouched. */
-internal val localInlineChips = compositionLocalOf<InlineChips?> { null }
 
 /**
  * Appends [literal], each of [chips]' matches as a placeholder. A chip's alternate text is the text

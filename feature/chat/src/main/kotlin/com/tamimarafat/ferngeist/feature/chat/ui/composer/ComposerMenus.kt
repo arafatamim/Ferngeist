@@ -38,6 +38,7 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -65,7 +66,6 @@ import com.tamimarafat.ferngeist.feature.chat.R
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ModeMenuButton(
-    modifier: Modifier = Modifier,
     currentModeLabel: String,
     modeOption: ChatConfigOption.Select,
     maxWidth: Dp,
@@ -73,6 +73,7 @@ internal fun ModeMenuButton(
     onExpandedChange: (Boolean) -> Unit,
     interactionSource: MutableInteractionSource,
     onSetConfigOption: (String, String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val dragSelect = rememberDragSelectMenuState(onExpandedChange)
     Box(modifier = modifier) {
@@ -412,6 +413,7 @@ internal fun ConfigOptionMenuItem(
  * Extension to get a user-friendly subtitle for a config option in the dropdown.
  */
 @Composable
+@ReadOnlyComposable
 internal fun ChatConfigOption.dropdownSubtitle(): String =
     when (this) {
         is ChatConfigOption.BooleanOption ->

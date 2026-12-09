@@ -37,6 +37,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,6 +54,7 @@ import com.tamimarafat.ferngeist.core.common.ui.ProjectTitleSharedBoundsKey
 import com.tamimarafat.ferngeist.core.common.ui.handCursor
 import com.tamimarafat.ferngeist.core.common.ui.refresh.PullToRefreshLoadingIndicator
 import com.tamimarafat.ferngeist.core.common.ui.status.isActive
+import com.tamimarafat.ferngeist.core.git.ui.FileMarkdownRenderer
 import com.tamimarafat.ferngeist.core.git.ui.ProjectGitAction
 import com.tamimarafat.ferngeist.core.model.iconUrl
 import com.tamimarafat.ferngeist.core.model.isSameCwd
@@ -98,6 +100,8 @@ fun ProjectScreen(
     onNavigateToChat: OnOpenProjectChat,
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
+    markdownRenderer: FileMarkdownRenderer,
+    modifier: Modifier = Modifier,
     sharedBoundsEnabled: Boolean = true,
 ) {
     val project by viewModel.project.collectAsState()
@@ -141,7 +145,7 @@ fun ProjectScreen(
 
     Box(
         modifier =
-            Modifier
+            modifier
                 .projectSharedBounds(
                     project.takeIf { sharedBoundsEnabled },
                     sharedTransitionScope,
@@ -165,7 +169,7 @@ fun ProjectScreen(
                     sharedTransitionScope,
                     animatedContentScope,
                     sharedBoundsEnabled,
-                    gitAction = { ProjectGitAction(gitTarget, viewModel.gitReaderFactory) },
+                    gitAction = { ProjectGitAction(gitTarget, viewModel.gitReaderFactory, markdownRenderer) },
                     filterChips = {
                         ActiveFilterChips(
                             agentName = selectedAgent?.name,
@@ -265,7 +269,7 @@ fun ProjectScreen(
             initialBase = project?.checkout?.branch.orEmpty(),
             error = error,
             creating = creating,
-            onFormChanged = viewModel::clearWorktreeError,
+            onFormChange = viewModel::clearWorktreeError,
             onCreate = viewModel::createWorktree,
             loadRefs = viewModel::repoRefs,
             onDismiss = {
@@ -312,13 +316,16 @@ private fun ProjectEvents(
     onNavigateToChat: OnOpenProjectChat,
     onConfirmRemove: (SessionListEvent.ConfirmRemoveWorktree) -> Unit,
 ) {
+    val currentOnNavigateToChat by rememberUpdatedState(onNavigateToChat)
+    val currentOnConfirmRemove by rememberUpdatedState(onConfirmRemove)
+
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
                 is SessionListEvent.NavigateToChat ->
-                    onNavigateToChat(event.serverId, event.sessionId, event.cwd, event.updatedAt, event.title)
+                    currentOnNavigateToChat(event.serverId, event.sessionId, event.cwd, event.updatedAt, event.title)
                 is SessionListEvent.ShowError -> snackbarHostState.showSnackbar(event.message)
-                is SessionListEvent.ConfirmRemoveWorktree -> onConfirmRemove(event)
+                is SessionListEvent.ConfirmRemoveWorktree -> currentOnConfirmRemove(event)
             }
         }
     }

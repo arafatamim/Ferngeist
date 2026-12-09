@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -264,6 +265,7 @@ private fun rememberDotContraction(status: TurnStatus): Animatable<Float, *> {
 }
 
 @Composable
+@ReadOnlyComposable
 private fun TurnStatus.lineColor(): Color =
     when (this) {
         // A solid primary tone a few steps nearer the surface in either theme (80 in light,

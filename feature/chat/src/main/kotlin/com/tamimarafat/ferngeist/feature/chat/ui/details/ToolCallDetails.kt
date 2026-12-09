@@ -5,6 +5,7 @@ package com.tamimarafat.ferngeist.feature.chat.ui.details
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,17 +54,19 @@ import com.tamimarafat.ferngeist.core.model.ChatImageData
 import com.tamimarafat.ferngeist.core.model.ToolCallDisplay
 import com.tamimarafat.ferngeist.feature.chat.IncrementalMarkdown
 import com.tamimarafat.ferngeist.feature.chat.R
+import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactHost
+import com.tamimarafat.ferngeist.feature.chat.markdown.image.TranscriptImageLoader
 import com.tamimarafat.ferngeist.feature.chat.ui.AGENT_TEXT_MAX_LINES
 import com.tamimarafat.ferngeist.feature.chat.ui.ImageFullscreenViewer
 import com.tamimarafat.ferngeist.feature.chat.ui.RenderedMarkdown
 import com.tamimarafat.ferngeist.feature.chat.ui.TerminalRenderer
+import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
 import com.tamimarafat.ferngeist.feature.chat.ui.content.ContentBlockRenderer
 import com.tamimarafat.ferngeist.feature.chat.ui.files.diffs
 import com.tamimarafat.ferngeist.feature.chat.ui.files.displayLabel
 import com.tamimarafat.ferngeist.feature.chat.ui.files.fileLocation
 import com.tamimarafat.ferngeist.feature.chat.ui.files.gitFallbackDiffs
 import com.tamimarafat.ferngeist.feature.chat.ui.files.titleWithFile
-import com.tamimarafat.ferngeist.feature.chat.ui.localFileOpener
 import com.tamimarafat.ferngeist.feature.chat.ui.toolCallStatusLabel
 import com.tamimarafat.ferngeist.feature.chat.ui.toolKindLabel
 import kotlinx.coroutines.flow.drop
@@ -74,6 +78,9 @@ import com.tamimarafat.ferngeist.core.git.R as GitR
 internal fun ToolCallDetailsSheet(
     toolCall: ToolCallDisplay,
     onDismiss: () -> Unit,
+    artifactHost: ArtifactHost?,
+    audioPlaybackController: AudioPlaybackController?,
+    fileOpener: ((List<String>, Int?) -> Unit)?,
 ) {
     // A diff can outrun the screen, and the git fallback that fills one lands after the sheet
     // opens, so the sheet's content grows under the reader. PartiallyExpanded is anchored at half
@@ -104,20 +111,22 @@ internal fun ToolCallDetailsSheet(
                     .onEscapeKey { scope.dismissSheet(sheetState, onDismiss) },
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            ToolCallDetailsHeader(toolCall = toolCall)
-            ToolCallDetailsBody(toolCall = toolCall)
+            ToolCallDetailsHeader(toolCall, fileOpener)
+            ToolCallDetailsBody(toolCall, artifactHost, audioPlaybackController)
         }
     }
 }
 
 @Composable
-internal fun ToolCallDetailsHeader(toolCall: ToolCallDisplay) {
+private fun ToolCallDetailsHeader(
+    toolCall: ToolCallDisplay,
+    fileOpener: ((List<String>, Int?) -> Unit)?,
+) {
     val defaultToolCallLabel = stringResource(R.string.chat_tool_call)
     val toolCallSheetTitle = toolCall.titleWithFile().ifBlank { defaultToolCallLabel }
     // An edit's diff and a read's slice both show only part of the file.
     val openableLocation =
         toolCall.fileLocation()?.takeIf { toolCall.kind == ToolKind.EDIT || toolCall.kind == ToolKind.READ }
-    val openFile = localFileOpener.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             Text(
@@ -129,11 +138,11 @@ internal fun ToolCallDetailsHeader(toolCall: ToolCallDisplay) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            if (openableLocation != null && openFile != null) {
+            if (openableLocation != null && fileOpener != null) {
                 val label = stringResource(GitR.string.chat_file_open_full)
                 GitTooltip(label) {
                     IconButton(
-                        onClick = { openFile(listOf(openableLocation.path), openableLocation.line?.toInt()) },
+                        onClick = { fileOpener(listOf(openableLocation.path), openableLocation.line?.toInt()) },
                         modifier = Modifier.size(32.dp).handCursor(),
                     ) {
                         Icon(
@@ -153,7 +162,7 @@ internal fun ToolCallDetailsHeader(toolCall: ToolCallDisplay) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier =
-                    openFile?.let { open ->
+                    fileOpener?.let { open ->
                         Modifier
                             .clickable(onClickLabel = openLocationLabel) {
                                 open(listOf(location.path), location.line?.toInt())
@@ -179,7 +188,11 @@ internal fun ToolCallDetailsHeader(toolCall: ToolCallDisplay) {
 }
 
 @Composable
-internal fun ToolCallDetailsBody(toolCall: ToolCallDisplay) {
+private fun ColumnScope.ToolCallDetailsBody(
+    toolCall: ToolCallDisplay,
+    artifactHost: ArtifactHost?,
+    audioPlaybackController: AudioPlaybackController?,
+) {
     if (!toolCall.permissionOptions.isNullOrEmpty()) {
         Text(
             text = stringResource(R.string.chat_awaiting_permission),
@@ -202,7 +215,13 @@ internal fun ToolCallDetailsBody(toolCall: ToolCallDisplay) {
     if (content.isNotEmpty()) {
         content.forEach { tc ->
             when (tc) {
-                is ToolCallContent.Content -> ContentBlockRenderer(tc.content)
+                is ToolCallContent.Content ->
+                    ContentBlockRenderer(
+                        block = tc.content,
+                        artifactHost = artifactHost,
+                        audioPlaybackController = audioPlaybackController,
+                    )
+
                 is ToolCallContent.Diff -> {
                     // Nested inside the sheet's vertical scroll column,
                     // so render rows eagerly without an inner lazy list.
@@ -238,6 +257,10 @@ private fun RawToolText(text: String) {
 internal fun ThoughtDetailsSheet(
     thought: List<ContentBlock>,
     onDismiss: () -> Unit,
+    artifactHost: ArtifactHost?,
+    transcriptImages: TranscriptImageLoader?,
+    quoteSelection: ((String) -> Unit)?,
+    audioPlaybackController: AudioPlaybackController?,
 ) {
     val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
     val scope = rememberCoroutineScope()
@@ -251,7 +274,7 @@ internal fun ThoughtDetailsSheet(
     val openedLength = remember { contentSize }
     var follow by remember { mutableStateOf(false) }
     var touched by remember { mutableStateOf(false) }
-    LaunchedEffect(contentSize) { if (contentSize > openedLength && !touched) follow = true }
+    SideEffect(contentSize) { if (contentSize > openedLength && !touched) follow = true }
     LaunchedEffect(scroll) {
         snapshotFlow { scroll.isScrollInProgress }.drop(1).filter { !it }.collect {
             touched = true
@@ -292,9 +315,21 @@ internal fun ThoughtDetailsSheet(
                     // Each contiguous text run has its own incremental markdown engine.
                     val markdown = remember(index) { IncrementalMarkdown() }
                     val document = remember(block.text) { markdown.update(block.text).let { markdown.document } }
-                    RenderedMarkdown(text = block.text, document = document)
+                    RenderedMarkdown(
+                        text = block.text,
+                        document = document,
+                        artifactHost = artifactHost,
+                        transcriptImages = transcriptImages,
+                        quoteSelection = quoteSelection,
+                        inlineChips = null,
+                    )
                 } else {
-                    ContentBlockRenderer(block, onImageClick = { fullscreenImage = it })
+                    ContentBlockRenderer(
+                        block = block,
+                        onImageClick = { fullscreenImage = it },
+                        artifactHost = artifactHost,
+                        audioPlaybackController = audioPlaybackController,
+                    )
                 }
             }
         }

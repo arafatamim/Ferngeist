@@ -54,8 +54,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tamimarafat.ferngeist.core.common.ui.EdgeFade
 import com.tamimarafat.ferngeist.core.common.ui.ErrorStateCard
+import com.tamimarafat.ferngeist.core.common.ui.LocalGitSemanticColors
 import com.tamimarafat.ferngeist.core.common.ui.handCursor
-import com.tamimarafat.ferngeist.core.common.ui.localGitSemanticColors
 import com.tamimarafat.ferngeist.core.git.R
 import com.tamimarafat.ferngeist.core.git.localizeGitError
 import com.tamimarafat.ferngeist.core.git.ui.DiffBlocks
@@ -74,7 +74,7 @@ import com.tamimarafat.ferngeist.core.model.ChatGitStatus
  * branch, so staged and unstaged mean nothing there.
  */
 @Composable
-fun ColumnScope.GitChangesBody(
+internal fun ColumnScope.GitChangesBody(
     status: ChatGitStatus,
     onFileClick: (ChatChangedFile) -> Unit,
     flat: Boolean = false,
@@ -159,7 +159,7 @@ private fun ChangedFileGroups(
  * fetch shows the error card rather than any working-tree data under the target's name.
  */
 @Composable
-fun ColumnScope.GitCompareChangesBody(
+internal fun ColumnScope.GitCompareChangesBody(
     target: String,
     status: ChatGitStatus?,
     error: String?,
@@ -196,10 +196,11 @@ fun GitStatusHeader(
     compareRef: ChatGitRef?,
     canCompare: Boolean,
     onPickCompare: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     // Header: title + branch pill + ahead/behind
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -248,7 +249,7 @@ private fun GitStatusBranchMeta(
             GitAheadBehindIndicator(
                 icon = Icons.Filled.ArrowUpward,
                 count = status.ahead,
-                tint = localGitSemanticColors.current.added,
+                tint = LocalGitSemanticColors.current.added,
             )
         }
         if (status.behind > 0) {
@@ -315,8 +316,10 @@ fun GitAheadBehindIndicator(
     icon: ImageVector,
     count: Int,
     tint: Color,
+    modifier: Modifier = Modifier,
 ) {
     Row(
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -339,12 +342,13 @@ fun GitStatusSummaryCard(
     additions: Int,
     deletions: Int,
     fileCount: Int,
+    modifier: Modifier = Modifier,
 ) {
     // Summary card: aggregate line totals + diff-blocks proportion
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -359,14 +363,14 @@ fun GitStatusSummaryCard(
                     Text(
                         text = "+$additions",
                         style = MaterialTheme.typography.titleMedium,
-                        color = localGitSemanticColors.current.added,
+                        color = LocalGitSemanticColors.current.added,
                     )
                 }
                 if (deletions > 0) {
                     Text(
                         text = "-$deletions",
                         style = MaterialTheme.typography.titleMedium,
-                        color = localGitSemanticColors.current.deleted,
+                        color = LocalGitSemanticColors.current.deleted,
                     )
                 }
                 DiffBlocks(additions = additions, deletions = deletions)
@@ -387,9 +391,12 @@ fun GitStatusSummaryCard(
 }
 
 @Composable
-fun GitStatusBadge(status: String) {
+fun GitStatusBadge(
+    status: String,
+    modifier: Modifier = Modifier,
+) {
     // Status badge (same porcelain semantics as the list rows)
-    val gitColors = localGitSemanticColors.current
+    val gitColors = LocalGitSemanticColors.current
     val colors = MaterialTheme.colorScheme
     val (statusColor, statusBg) =
         when (status) {
@@ -401,6 +408,7 @@ fun GitStatusBadge(status: String) {
             else -> colors.onSurfaceVariant to colors.surfaceVariant
         }
     Surface(
+        modifier = modifier,
         shape = RoundedCornerShape(6.dp),
         color = statusBg,
     ) {
@@ -432,8 +440,10 @@ private fun GitFileGroup(
 fun ChangedFileRow(
     file: ChatChangedFile,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Surface(
+        modifier = modifier,
         shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
@@ -515,7 +525,7 @@ private fun ChangedFileDiffCounts(file: ChatChangedFile) {
             Text(
                 text = "+${file.added}",
                 style = MaterialTheme.typography.labelSmall,
-                color = localGitSemanticColors.current.added,
+                color = LocalGitSemanticColors.current.added,
             )
         }
         DiffBlocks(
@@ -527,7 +537,7 @@ private fun ChangedFileDiffCounts(file: ChatChangedFile) {
             Text(
                 text = "-${file.removed}",
                 style = MaterialTheme.typography.labelSmall,
-                color = localGitSemanticColors.current.deleted,
+                color = LocalGitSemanticColors.current.deleted,
             )
         }
     }
@@ -535,8 +545,11 @@ private fun ChangedFileDiffCounts(file: ChatChangedFile) {
 
 /** Summary card and file rows, the shapes [GitStatusSummaryCard] and [ChangedFileRow] will fill. */
 @Composable
-fun GitFileListSkeleton(rows: Int = 4) {
-    SkeletonPulse(modifier = Modifier.fillMaxWidth()) {
+fun GitFileListSkeleton(
+    modifier: Modifier = Modifier,
+    rows: Int = 4,
+) {
+    SkeletonPulse(modifier = modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
@@ -584,12 +597,14 @@ const val DIFF_SKELETON_LINES = 12
 @Composable
 fun GitTooltip(
     label: String,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
+        modifier = modifier,
         content = content,
     )
 }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,6 +48,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -65,6 +67,7 @@ import com.tamimarafat.ferngeist.feature.serverlist.R
 fun AddServerScreen(
     onNavigateBack: () -> Unit,
     viewModel: AddServerViewModel,
+    modifier: Modifier = Modifier,
 ) {
     val name by viewModel.name.collectAsState()
     val scheme by viewModel.scheme.collectAsState()
@@ -74,17 +77,19 @@ fun AddServerScreen(
     val isEditMode = viewModel.isEditMode
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val currentOnNavigateBack by rememberUpdatedState(onNavigateBack)
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
-                is AddServerEvent.ServerSaved -> onNavigateBack()
+                is AddServerEvent.ServerSaved -> currentOnNavigateBack()
                 is AddServerEvent.ShowError -> snackbarHostState.showSnackbar(event.message)
             }
         }
     }
 
     Scaffold(
+        modifier = modifier,
         topBar = {
             AddServerTopAppBar(
                 isEditMode = isEditMode,
@@ -253,7 +258,7 @@ private fun ServerDetailsSection(
 }
 
 @Composable
-private fun ProtocolSection(
+private fun ColumnScope.ProtocolSection(
     scheme: String,
     onSelectScheme: (String) -> Unit,
 ) {
@@ -329,7 +334,7 @@ private fun StdioHintCard() {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ServerAuthSection(
+private fun ColumnScope.ServerAuthSection(
     preferredAuthMethodId: String?,
     isEditMode: Boolean,
     clearPreferredAuthMethod: () -> Unit,
@@ -548,9 +553,9 @@ private fun ProtocolOption(
 @Composable
 internal fun SectionCard(
     title: String,
-    subtitle: String? = null,
     icon: ImageVector,
-    content: @Composable () -> Unit,
+    subtitle: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),

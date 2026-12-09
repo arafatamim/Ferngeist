@@ -58,6 +58,8 @@ internal fun PendingPromptQueuePreview() =
                 onRemoveMessage = {},
                 onRestingHeight = {},
                 modifier = Modifier.padding(vertical = 8.dp),
+                audioPlaybackController = null,
+                quoteSelection = null,
             )
         }
     }

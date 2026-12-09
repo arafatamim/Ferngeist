@@ -125,7 +125,7 @@ private fun RowScope.ProjectChatText(
     live: Boolean,
     worktree: GatewayWorktree?,
     worktreeBranch: String?,
-    titleModifier: Modifier,
+    titleModifier: Modifier = Modifier,
 ) {
     StatusCardBody(
         status = status.status,

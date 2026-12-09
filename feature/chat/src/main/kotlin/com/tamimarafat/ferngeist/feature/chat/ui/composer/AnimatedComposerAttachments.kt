@@ -71,10 +71,10 @@ internal fun AnimatedComposerAttachments(
     audios: List<ChatAudioData>,
     files: List<ChatFileData>,
     links: List<ChatPromptResourceLink>,
-    onImagesChanged: (List<ChatImageData>) -> Unit,
-    onAudiosChanged: (List<ChatAudioData>) -> Unit,
-    onFilesChanged: (List<ChatFileData>) -> Unit,
-    onLinksChanged: (List<ChatPromptResourceLink>) -> Unit,
+    onImagesChange: (List<ChatImageData>) -> Unit,
+    onAudiosChange: (List<ChatAudioData>) -> Unit,
+    onFilesChange: (List<ChatFileData>) -> Unit,
+    onLinksChange: (List<ChatPromptResourceLink>) -> Unit,
 ) {
     val attachments =
         images.map(PendingAttachment::Image) +
@@ -84,10 +84,10 @@ internal fun AnimatedComposerAttachments(
     // `minus` drops the first equal element, matching which duplicate the strip keys first.
     val remove: (PendingAttachment) -> Unit = {
         when (it) {
-            is PendingAttachment.Image -> onImagesChanged(images - it.data)
-            is PendingAttachment.Audio -> onAudiosChanged(audios - it.data)
-            is PendingAttachment.File -> onFilesChanged(files - it.data)
-            is PendingAttachment.Link -> onLinksChanged(links - it.data)
+            is PendingAttachment.Image -> onImagesChange(images - it.data)
+            is PendingAttachment.Audio -> onAudiosChange(audios - it.data)
+            is PendingAttachment.File -> onFilesChange(files - it.data)
+            is PendingAttachment.Link -> onLinksChange(links - it.data)
         }
     }
     AnimatedAttachmentRow(attachments) { displayed -> AttachmentCarousel(displayed, remove) }
@@ -137,7 +137,7 @@ private fun AttachmentCarousel(
 private fun RemovableAttachment(
     item: PendingAttachment,
     onRemove: (PendingAttachment) -> Unit,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     val presence = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()

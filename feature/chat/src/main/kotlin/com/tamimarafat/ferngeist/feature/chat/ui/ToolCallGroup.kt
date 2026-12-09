@@ -37,7 +37,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
-import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.NonRestartableComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -192,6 +193,7 @@ internal fun ToolCallGroup(
     onToolCallClick: (String) -> Unit,
     onThoughtClick: (String) -> Unit,
     foldsInFlight: MutableIntState,
+    activeRails: MutableIntState?,
     modifier: Modifier = Modifier,
     startedAtMs: Long? = null,
 ) {
@@ -208,7 +210,7 @@ internal fun ToolCallGroup(
     // Follows each change of [done] both ways: a reattach can paint a running call settled, then
     // replay it running. Tracked, so re-entering the list does not undo the user's toggle.
     var followed by rememberSaveable { mutableStateOf(done) }
-    LaunchedEffect(done) {
+    SideEffect(done) {
         if (done != followed) {
             followed = done
             expanded = !done
@@ -216,11 +218,9 @@ internal fun ToolCallGroup(
     }
     // A pending permission blocks the agent, so it is never hidden behind the fold.
     val open = expanded || rows.any { !it.call?.permissionOptions.isNullOrEmpty() }
-    // Held here, outside the fold, so collapsing does not reset a row's reveal.
-    val reveals = remember { HashMap<String, RowReveal>() }
     val live = !done && isStreaming
     // Open and still live: the transcript follows it down until it closes.
-    TrackActiveRail(open = open, live = live)
+    TrackActiveRail(open = open, live = live, activeRails = activeRails)
 
     // While anything runs, the summary names only what is running: the present tense would
     // misdescribe the calls already finished. The full tally comes back once nothing runs.
@@ -239,13 +239,52 @@ internal fun ToolCallGroup(
             open = open,
             onClick = { expanded = !open },
         )
-        FoldBody(open = open, foldsInFlight = foldsInFlight) {
-            ToolRail(rows, reveals, animate = isStreaming, hideStatsOf = soleDiffRow) { row ->
-                // Any chunk of a thought resolves to the whole run in the sheet; the first id is the
-                // one turn close keeps when it folds the run, so an open sheet survives the fold.
-                val thought = row.thought
-                if (thought != null) onThoughtClick(thought.key) else onToolCallClick(row.id)
+        ToolGroupBody(
+            rows = rows,
+            open = open,
+            isStreaming = isStreaming,
+            hideStatsOf = soleDiffRow,
+            foldsInFlight = foldsInFlight,
+            onToolCallClick = onToolCallClick,
+            onThoughtClick = onThoughtClick,
+        )
+    }
+}
+
+@Composable
+@NonRestartableComposable
+private fun ToolGroupBody(
+    rows: List<RailRow>,
+    open: Boolean,
+    isStreaming: Boolean,
+    hideStatsOf: String?,
+    foldsInFlight: MutableIntState,
+    onToolCallClick: (String) -> Unit,
+    onThoughtClick: (String) -> Unit,
+) {
+    // Held here, outside the fold, so collapsing does not reset a row's reveal.
+    val reveals = remember { HashMap<String, RowReveal>() }
+    FoldBody(open = open, foldsInFlight = foldsInFlight) {
+        // Rows first seen while the message is not streaming start drawn, so history and scroll-back
+        // never animate. ponytail: scrolling back to a still-streaming message recomposes its item and
+        // replays the draw; hoist the clocks out of the item if that ever matters.
+        val baseDelay = if (reveals.isEmpty()) FIRST_ROW_DELAY_MS else 0
+        var arrivals = 0
+        val clocks =
+            rows.map { row ->
+                reveals.getOrPut(row.id) {
+                    if (isStreaming) {
+                        RowReveal(remember { Animatable(0f) }, baseDelay + ROW_STAGGER_MS * arrivals++)
+                    } else {
+                        RowReveal(remember { Animatable(1f) }, 0)
+                    }
+                }
             }
+        ToolRail(rows, clocks, hideStatsOf = hideStatsOf) { row ->
+            // Any chunk of a thought resolves to the whole run in the sheet; the first id is the
+            // one turn close keeps when it folds the run, so an open sheet survives the fold.
+            val thought = row.thought
+            if (thought != null) onThoughtClick(thought.key) else onToolCallClick(row.id)
         }
     }
 }
@@ -279,16 +318,14 @@ private fun soleDiffRowId(rows: List<RailRow>): String? =
         }?.takeIf { it.landedDiffs().isNotEmpty() }
         ?.id
 
-/** Open, live rails in the transcript, counted for [ChatScrollHandle]; null outside it. */
-internal val localActiveRails = compositionLocalOf<MutableIntState?> { null }
-
-/** Counts this rail into [localActiveRails] while it is [open] and [live]. */
+/** Counts this rail for [ChatScrollHandle] while it is [open] and [live]. */
 @Composable
 private fun TrackActiveRail(
     open: Boolean,
     live: Boolean,
+    activeRails: MutableIntState?,
 ) {
-    val rails = localActiveRails.current ?: return
+    val rails = activeRails ?: return
     if (open && live) {
         DisposableEffect(rails) {
             rails.intValue++
@@ -441,26 +478,10 @@ internal fun ToolGroupHeader(
 @Composable
 private fun ToolRail(
     rows: List<RailRow>,
-    reveals: HashMap<String, RowReveal>,
-    animate: Boolean,
+    clocks: List<RowReveal>,
     hideStatsOf: String?,
     onRowClick: (RailRow) -> Unit,
 ) {
-    // Rows first seen while the message is not streaming start drawn, so history and scroll-back
-    // never animate. ponytail: scrolling back to a still-streaming message recomposes its item and
-    // replays the draw; hoist the clocks out of the item if that ever matters.
-    val baseDelay = if (reveals.isEmpty()) FIRST_ROW_DELAY_MS else 0
-    var arrivals = 0
-    val clocks =
-        rows.map { row ->
-            reveals.getOrPut(row.id) {
-                if (animate) {
-                    RowReveal(remember { Animatable(0f) }, baseDelay + ROW_STAGGER_MS * arrivals++)
-                } else {
-                    RowReveal(remember { Animatable(1f) }, 0)
-                }
-            }
-        }
     val railColor = MaterialTheme.colorScheme.outlineVariant
     val painter = remember { RailPainter() }
     Column(
@@ -577,6 +598,7 @@ private fun ToolCallGroupPreview() {
                 onToolCallClick = {},
                 onThoughtClick = {},
                 foldsInFlight = remember { mutableIntStateOf(0) },
+                activeRails = null,
             )
         }
     }
