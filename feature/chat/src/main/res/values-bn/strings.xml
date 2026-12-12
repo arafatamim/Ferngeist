@@ -19,7 +19,6 @@
     <string name="chat_stop_desc">থামুন</string>
 
     <string name="chat_reasoning">যুক্তি</string>
-    <string name="chat_show_reasoning">যুক্তি দেখুন</string>
     <string name="chat_reasoning_desc">যুক্তি দেখুন</string>
     <string name="chat_plan_desc">পরিকল্পনা</string>
     <string name="chat_completed_desc">সম্পন্ন</string>

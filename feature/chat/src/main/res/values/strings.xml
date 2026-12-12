@@ -56,7 +56,6 @@
 
     <!-- Message Bubble -->
     <string name="chat_reasoning">Reasoning</string>
-    <string name="chat_show_reasoning">Show Reasoning</string>
     <string name="chat_reasoning_desc">Show reasoning</string>
     <string name="chat_plan_desc">Plan</string>
     <string name="chat_completed_desc">Completed</string>

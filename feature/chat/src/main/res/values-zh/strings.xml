@@ -23,7 +23,6 @@
 
     <!-- Message Bubble -->
     <string name="chat_reasoning">推理</string>
-    <string name="chat_show_reasoning">显示推理过程</string>
     <string name="chat_reasoning_desc">显示推理过程</string>
     <string name="chat_plan_desc">计划</string>
     <string name="chat_completed_desc">已完成</string>

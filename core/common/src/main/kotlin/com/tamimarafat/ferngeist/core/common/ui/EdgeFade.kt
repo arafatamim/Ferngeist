@@ -17,6 +17,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -180,6 +181,23 @@ fun Modifier.edgeFadeMask(
     )
 }
 
+/** [edgeFadeMask] for content that positions itself and knows which edges to fade. */
+@Composable
+fun Modifier.edgeFadeMask(
+    fadeStart: Boolean,
+    fadeEnd: Boolean,
+    edgeSize: Dp = 22.dp,
+    orientation: Orientation = Orientation.Vertical,
+): Modifier {
+    val edgePx = rememberUpdatedState(with(LocalDensity.current) { edgeSize.toPx() })
+    return edgeFadeMaskLayer(
+        bands = EdgeBands(edgePx, edgePx),
+        canScrollBackward = fadeStart,
+        canScrollForward = fadeEnd,
+        orientation = orientation,
+    )
+}
+
 @Composable
 private fun Modifier.edgeFadeMaskLayer(
     bands: EdgeBands,
@@ -200,14 +218,15 @@ private fun Modifier.edgeFadeMaskLayer(
             label = "endMaskAlpha",
         )
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val startAtNearEdge = orientation == Orientation.Vertical || !rtl
     // Black is only the eraser's alpha carrier; BlendMode.DstOut ignores its color.
     val startBrush = remember(orientation, rtl) { fadeBrush(Color.Black, orientation, atEnd = false, rtl) }
     val endBrush = remember(orientation, rtl) { fadeBrush(Color.Black, orientation, atEnd = true, rtl) }
     return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {
             drawContent()
-            drawEdgeErase(bands.start.value, startAlpha.value, startBrush, orientation, atStart = true)
-            drawEdgeErase(bands.end.value, endAlpha.value, endBrush, orientation, atStart = false)
+            drawEdgeErase(bands.start.value, startAlpha.value, startBrush, orientation, atStart = startAtNearEdge)
+            drawEdgeErase(bands.end.value, endAlpha.value, endBrush, orientation, atStart = !startAtNearEdge)
         }
 }
 

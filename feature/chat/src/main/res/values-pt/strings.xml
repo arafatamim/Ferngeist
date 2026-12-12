@@ -19,7 +19,6 @@
     <string name="chat_stop_desc">Parar</string>
 
     <string name="chat_reasoning">Raciocínio</string>
-    <string name="chat_show_reasoning">Mostrar raciocínio</string>
     <string name="chat_reasoning_desc">Mostrar raciocínio</string>
     <string name="chat_plan_desc">Plano</string>
     <string name="chat_completed_desc">Concluído</string>

@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.EaseOutExpo
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -18,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,20 +27,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.tamimarafat.ferngeist.core.common.ui.edgeFadeMask
 import com.tamimarafat.ferngeist.core.common.ui.handCursor
 import com.tamimarafat.ferngeist.core.git.ui.DiffSummaryRow
 import com.tamimarafat.ferngeist.core.git.ui.FileChip
@@ -133,43 +132,61 @@ internal fun RowScope.ToolRowContent(
     }
 }
 
-/** Reasoning row: live single-line tail while it streams, "Show Reasoning" once settled. No shimmer. */
+/** Reasoning row: live single-line tail while it streams, first line of text once settled. No shimmer. */
 @Composable
 internal fun RowScope.ThoughtRowContent(
     thoughtText: String,
     thinking: Boolean,
 ) {
+    val collapsed = remember(thoughtText) { collapseThought(thoughtText) }
     if (!thinking) {
+        var overflowing by remember { mutableStateOf(false) }
         Text(
-            text = stringResource(R.string.chat_show_reasoning),
+            text = collapsed.ifBlank { stringResource(R.string.chat_reasoning) },
             style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            softWrap = false,
+            overflow = TextOverflow.Visible,
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .clipToBounds()
+                    .edgeFadeMask(fadeStart = false, fadeEnd = overflowing, orientation = Orientation.Horizontal)
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints.copy(maxWidth = Constraints.Infinity))
+                        overflowing = placeable.width > constraints.maxWidth
+                        layout(constraints.maxWidth, placeable.height) { placeable.placeRelative(0, 0) }
+                    },
         )
         return
     }
     // The line is bound to a reveal cursor, not straight to the text: reasoning arrives in a few
     // large chunks a second, and swapping the whole line per chunk reads as popping. The cursor
     // is rate-capped, so the tail glides out at a readable pace instead of jumping chunk to chunk.
-    val collapsed = remember(thoughtText) { collapseThought(thoughtText) }
     val reveal = remember { RunReveal(startHidden = true, maxCharsPerSecond = THOUGHT_CHARS_PER_SECOND) }
-    SideEffect { reveal.target = collapsed.length }
+    // The final character still needs one step to slide fully into view after it is appended.
+    SideEffect { reveal.target = if (collapsed.isEmpty()) 0 else collapsed.length + 1 }
     val reducedMotion = rememberReducedMotion()
     LaunchedEffect(reveal) { reveal.run(reducedMotion) }
-    val shown = reveal.shown.toInt()
+    val shown by remember(reveal, collapsed.length) {
+        derivedStateOf { reveal.shown.toInt().coerceAtMost(collapsed.length) }
+    }
+    val revealing = shown < collapsed.length
     val preview = remember(collapsed, shown) { liveThoughtPreview(collapsed, shown) }
     // Anchored to the newest character, not the start: ellipsis-at-end would show the oldest text
     // of the window and hop a character at a time. The fractional cursor slides the line between
     // whole characters, so the tail scrolls by pixels rather than stepping.
-    val fontSize = MaterialTheme.typography.bodySmall.fontSize
-    val fontSizePx = with(LocalDensity.current) { fontSize.toPx() }
-    val charWidthPx = fontSizePx * AVG_CHAR_EM
+    val style = MaterialTheme.typography.bodySmall
+    val measurer = rememberTextMeasurer()
+    val previousWidth =
+        remember(preview, measurer, style) {
+            measurer.measure(preview.dropLast(1), style = style, maxLines = 1, softWrap = false).size.width
+        }
     var overflowing by remember { mutableStateOf(false) }
     Text(
         // Until the first characters release the row says what it is, rather than sitting empty.
         text = preview.ifBlank { stringResource(R.string.chat_reasoning) },
-        style = MaterialTheme.typography.bodySmall,
+        style = style,
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Visible,
@@ -177,17 +194,20 @@ internal fun RowScope.ThoughtRowContent(
             Modifier
                 .weight(1f)
                 .clipToBounds()
-                .liveThoughtFade { overflowing }
+                // Fades the cut edges so tokens dissolve instead of hard-clipping.
+                .edgeFadeMask(fadeStart = overflowing, fadeEnd = revealing, orientation = Orientation.Horizontal)
                 .layout { measurable, constraints ->
                     val placeable = measurable.measure(constraints.copy(maxWidth = Constraints.Infinity))
                     overflowing = placeable.width > constraints.maxWidth
                     layout(constraints.maxWidth, placeable.height) {
                         val x = (constraints.maxWidth - placeable.width).coerceAtMost(0)
-                        placeable.placeWithLayer(x, 0) {
+                        placeable.placeRelativeWithLayer(x, 0) {
                             // Never slides past the start edge: until the line overflows it is
                             // left-aligned and still, instead of sawtoothing a character per release.
-                            val slide = (1f - (reveal.shown - shown).coerceIn(0f, 1f)) * charWidthPx
-                            translationX = min(slide, -x.toFloat())
+                            val advance = (placeable.width - previousWidth).coerceAtLeast(0)
+                            val slide = (1f - (reveal.shown - shown).coerceIn(0f, 1f)) * advance
+                            val offset = min(slide, -x.toFloat())
+                            translationX = if (layoutDirection == LayoutDirection.Ltr) offset else -offset
                         }
                     }
                 },
@@ -216,30 +236,4 @@ internal const val THOUGHT_PREVIEW_CHARS = 200
 /** Reading pace for the one-line tail: a burst of reasoning queues behind it instead of flashing past. */
 internal const val THOUGHT_CHARS_PER_SECOND = 25f
 
-/** Rough width of a body character in ems, to size the sub-character slide. */
-internal const val AVG_CHAR_EM = 0.5f
-
 internal val whitespaceRun = Regex("\\s+")
-
-/** Fades the cut edges so tokens dissolve instead of hard-clipping. */
-internal fun Modifier.liveThoughtFade(
-    fadeFraction: Float = 0.25f,
-    fadeStart: () -> Boolean,
-): Modifier =
-    // Offscreen so the mask below cuts only this text, not the bubble drawn behind it.
-    this
-        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-        .drawWithContent {
-            drawContent()
-            val edge = fadeFraction.coerceIn(0f, 0.45f)
-            drawRect(
-                brush =
-                    Brush.horizontalGradient(
-                        0f to if (fadeStart()) Color.Transparent else Color.Black,
-                        edge to Color.Black,
-                        (1f - edge) to Color.Black,
-                        1f to Color.Transparent,
-                    ),
-                blendMode = BlendMode.DstIn,
-            )
-        }
