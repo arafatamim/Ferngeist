@@ -54,8 +54,8 @@ android {
         // must all agree. A preview tag appends "-preview"; release.yml strips it and
         // still expects versionName. F-Droid's checkupdates and release.yml parse these
         // literal values, so they MUST NOT be computed (e.g. via git describe).
-        versionCode = 1631
-        versionName = "1.8.3"
+        versionCode = 1632
+        versionName = "1.8.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

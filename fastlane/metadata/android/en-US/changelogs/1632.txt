@@ -1,0 +1,2 @@
+• Completed reasoning stays visible after a turn finishes
+• More reliable session loading and reconnects
