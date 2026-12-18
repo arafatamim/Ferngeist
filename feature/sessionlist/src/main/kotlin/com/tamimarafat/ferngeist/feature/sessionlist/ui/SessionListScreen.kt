@@ -90,16 +90,18 @@ fun SessionListScreen(
 
     // The gateway has no change feed, so sessions created or advanced elsewhere (another
     // device, the CLI) only arrive by re-listing: on every resume, then on a slow poll while
-    // the list is on screen. The cache still paints first, and a background listing is silent.
+    // the list is on screen and a chat holds a warm transport. The cache still paints first,
+    // and a background listing is silent.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, viewModel) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             viewModel.onAppear()
+            // The server list's launch just listed; the first pass after it must not launch again.
+            viewModel.refreshSessions(reuseRecent = true)
             while (true) {
-                // The server list's launch just listed; the first pass after it must not launch again.
-                viewModel.refreshSessions(reuseRecent = true)
                 viewModel.refreshWorktrees()
                 delay(SESSION_LIST_POLL_MS)
+                viewModel.pollSessions()
             }
         }
     }

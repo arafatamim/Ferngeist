@@ -412,6 +412,14 @@ class SessionListViewModel
                 }
         }
 
+        /**
+         * A poll tick lists only over a warm chat transport: a cold listing makes the gateway
+         * launch the agent, list once and hang up, so polling cold respawns it every tick.
+         */
+        fun pollSessions() {
+            if (serverId in sessionCatalog.warmServers.value) refreshSessions()
+        }
+
         private fun acceptListing(agentCapabilities: AgentCapabilities?) {
             lastListingFailed = false
             agentCapabilities?.let { _agentCapabilities.value = it }
