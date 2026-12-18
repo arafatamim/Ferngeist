@@ -47,11 +47,9 @@ import com.tamimarafat.ferngeist.core.model.content
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -62,7 +60,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import org.junit.Assert.assertEquals
@@ -295,26 +292,6 @@ class SessionGatewayTest {
 
             assertTrue(result.exceptionOrNull() is IllegalStateException)
             assertNull("a real load failure must clear the session", registeredBridge(gateway, "s1"))
-        }
-
-    @Test
-    fun `attachSession clears the session when the attach deadline expires`() =
-        runTest {
-            val gateway = newGateway()
-            val bridge = installBridge(gateway, "s1")
-            // The exception has an internal constructor, so produce a real one the way the
-            // production path does: the deadline on the caller's `withTimeout` fires.
-            val timedOut = runCatching { withTimeout(1) { delay(1_000) } }.exceptionOrNull()!!
-            installSdkClient(gateway, clientFailingSessionLoad(timedOut))
-
-            val result = runCatching { gateway.attachSession(SessionAttachRpc.LOAD, "s1", "/some/cwd") }
-
-            assertTrue(result.exceptionOrNull() is TimeoutCancellationException)
-            assertNull(
-                "a timed-out load must not leave the session registered and HYDRATING",
-                registeredBridge(gateway, "s1"),
-            )
-            assertEquals(SessionLoadState.FAILED, bridge.snapshot.value.loadState)
         }
 
     @Test

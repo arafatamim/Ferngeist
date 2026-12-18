@@ -46,20 +46,31 @@ import com.tamimarafat.ferngeist.core.model.PromptExtras
 import com.tamimarafat.ferngeist.core.model.SteerOutcome
 import com.tamimarafat.ferngeist.core.model.content.userContentBlocks
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Owns session-level ACP protocol operations for all active sessions.
@@ -76,6 +87,7 @@ import java.util.concurrent.ConcurrentHashMap
  * @property permissionFlow tracks pending permission completable-futures
  * @property elicitationFlow tracks pending elicitation completable-futures
  * @property bridgeFactory creates a [SessionBridge] wired to the thin shell, over the chat's runtime
+ * @property idleClock runs the attach idle deadline; real time, see [failingWhenIdle]
  */
 @Suppress("TooManyFunctions")
 internal class SessionGateway(
@@ -84,6 +96,7 @@ internal class SessionGateway(
     private val elicitationFlow: ElicitationFlow,
     private val bridgeFactory: suspend (String) -> SessionBridge,
     private val scope: CoroutineScope,
+    private val idleClock: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val sessionRegistry = AcpSessionRegistry(scope, ::shouldCloseSdkSession)
     private val observerJobs = ConcurrentHashMap<String, List<Job>>()
@@ -202,8 +215,10 @@ internal class SessionGateway(
         val timing = AttachTiming().also { attachTimings[sessionId] = it }
         var succeeded = false
         try {
-            val caughtUp = bridge.runtime.catchUpFrom(epoch)?.let { catchUp(client, rpc, bridge, cwd, it) }
-            return (caughtUp ?: attachAndHydrate(client, rpc, sessionId, cwd)).also { succeeded = it != null }
+            return failingWhenIdle(connection.inboundFrames, timing, idleClock) {
+                val caughtUp = bridge.runtime.catchUpFrom(epoch)?.let { catchUp(client, rpc, bridge, cwd, it) }
+                caughtUp ?: attachAndHydrate(client, rpc, sessionId, cwd)
+            }.also { succeeded = it != null }
         } finally {
             attachTimings.remove(sessionId, timing)
             // A failed attach still applies a turn end the gateway reported; it learned nothing else.
@@ -266,11 +281,11 @@ internal class SessionGateway(
                 registeredBridge
             }
         return result.getOrElse { error ->
-            // The attach deadline lives in the caller (`withTimeout`), so it arrives here
-            // as a cancellation — but it is an attach failure, not the caller going away.
-            // Without the teardown below the bridge stays registered and HYDRATING for
-            // the life of the process, and the screen keeps rendering its spinner.
-            if (error is TimeoutCancellationException) {
+            // The idle deadline ([failingWhenIdle]) arrives here as a cancellation — but it
+            // is an attach failure, not the caller going away. Without the teardown below
+            // the bridge stays registered and HYDRATING for the life of the process, and
+            // the screen keeps rendering its spinner.
+            if (error is AcpAttachStalledException) {
                 return@getOrElse handleSessionAttachFailure(error, sessionId, rpc)
             }
             // A cancelled caller (the chat screen closed mid-attach) is not a
@@ -935,6 +950,10 @@ internal class AttachTiming(
     private var firstNanos = 0L
     private var lastNanos = 0L
     private var handlingNanos = 0L
+    private val handled = MutableStateFlow(0)
+
+    /** Updates handled so far; [failingWhenIdle] counts our own handling as progress too. */
+    val handledUpdates: StateFlow<Int> get() = handled
 
     fun record(
         receivedNanos: Long,
@@ -944,6 +963,7 @@ internal class AttachTiming(
         updates++
         lastNanos = handledNanos
         handlingNanos += handledNanos - receivedNanos
+        handled.value = updates
     }
 
     fun summary(
@@ -962,6 +982,59 @@ internal class AttachTiming(
         const val NANOS_PER_MS = 1_000_000L
     }
 }
+
+/**
+ * How long an attach may go with nothing happening. The deadline measures silence, not
+ * total time: a long transcript arriving over a slow link keeps loading for as long as it
+ * keeps arriving, while a dead link or a stuck agent fails fast.
+ */
+private val attachIdleTimeout = 10.seconds
+
+/**
+ * An attach that went [attachIdleTimeout] with nothing happening. A
+ * [CancellationException] so it can stop the attach at whatever it is suspended on,
+ * but a failure: the attach paths tear the session down for it, as for any failed attach.
+ */
+internal class AcpAttachStalledException :
+    CancellationException("Nothing arrived for $attachIdleTimeout; the session load stalled.")
+
+/**
+ * Runs [attach], cancelling it with [AcpAttachStalledException] once neither [inboundFrames]
+ * nor [timing]'s handled updates move for [attachIdleTimeout]. Both count: the SDK holds a
+ * load's replayed updates until its reply, so frames on the wire are the only progress while
+ * the replay arrives, and handling them here is the only progress after it.
+ *
+ * [idleClock] keeps the deadline on real time whatever the caller's dispatcher: it bounds
+ * silence on a network and in our own handling, which a test's virtual clock would skip past.
+ *
+ * shortcut: any session's frames count, so a stuck load beside another chat's live turn on
+ * the same socket keeps waiting; count per session id if that shows up.
+ */
+private suspend fun <T> failingWhenIdle(
+    inboundFrames: StateFlow<Long>,
+    timing: AttachTiming,
+    idleClock: CoroutineDispatcher,
+    attach: suspend () -> T,
+): T =
+    coroutineScope {
+        val work = async { attach() }
+        withContext(idleClock) {
+            while (!work.isCompleted) {
+                val frames = inboundFrames.value
+                val handled = timing.handledUpdates.value
+                val alive =
+                    withTimeoutOrNull(attachIdleTimeout) {
+                        merge(
+                            flow { emit(work.join()) },
+                            inboundFrames.filter { it != frames }.map { },
+                            timing.handledUpdates.filter { it != handled }.map { },
+                        ).first()
+                    }
+                if (alive == null) work.cancel(AcpAttachStalledException())
+            }
+        }
+        work.await()
+    }
 
 /** The agent answering proves it holds [clientId]'s prompt, even if the stream dies before its reply. */
 private fun Flow<Event>.answerProvesDelivery(

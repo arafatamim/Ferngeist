@@ -11,13 +11,13 @@ import com.agentclientprotocol.model.SessionId
 import com.agentclientprotocol.model.SessionUpdate
 import com.agentclientprotocol.protocol.JsonRpcException
 import com.agentclientprotocol.rpc.MethodName
+import com.tamimarafat.ferngeist.acp.bridge.connection.AcpAttachStalledException
 import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent
 import com.tamimarafat.ferngeist.acp.bridge.session.CatchUpCursor
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionBridge
 import com.tamimarafat.ferngeist.acp.bridge.session.beginHydration
 import com.tamimarafat.ferngeist.acp.bridge.session.completeHydration
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.serialization.json.JsonElement
@@ -125,7 +125,7 @@ internal class CatchUpAttach(
 ) {
     /**
      * Null when the resume fails, so the caller attaches the old way; a failure settling it
-     * (a timeout included) is returned for the caller's attach-failure handling.
+     * (a stalled attach included) is returned for the caller's attach-failure handling.
      */
     suspend fun Client.attach(
         bridge: SessionBridge,
@@ -141,7 +141,7 @@ internal class CatchUpAttach(
             bridge
         }.onFailure { error ->
             if (error is CancellationException &&
-                error !is TimeoutCancellationException
+                error !is AcpAttachStalledException
             ) {
                 throw error
             }

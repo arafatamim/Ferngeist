@@ -12,6 +12,7 @@ import com.agentclientprotocol.rpc.parseTransportFrame
 import com.agentclientprotocol.transport.Transport
 import com.tamimarafat.ferngeist.acp.bridge.connection.callbacks.ElicitationFlow
 import com.tamimarafat.ferngeist.acp.bridge.connection.callbacks.PermissionFlow
+import com.tamimarafat.ferngeist.acp.bridge.connection.transport.AcpSocket
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionBridge
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionRuntime
 import com.tamimarafat.ferngeist.gateway.gatewayHttpClient
@@ -78,16 +79,26 @@ internal fun installSdkClient(
     gateway: SessionGateway,
     client: Client,
 ) {
+    val socket = socketOf(gateway)
+    val clientField = socket.javaClass.getDeclaredField("client")
+    clientField.isAccessible = true
+    clientField.set(socket, client)
+}
+
+/** [transport] counted into the gateway's socket, as a real connection's transport is. */
+internal fun countedBy(
+    gateway: SessionGateway,
+    transport: Transport,
+): Transport = socketOf(gateway).counting(transport)
+
+private fun socketOf(gateway: SessionGateway): AcpSocket {
     val connection = gatewayField(gateway, "connection")
     val transportField = connection.javaClass.getDeclaredField("transportClient")
     transportField.isAccessible = true
     val transport = transportField.get(connection)!!
     val socketField = transport.javaClass.getDeclaredField("socket")
     socketField.isAccessible = true
-    val socket = socketField.get(transport)!!
-    val clientField = socket.javaClass.getDeclaredField("client")
-    clientField.isAccessible = true
-    clientField.set(socket, client)
+    return socketField.get(transport) as AcpSocket
 }
 
 /**

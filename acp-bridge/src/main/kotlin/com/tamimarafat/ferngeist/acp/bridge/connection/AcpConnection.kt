@@ -14,7 +14,6 @@ import com.tamimarafat.ferngeist.acp.bridge.session.deviceRuntime
 import com.tamimarafat.ferngeist.core.model.SessionSummary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -85,6 +84,9 @@ class AcpConnection(
     val diagnostics: StateFlow<ConnectionDiagnostics> = diagnosticsStore.diagnostics
 
     internal val sdkClient: Client? get() = transportClient.sdkClient
+
+    /** Frames received on this connection's socket; an attach watches it for progress. */
+    internal val inboundFrames: StateFlow<Long> get() = transportClient.inboundFrames
 
     /**
      * Session lifecycle, RPC dispatch, and permission/elicitation resolution. Public to
@@ -217,9 +219,9 @@ class AcpConnection(
         if (rpc == null) return
         for ((sessionId, cwd) in toRestore) {
             try {
-                withTimeout(SESSION_RESTORE_TIMEOUT_MS) { sessions.attachSession(rpc, sessionId, cwd) }
-            } catch (_: TimeoutCancellationException) {
-                diagnosticsStore.appendError(rpc.rpc, "Restoring session $sessionId timed out")
+                sessions.attachSession(rpc, sessionId, cwd)
+            } catch (_: AcpAttachStalledException) {
+                diagnosticsStore.appendError(rpc.rpc, "Restoring session $sessionId stalled")
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -438,9 +440,6 @@ class AcpConnection(
             message.contains("requires authentication", ignoreCase = true)
     }
 }
-
-// Same deadline a chat screen gives its own session/load.
-private const val SESSION_RESTORE_TIMEOUT_MS = 60_000L
 
 /** Agent metadata from the ACP initialize handshake. */
 data class AgentInfo(

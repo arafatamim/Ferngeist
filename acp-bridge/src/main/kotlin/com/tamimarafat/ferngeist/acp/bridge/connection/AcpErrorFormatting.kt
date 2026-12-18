@@ -29,13 +29,13 @@ fun formatAcpErrorMessage(
  * mark such a connection Disconnected and skip both the diagnostics entry and the
  * reconnect, so a real failure produced a dead chat with no cause on record.
  *
- * [kotlinx.coroutines.TimeoutCancellationException] is excluded on purpose: it is a
- * `CancellationException` by inheritance but means "we ran out of time", which must
- * still surface as a failure.
+ * [kotlinx.coroutines.TimeoutCancellationException] and [AcpAttachStalledException] are
+ * excluded on purpose: they are `CancellationException`s by inheritance but mean "we ran
+ * out of time", which must still surface as a failure.
  */
 fun isCancellationLikeError(error: Throwable): Boolean =
     generateSequence(error as Throwable?) { it.cause }.any { cause ->
-        cause is CancellationException && cause !is TimeoutCancellationException
+        cause is CancellationException && cause !is TimeoutCancellationException && cause !is AcpAttachStalledException
     }
 
 /**

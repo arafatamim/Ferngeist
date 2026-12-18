@@ -1,6 +1,7 @@
 package com.tamimarafat.ferngeist.acp.bridge.facade
 
 import com.agentclientprotocol.model.AgentCapabilities
+import com.tamimarafat.ferngeist.acp.bridge.connection.AcpAttachStalledException
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpAuthenticationRequiredException
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpConnection
 import com.tamimarafat.ferngeist.acp.bridge.connection.SessionAttachRpc
@@ -8,13 +9,11 @@ import com.tamimarafat.ferngeist.acp.bridge.connection.formatAcpErrorMessage
 import com.tamimarafat.ferngeist.acp.bridge.connection.sessionAttachRpc
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionPort
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.withTimeout
 
 /**
  * Attaches one session over the connection: an already-registered bridge is reused,
  * else the attach RPC the agent advertises (`session/load` replays history,
- * `session/resume` only reattaches) runs under [sessionLoadTimeoutMs].
+ * `session/resume` only reattaches) runs, failing once it stalls (see [AcpAttachStalledException]).
  *
  * No recovery lives here: reconnect belongs to the connection layer
  * (`resume` -> attach -> `session/load`) and session recovery to the gateway, so a
@@ -23,7 +22,6 @@ import kotlinx.coroutines.withTimeout
 internal class SessionLoadCoordinator(
     private val connectionManager: AcpConnection,
     private val opening: ChatOpening,
-    private val sessionLoadTimeoutMs: Long,
     private val currentCapabilitiesProvider: () -> AgentCapabilities?,
     private val onAttachBridge: suspend (SessionPort) -> Unit,
     private val onSessionReady: suspend () -> Unit,
@@ -54,26 +52,24 @@ internal class SessionLoadCoordinator(
             currentCapabilitiesProvider().sessionAttachRpc()
                 ?: return SessionLoadOutcome.Failed("This agent does not advertise session/load support.")
 
-        return loadWithTimeout(sessionId, rpc, epoch)
+        return load(sessionId, rpc, epoch)
     }
 
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun loadWithTimeout(
+    private suspend fun load(
         sessionId: String,
         rpc: SessionAttachRpc,
         epoch: String?,
     ): SessionLoadOutcome {
         val bridge =
             try {
-                withTimeout(sessionLoadTimeoutMs) {
-                    connectionManager.sessions.attachSession(rpc, sessionId, opening.cwd, epoch)
-                }
+                connectionManager.sessions.attachSession(rpc, sessionId, opening.cwd, epoch)
             } catch (_: AcpAuthenticationRequiredException) {
                 return SessionLoadOutcome.Failed(
                     "ACP authentication is required for this server. " +
                         "Return to the session list and authenticate first.",
                 )
-            } catch (_: TimeoutCancellationException) {
+            } catch (_: AcpAttachStalledException) {
                 return SessionLoadOutcome.Failed("Session load timed out. Check server connection and retry.")
             } catch (error: CancellationException) {
                 // Screen closed mid-load: never degrade cancellation into a

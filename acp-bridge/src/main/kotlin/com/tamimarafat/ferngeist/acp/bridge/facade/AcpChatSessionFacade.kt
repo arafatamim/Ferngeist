@@ -62,9 +62,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 
-/** How long a chat's session load or attach may take before it is reported failed. */
-private const val SESSION_LOAD_TIMEOUT_MS = 60_000L
-
 /** The session a chat opens with: which server and session, and where it runs. */
 data class ChatOpening(
     val serverId: String,
@@ -189,7 +186,6 @@ class AcpChatSessionFacade(
         SessionLoadCoordinator(
             connectionManager = connectionManager,
             opening = opening,
-            sessionLoadTimeoutMs = SESSION_LOAD_TIMEOUT_MS,
             currentCapabilitiesProvider = { currentAcpCapabilities ?: connectionManager.agentCapabilities.value },
             onAttachBridge = ::attachSessionBridge,
             onSessionReady = { _sessionReady.emit(Unit) },
@@ -231,7 +227,7 @@ class AcpChatSessionFacade(
      * 2. Tries [AcpConnection.sessions] for an already-open bridge.
      * 3. If the agent advertises `session/load`, calls
      *    [com.tamimarafat.ferngeist.acp.bridge.connection.SessionGateway.attachSession]
-     *    with a [SESSION_LOAD_TIMEOUT_MS] deadline.
+     *    which fails once the load stalls.
      *
      * A failure is reported as-is: the gateway owns session recovery, so there is
      * no fresh-session fallback here.

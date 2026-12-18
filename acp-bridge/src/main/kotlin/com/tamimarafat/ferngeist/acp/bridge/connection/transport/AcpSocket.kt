@@ -4,6 +4,8 @@ import com.agentclientprotocol.annotations.UnstableApi
 import com.agentclientprotocol.client.Client
 import com.agentclientprotocol.protocol.Protocol
 import com.agentclientprotocol.protocol.ProtocolOptions
+import com.agentclientprotocol.rpc.TransportFrame
+import com.agentclientprotocol.transport.Transport
 import com.agentclientprotocol.transport.WebSocketTransport
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpDiagnosticsStore
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpTransportListener
@@ -16,6 +18,9 @@ import io.ktor.client.request.url
 import io.ktor.websocket.Frame
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import java.io.IOException
@@ -63,6 +68,25 @@ internal class AcpSocket(
 ) {
     var client: Client? = null
         private set
+    private val inbound = MutableStateFlow(0L)
+
+    /**
+     * Frames received on every connection this socket has opened. An attach waits on it to
+     * tell a slow load from a dead one: the SDK holds a load's updates until its reply.
+     */
+    val inboundFrames: StateFlow<Long> get() = inbound
+
+    /** [transport], counting every frame it receives into [inboundFrames]. */
+    fun counting(transport: Transport): Transport =
+        object : Transport by transport {
+            override fun onFrame(handler: (TransportFrame) -> Unit) {
+                transport.onFrame { frame ->
+                    inbound.update { it + 1 }
+                    handler(frame)
+                }
+            }
+        }
+
     private var activeWebSocket: DefaultClientWebSocketSession? = null
     private var activeTransportGeneration = 0L
     private var ignoreTransportCallbacks = false
@@ -92,11 +116,13 @@ internal class AcpSocket(
         // is private — we need onError/onClose for reconnection.
         // Switch to the extension if a future SDK exposes Protocol.transport publicly.
         val transport =
-            AuthStatusCapabilityTransport(
-                SessionConfigCapabilityTransport(
-                    WebSocketTransport(
-                        parentScope = webSocketSession,
-                        wss = webSocketSession,
+            counting(
+                AuthStatusCapabilityTransport(
+                    SessionConfigCapabilityTransport(
+                        WebSocketTransport(
+                            parentScope = webSocketSession,
+                            wss = webSocketSession,
+                        ),
                     ),
                 ),
             )
