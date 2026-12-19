@@ -704,7 +704,11 @@ private fun ColumnScope.AssistantBlock(
     }
 }
 
-// Inline so the settled read still invalidates the scope that owns the gate.
+/**
+ * Renders a prose run and keeps its reveal target current.
+ *
+ * Inline so the settled read still invalidates the scope that owns the gate.
+ */
 @Composable
 private inline fun ColumnScope.AssistantProseBlock(
     block: SegmentBlock.Run,
@@ -716,29 +720,7 @@ private inline fun ColumnScope.AssistantProseBlock(
     onSettle: (Boolean) -> Unit,
 ) {
     if (block.text.isBlank()) return
-    val blockKey = block.key
-    AssistantProseRun(
-        block = block,
-        document = markdownDocuments[blockKey],
-        isStreaming = isStreaming,
-        isOpen = isTail && isStreaming,
-        reveals = reveals,
-        host = host,
-    )
-    val settled by remember(reveals, blockKey) { derivedStateOf { reveals.isRunSettled(blockKey) } }
-    onSettle(settled)
-}
-
-/** Renders one prose run and keeps its reveal target current. */
-@Composable
-private fun ColumnScope.AssistantProseRun(
-    block: SegmentBlock.Run,
-    document: MarkdownRenderedDocument?,
-    isStreaming: Boolean,
-    isOpen: Boolean,
-    reveals: BubbleReveals,
-    host: MarkdownHost,
-) {
+    val document = markdownDocuments[block.key]
     // Keyed by the run's first chunk: MarkdownStateStore caches the whole
     // run's parse under that id, and the key is stable as chunks arrive,
     // so the node survives and the bubble grows instead of resetting
@@ -747,7 +729,7 @@ private fun ColumnScope.AssistantProseRun(
     val reveal = reveals.forRun(block.key, startHidden = isStreaming, total)
     SideEffect {
         reveal.target = total
-        reveal.isOpen = isOpen
+        reveal.isOpen = isTail && isStreaming
     }
     // Prose only: reasoning rows render through ToolCallGroup, outside this.
     RenderedMarkdown(
@@ -757,6 +739,8 @@ private fun ColumnScope.AssistantProseRun(
         host = host,
     )
     Spacer(modifier = Modifier.height(8.dp))
+    val settled by remember(reveal) { derivedStateOf { reveal.isSettled } }
+    onSettle(settled)
 }
 
 /** What closes a turn: the waiting indicator while it is open, its edits once it has ended. */
@@ -856,8 +840,6 @@ internal class BubbleReveals(
                 reveal.target = target
             }
         }
-
-    fun isRunSettled(key: String): Boolean = runs.getValue(key).isSettled
 
     val isRevealing: Boolean
         get() = runs.values.any { !it.isSettled }
