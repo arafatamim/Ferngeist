@@ -1,0 +1,2 @@
+• Healthy connections now survive returning to the app
+• Fixed a crash when a reply finishes streaming
