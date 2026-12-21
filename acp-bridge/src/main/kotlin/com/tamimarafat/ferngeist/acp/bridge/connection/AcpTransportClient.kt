@@ -153,11 +153,8 @@ internal class AcpTransportClient(
     }
 
     /**
-     * Writes a ping on the open socket. After the process was frozen or the network
-     * changed, the socket can still read Connected while its peer is gone; a write
-     * draws the reset at once, where the next scheduled ping could be 15s away.
-     * The reset surfaces through the transport's onError/onClose and the reconnect
-     * path. A live peer just answers with a pong, which the session drops.
+     * A frozen process can wake with a dead socket still marked Connected. Check it
+     * immediately since OkHttp's next scheduled ping could be 15 seconds away.
      */
     fun probe() {
         socket.probe()
@@ -379,7 +376,7 @@ internal class AcpTransportClient(
                 announceConnected()
                 return true
             }
-            socket.discardClient()
+            socket.close()
             listener.updateConnectionState(AcpConnectionState.Disconnected)
             diagnosticsStore.markDisconnected()
         }
@@ -392,19 +389,17 @@ internal class AcpTransportClient(
     ) {
         reconnect.abandon()
         resetState()
-        socket.release()
+        socket.close()
 
         if (error == null || isCancellationLikeError(error)) {
             listener.updateConnectionState(AcpConnectionState.Disconnected)
             diagnosticsStore.markDisconnected()
-            // A clean onClose (error == null) right after a successful connect
-            // is the gateway dropping us — usually an auth or session conflict.
-            // Surface it so the UI can show a real error instead of a silent
-            // "Disconnected" pill.
+            // A close without an error identifies neither the initiator nor session
+            // activity. Surface an unexpected disconnect without assigning blame.
             if (error == null && currentConfig != null) {
                 diagnosticsStore.appendError(
                     "connection",
-                    "Connection closed by the server before any session activity.",
+                    "WebSocket connection closed unexpectedly.",
                 )
             }
         } else {

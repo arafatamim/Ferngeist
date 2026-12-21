@@ -286,7 +286,9 @@ class AcpConnection(
     }
 
     /** Writes a ping so a socket whose peer vanished fails now; see [AcpTransportClient.probe]. */
-    fun probeConnection() = transportClient.probe()
+    fun probeConnection() {
+        if (isConnected && agentCapabilities.value != null) transportClient.probe()
+    }
 
     /**
      * Hard release: cancels any reconnect loop and wipes sessions and the SDK

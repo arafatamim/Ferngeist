@@ -15,7 +15,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.webSocketSession
 import io.ktor.client.request.url
-import io.ktor.websocket.Frame
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicReference
 
 // Bounds the WebSocket upgrade handshake. Without this, a peer that accepts
 // the TCP socket but never completes the upgrade (or a dead agent behind a
@@ -87,9 +87,9 @@ internal class AcpSocket(
             }
         }
 
-    private var activeWebSocket: DefaultClientWebSocketSession? = null
-    private var activeTransportGeneration = 0L
-    private var ignoreTransportCallbacks = false
+    // The transport itself identifies the generation. Only one of timeout, error,
+    // close or intentional teardown can claim it.
+    private val active = AtomicReference<ForegroundProbeTransport?>()
 
     /** Opens the socket and starts its ACP protocol before announcing the connection. */
     @OptIn(UnstableApi::class)
@@ -102,7 +102,6 @@ internal class AcpSocket(
         val webSocketSession = httpClient.openWebSocket(wsUrl)
         val protocol = startProtocol(webSocketSession, resetState)
         client = Client(protocol)
-        activeWebSocket = webSocketSession
         onConnected()
         return true
     }
@@ -115,43 +114,21 @@ internal class AcpSocket(
         // HttpClient.acpProtocolOnClientWebSocket() because Protocol.transport
         // is private — we need onError/onClose for reconnection.
         // Switch to the extension if a future SDK exposes Protocol.transport publicly.
+        val wire = WebSocketTransport(parentScope = webSocketSession, wss = webSocketSession)
         val transport =
-            counting(
-                AuthStatusCapabilityTransport(
-                    SessionConfigCapabilityTransport(
-                        WebSocketTransport(
-                            parentScope = webSocketSession,
-                            wss = webSocketSession,
-                        ),
-                    ),
-                ),
-            )
+            ForegroundProbeTransport(wire, scope) {
+                val error = IOException("No response to foreground connection check within 2 seconds.")
+                handleTermination(this, resetState, error)
+            }
+        active.getAndSet(transport)?.retire()
         val protocol =
             Protocol(
                 parentScope = webSocketSession,
-                transport = transport,
+                transport = counting(AuthStatusCapabilityTransport(SessionConfigCapabilityTransport(transport))),
                 options = ProtocolOptions(protocolDebugName = "FerngeistACP"),
             )
-        val generation = activeTransportGeneration + 1L
-        activeTransportGeneration = generation
-        ignoreTransportCallbacks = false
-        transport.onError { error ->
-            scope.launch {
-                handleTermination(
-                    generation = generation,
-                    resetState = resetState,
-                    error = error,
-                )
-            }
-        }
-        transport.onClose {
-            scope.launch {
-                handleTermination(
-                    generation = generation,
-                    resetState = resetState,
-                )
-            }
-        }
+        transport.onError { error -> scope.launch { handleTermination(transport, resetState, error) } }
+        transport.onClose { scope.launch { handleTermination(transport, resetState) } }
         protocol.onRemoteTurnEnded(listener::onRemoteTurnEnded)
         protocol.onRemoteResumed(listener::onRemoteResumed)
         protocol.start()
@@ -159,34 +136,24 @@ internal class AcpSocket(
     }
 
     private suspend fun handleTermination(
-        generation: Long,
+        transport: ForegroundProbeTransport,
         resetState: () -> Unit,
         error: Throwable? = null,
     ) {
-        if (generation != activeTransportGeneration || ignoreTransportCallbacks) return
-        ignoreTransportCallbacks = true
+        if (!active.compareAndSet(transport, null)) return
+        transport.retire()
         onTermination(resetState, error)
-        ignoreTransportCallbacks = false
     }
 
     fun probe() {
-        activeWebSocket?.outgoing?.trySend(Frame.Ping(ByteArray(0)))
-    }
-
-    fun discardClient() {
-        runCatching { client?.protocol?.close() }
-        client = null
-    }
-
-    fun release() {
-        discardClient()
-        activeWebSocket = null
+        runCatching { active.get()?.probe() }.onFailure {
+            diagnosticsStore.appendError("connection", it.message ?: "Unable to send foreground connection check.")
+        }
     }
 
     fun close() {
-        ignoreTransportCallbacks = true
-        activeTransportGeneration++
-        release()
-        ignoreTransportCallbacks = false
+        active.getAndSet(null)?.retire()
+        runCatching { client?.protocol?.close() }
+        client = null
     }
 }
