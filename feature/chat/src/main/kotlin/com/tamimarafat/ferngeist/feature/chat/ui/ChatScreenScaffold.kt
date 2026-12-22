@@ -263,6 +263,20 @@ private fun BoxScope.ChatScreenContentOverlays(
     // Opening a file needs a workspace to read it from; without a gateway there is none.
     val hasWorkspace = screenState.state.gatewayWorkspaceConnection != null
     val openFileAt = rememberOpenFileAt(viewModel, hasWorkspace)
+    val openFile = rememberOpenFile(viewModel, fileCandidates)
+    val architectureOpenFile: (String, Int?) -> Unit =
+        remember(openFile) {
+            { path, line -> openFile(listOf(path), line) }
+        }
+    val onSuggestedReply: (String) -> Unit =
+        remember(screenState) {
+            { reply ->
+                val draft = screenState.mutations.messageText
+                draft.edit { replace(0, length, reply) }
+                screenState.mutations.openComposer()
+                screenState.mutations.composerFocusTrigger.value++
+            }
+        }
     val artifacts =
         rememberArtifactAccess(
             reader = viewModel.artifactReader,
@@ -270,11 +284,27 @@ private fun BoxScope.ChatScreenContentOverlays(
             io = viewModel.artifactIo,
             snackbar = screenState.mutations.snackbarHostState,
             enabled = hasWorkspace,
-            openFile = rememberOpenFile(viewModel, fileCandidates),
+            openFile = openFile,
         )
     val host =
-        remember(artifacts, viewModel, audioPlaybackController, quoteSelection) {
-            MarkdownHost(artifacts, viewModel.images, audioPlaybackController, quoteSelection, chips = null)
+        remember(
+            artifacts,
+            viewModel,
+            audioPlaybackController,
+            quoteSelection,
+            architectureOpenFile,
+            onSuggestedReply,
+        ) {
+            MarkdownHost(
+                artifacts = artifacts,
+                images = viewModel.images,
+                audio = audioPlaybackController,
+                quote = quoteSelection,
+                chips = null,
+                openFile = architectureOpenFile,
+                onSuggestedReply = onSuggestedReply,
+                renderOpenUi = true,
+            )
         }
     CompositionLocalProvider(
         LocalWorkingTreeChanges provides

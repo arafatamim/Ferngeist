@@ -12,6 +12,7 @@ import com.tamimarafat.ferngeist.acp.bridge.session.SessionConfigChoice
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionConfigChoiceGroup
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionConfigOption
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionConfigOrigin
+import com.tamimarafat.ferngeist.acp.bridge.session.withoutOpenUiHint
 import java.time.Instant
 import java.time.OffsetDateTime
 
@@ -62,7 +63,8 @@ internal object AcpSessionUpdateMapper {
     @OptIn(UnstableApi::class)
     private fun mapUserMessageChunk(update: SessionUpdate.UserMessageChunk): AppSessionEvent =
         AppSessionEvent.UserMessage(
-            contentBlocks = userContent(update.content),
+            // A prompt echo may carry the first-prompt UI hint; it must never reach the bubble.
+            contentBlocks = userContent(update.content).withoutOpenUiHint(),
             append = true,
             messageId = update.messageId?.value,
             clientId = promptClientId(update),

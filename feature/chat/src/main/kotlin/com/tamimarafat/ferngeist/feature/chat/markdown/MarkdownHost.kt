@@ -9,7 +9,8 @@ import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
  * The chat's services a rendered message draws on, built once per chat screen and handed down as
  * one value. Each is null where the surface has none: no [artifacts] without a gateway workspace,
  * no [quote] where selected text cannot become a draft. [chips] is set per reply, from the files
- * its turn touched, and is null everywhere else.
+ * its turn touched, and is null everywhere else. [openFile] and [onSuggestedReply] belong to the
+ * chat screen; [renderOpenUi] is true for transcript markdown surfaces and false for file previews.
  */
 @Immutable
 internal data class MarkdownHost(
@@ -18,4 +19,7 @@ internal data class MarkdownHost(
     val audio: AudioPlaybackController?,
     val quote: ((String) -> Unit)?,
     val chips: InlineChips?,
+    val openFile: ((String, Int?) -> Unit)? = null,
+    val onSuggestedReply: ((String) -> Unit)? = null,
+    val renderOpenUi: Boolean = false,
 )

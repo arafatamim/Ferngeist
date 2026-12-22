@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.ResolvedTextDirection
 import com.adamglin.compose.markdown.core.model.BlockNode
 import com.adamglin.compose.markdown.core.model.InlineNode
+import com.tamimarafat.ferngeist.feature.chat.openui.isOpenUiFence
 import kotlinx.coroutines.flow.first
 import kotlin.math.ceil
 import kotlin.math.max
@@ -123,7 +124,7 @@ private fun BlockNode.leafRevealLength(): Int =
             }
         is BlockNode.Heading -> children.inlineLength()
         is BlockNode.TableCell -> children.inlineLength()
-        is BlockNode.FencedCodeBlock -> literal.length
+        is BlockNode.FencedCodeBlock -> if (isOpenUiFence(languageHint ?: infoString)) 1 else literal.length
         is BlockNode.IndentedCodeBlock -> literal.length
         is BlockNode.MathBlock -> latex.length
         is BlockNode.ThematicBreak -> 1

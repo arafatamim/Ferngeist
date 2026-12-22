@@ -67,6 +67,8 @@ import com.tamimarafat.ferngeist.core.git.syntax.rememberHighlightedCode
 import com.tamimarafat.ferngeist.core.git.syntax.styledCode
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ParagraphAttachments
 import com.tamimarafat.ferngeist.feature.chat.markdown.image.MarkdownImage
+import com.tamimarafat.ferngeist.feature.chat.openui.OpenUiBlock
+import com.tamimarafat.ferngeist.feature.chat.openui.isOpenUiFence
 import com.tamimarafat.ferngeist.feature.chat.selection.QuoteSelectionContainer
 
 /**
@@ -185,16 +187,39 @@ private fun MarkdownBlock(
                 reveal = reveal,
             )
 
-        is BlockNode.FencedCodeBlock ->
-            CodeBlock(
-                literal = block.literal,
-                languageHint = block.languageHint,
-                infoString = block.infoString,
-                isClosed = block.isClosed,
-                styles = styles,
-                modifier = modifier,
-                reveal = reveal,
-            )
+        is BlockNode.FencedCodeBlock -> {
+            val openUiHost = host
+            if (openUiHost != null &&
+                openUiHost.renderOpenUi &&
+                isOpenUiFence(block.languageHint ?: block.infoString)
+            ) {
+                OpenUiBlock(
+                    literal = block.literal,
+                    host = openUiHost,
+                    fallback = {
+                        CodeBlock(
+                            literal = block.literal,
+                            languageHint = block.languageHint,
+                            infoString = block.infoString,
+                            isClosed = block.isClosed,
+                            styles = styles,
+                            modifier = modifier,
+                            reveal = reveal,
+                        )
+                    },
+                )
+            } else {
+                CodeBlock(
+                    literal = block.literal,
+                    languageHint = block.languageHint,
+                    infoString = block.infoString,
+                    isClosed = block.isClosed,
+                    styles = styles,
+                    modifier = modifier,
+                    reveal = reveal,
+                )
+            }
+        }
 
         is BlockNode.Heading -> MarkdownHeading(block, styles, reveal, host?.chips, modifier)
 

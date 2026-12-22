@@ -10,6 +10,7 @@ import com.tamimarafat.ferngeist.acp.bridge.connection.AcpConnection
 import com.tamimarafat.ferngeist.core.model.CachedBlob
 import com.tamimarafat.ferngeist.core.model.ChatFileData
 import com.tamimarafat.ferngeist.core.model.ChatImageData
+import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.PromptExtras
 import com.tamimarafat.ferngeist.core.model.SteerOutcome
 import com.tamimarafat.ferngeist.core.model.blob.EmbeddedBlobStore
@@ -156,6 +157,11 @@ class SessionBridge(
         clientId: String?,
         extras: PromptExtras,
     ) {
+        // The hint rides on the first prompt the agent receives from this session, and on no
+        // later one. The visible local prompt still holds exactly what the user typed.
+        val messages = runtime.snapshot.value.messages
+        val firstPrompt = messages.none { it.role == ChatMessage.Role.USER }
+        val wireText = if (firstPrompt) text.withOpenUiHint() else text
         runtime.onLocalPromptStarted(
             text,
             images,
@@ -163,7 +169,7 @@ class SessionBridge(
             clientId = clientId,
             extras = extras,
         )
-        sendWithRollback(text, images, files, clientId, extras)
+        sendWithRollback(wireText, images, files, clientId, extras)
     }
 
     /**

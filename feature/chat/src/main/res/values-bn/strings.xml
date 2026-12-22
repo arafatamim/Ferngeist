@@ -268,5 +268,13 @@
     <string name="artifact_no_viewer">এই ফাইলটি খোলার মতো কোনো অ্যাপ নেই</string>
     <string name="artifact_saved">%1$s সংরক্ষিত হয়েছে</string>
     <string name="artifact_save_failed">%1$s সংরক্ষণ করা যায়নি</string>
+
+    <!-- Inline OpenUI components -->
+    <string name="chat_openui_chart_all_values">সব মান</string>
+    <string name="chat_openui_chart_no_series">কোনো সিরিজ নির্বাচিত নয়</string>
+    <string name="chat_openui_chart_inspect_hint">দেখতে একটি পয়েন্টে ট্যাপ করুন</string>
+    <string name="chat_openui_chart_point">%1$s · %2$s: %3$s</string>
+    <string name="chat_openui_open_file">ফাইল খুলুন</string>
+    <string name="chat_openui_close">বন্ধ করুন</string>
 </resources>
 

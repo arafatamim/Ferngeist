@@ -343,5 +343,13 @@
     <string name="artifact_no_viewer">No app can open this file</string>
     <string name="artifact_saved">Saved %1$s</string>
     <string name="artifact_save_failed">Couldn\'t save %1$s</string>
+
+    <!-- Inline OpenUI components -->
+    <string name="chat_openui_chart_all_values">All values</string>
+    <string name="chat_openui_chart_no_series">No series selected</string>
+    <string name="chat_openui_chart_inspect_hint">Tap a point to inspect</string>
+    <string name="chat_openui_chart_point">%1$s · %2$s: %3$s</string>
+    <string name="chat_openui_open_file">Open file</string>
+    <string name="chat_openui_close">Close</string>
 </resources>
 

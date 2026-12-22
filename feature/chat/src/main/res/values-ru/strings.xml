@@ -315,5 +315,13 @@
     <string name="artifact_no_viewer">Нет приложения, которое может открыть этот файл</string>
     <string name="artifact_saved">Сохранено: %1$s</string>
     <string name="artifact_save_failed">Не удалось сохранить %1$s</string>
+
+    <!-- Inline OpenUI components -->
+    <string name="chat_openui_chart_all_values">Все значения</string>
+    <string name="chat_openui_chart_no_series">Серии не выбраны</string>
+    <string name="chat_openui_chart_inspect_hint">Нажмите на точку, чтобы посмотреть</string>
+    <string name="chat_openui_chart_point">%1$s · %2$s: %3$s</string>
+    <string name="chat_openui_open_file">Открыть файл</string>
+    <string name="chat_openui_close">Закрыть</string>
 </resources>
 

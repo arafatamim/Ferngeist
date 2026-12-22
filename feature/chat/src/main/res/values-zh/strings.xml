@@ -251,5 +251,13 @@
     <string name="artifact_no_viewer">没有可以打开此文件的应用</string>
     <string name="artifact_saved">已保存 %1$s</string>
     <string name="artifact_save_failed">无法保存 %1$s</string>
+
+    <!-- Inline OpenUI components -->
+    <string name="chat_openui_chart_all_values">所有数值</string>
+    <string name="chat_openui_chart_no_series">未选择系列</string>
+    <string name="chat_openui_chart_inspect_hint">点按数据点查看</string>
+    <string name="chat_openui_chart_point">%1$s · %2$s: %3$s</string>
+    <string name="chat_openui_open_file">打开文件</string>
+    <string name="chat_openui_close">关闭</string>
 </resources>
 
