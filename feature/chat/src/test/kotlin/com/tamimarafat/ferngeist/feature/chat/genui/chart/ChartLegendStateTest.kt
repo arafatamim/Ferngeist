@@ -3,15 +3,21 @@ package com.tamimarafat.ferngeist.feature.chat.genui.chart
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import com.openui.lang.OpenUIArray
+import com.openui.lang.OpenUIObject
+import com.openui.lang.OpenUIValue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,7 +56,7 @@ class ChartLegendStateTest {
 
     @Test
     fun legendMask_survivesRecreation_andTheOtherChartIsUntouched() {
-        val restore = StateRestorationTester(compose)
+        val restore = Recreation(compose)
         restore.setContent {
             MaterialTheme {
                 Column {
@@ -61,7 +67,7 @@ class ChartLegendStateTest {
         }
         compose.onNodeWithContentDescription("Hide p50 series").performClick()
 
-        restore.emulateSavedInstanceStateRestore()
+        restore.recreate()
 
         compose.onAllNodesWithContentDescription("Show p50 series").assertCountEquals(1)
         compose.onAllNodesWithContentDescription("Hide a series").assertCountEquals(1)
@@ -88,7 +94,7 @@ class ChartLegendStateTest {
 
     @Test
     fun restoredMask_droppedWhenAnotherChartOccupiesTheSlot() {
-        val restore = StateRestorationTester(compose)
+        val restore = Recreation(compose)
         var chart = CHART_A
         restore.setContent {
             MaterialTheme {
@@ -102,7 +108,7 @@ class ChartLegendStateTest {
         // Plain var: the composition only re-runs when the tester recreates it, so the saved mask
         // is still the one chosen for chart A.
         chart = CHART_C
-        restore.emulateSavedInstanceStateRestore()
+        restore.recreate()
 
         compose.onAllNodesWithContentDescription("Hide q50 series").assertCountEquals(1)
         compose.onAllNodesWithContentDescription("Hide q95 series").assertCountEquals(1)
@@ -160,7 +166,46 @@ private fun Chart(chart: ChartData) {
     ChartBlock(
         kind = chart.kind,
         title = chart.title,
-        series = chart.series,
+        series =
+            chart.series.map { line ->
+                OpenUIObject(
+                    listOf(
+                        "name" to OpenUIValue.of(line.name),
+                        "points" to
+                            OpenUIArray(
+                                line.points.map { point ->
+                                    OpenUIObject(
+                                        listOf(
+                                            "label" to OpenUIValue.of(point.label),
+                                            "value" to OpenUIValue.of(point.value),
+                                        ),
+                                    )
+                                },
+                            ),
+                    ),
+                )
+            },
         unit = chart.unit,
     )
+}
+
+/**
+ * Disposes the content and rebuilds it from what it saved. `StateRestorationTester` also parcels the
+ * values, and its class loader depends on their hash order: with Vico's saved state in the map, an
+ * unrelated edit to the chart made it fail under Robolectric.
+ */
+private class Recreation(
+    private val compose: ComposeContentTestRule,
+) {
+    private var registry by mutableStateOf<SaveableStateRegistry?>(SaveableStateRegistry(null) { true })
+
+    fun setContent(content: @Composable () -> Unit) =
+        compose.setContent {
+            registry?.let { CompositionLocalProvider(LocalSaveableStateRegistry provides it, content = content) }
+        }
+
+    fun recreate() {
+        val saved = compose.runOnIdle { checkNotNull(registry).performSave().also { registry = null } }
+        compose.runOnIdle { registry = SaveableStateRegistry(saved) { true } }
+    }
 }

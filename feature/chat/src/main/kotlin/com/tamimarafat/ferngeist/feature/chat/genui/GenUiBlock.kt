@@ -78,7 +78,7 @@ internal fun GenUiBlock(
                 modifier = Modifier.fillMaxWidth(),
                 onError = { errors = it },
             )
-            // Warnings still draw; a reply that cannot draw anything says why, quietly.
+            // An error means a component, a Card child or an optional prop was dropped; the rest draws.
             val reasons = errors.filter { it.severity == null }.map { it.code.wire }.distinct()
             if (finished && reasons.isNotEmpty()) GenUiHint(reasons.joinToString(", "))
         }

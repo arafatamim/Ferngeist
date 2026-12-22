@@ -1,5 +1,6 @@
 package com.tamimarafat.ferngeist.feature.chat.genui.replies
 
+import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +12,7 @@ import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -20,7 +22,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.openui.lang.OpenUIValue
 import com.tamimarafat.ferngeist.feature.chat.R
+
+private const val REPLIES_LOG_TAG = "FerngeistReplies"
 
 /** Fills the composer draft with a suggested reply; null wherever no chips belong. */
 internal val LocalReplyDraft = staticCompositionLocalOf<((String) -> Unit)?> { null }
@@ -37,11 +42,12 @@ internal val LocalReplyDraft = staticCompositionLocalOf<((String) -> Unit)?> { n
  */
 @Composable
 internal fun ReplyChips(
-    options: List<String>,
+    options: List<OpenUIValue>,
     modifier: Modifier = Modifier,
 ) {
     val onReply = LocalReplyDraft.current ?: return
     val parse = remember(options) { parseReplies(options) }
+    SideEffect(parse) { Log.i(REPLIES_LOG_TAG, parse.logOutcome) }
     when (parse) {
         is ReplyParse.Valid -> ReplyChipRow(parse.options, onReply, modifier)
         is ReplyParse.Invalid -> Unit
@@ -85,7 +91,7 @@ private val previewReplies =
         "Show the diff",
         "Update the docs and the changelog",
         "Summarize this file and list the functions it exports",
-    )
+    ).map(OpenUIValue::of)
 
 @Preview(widthDp = 360)
 @Composable

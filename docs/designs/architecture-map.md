@@ -151,8 +151,8 @@ root = ArchMap("Checkout change", [
 ])
 ```
 
-Catalogue entry in `library.json`: add `ArchMap` to `schema.properties`, a `$defs.ArchMap`
-with props in this order, and no `Card` child change:
+Catalogue entry in `GenUiComponents.kt`: add one `@OpenUIComponent ArchMap` declaration with
+props in this order; `ChatGenUiLibrary` lists its generated handle:
 
 | Prop | Kind | Required | Notes |
 | - | - | - | - |
@@ -160,10 +160,10 @@ with props in this order, and no `Card` child change:
 | `nodes` | array of object | yes | `id`, `label`, `note`, optional `path` |
 | `edges` | array of object | no | `from`, `to`, optional `label` |
 
-The nested object schemas document the shape for the agent and for future tooling, but the
-interpreter validates only that the arrays hold objects (`GenUiLibrary.kt:127-135`); the
-nested required keys and lengths are `ArchMapData`'s job, exactly as `ChartData` owns the
-chart's series rules.
+`nodes` and `edges` arrive as raw `List<OpenUIValue>`, so the parser sees every malformed
+item instead of the generated decoder silently dropping it; the nested required keys and
+lengths are `ArchMapData`'s job, exactly as `ChartData` owns the chart's series rules. The
+parser refuses the map; a valid sibling in the same `Card` still draws.
 
 Direction: `from` → `to` means "from calls/depends on to"; the renderer shows
 `→ target (label)` under the source chip. A map with no edges is legal (one touched module
@@ -212,8 +212,8 @@ reader decoration, not the answer.
 
 `ArchMapParse` returns a named failure (`too-many-nodes`, `too-many-edges`,
 `field-too-long`, `malformed`, `duplicate-id`, `unknown-endpoint`, `empty`) and logs exactly
-one line under `FerngeistArchMap`: `archmap_ok` or `archmap_invalid`, from a `LaunchedEffect`
-like `ChartBlock.kt:57-62`.
+one line under `FerngeistArchMap`: `archmap_ok` or `archmap_invalid: <reason>` such as
+`archmap_invalid: malformed`, from a `LaunchedEffect` like `ChartBlock.kt:57-62`.
 
 ### 3. Layout
 
@@ -318,13 +318,13 @@ with something else, the note carries one clause; the reply text carries the res
     every function inside the house limit). Four files, under the 7-file limit.
 *   `GenUiComponents.kt` gains one `@OpenUIComponent ArchMap` declaration; KSP generates
     `ArchMapComponent` and `ChatGenUiLibrary` lists it. `GenUiBlock.kt` is untouched.
-*   `GenUiComponents.kt` is the one place a name becomes a drawing; the catalogue test
-    (`ChatGenUiCatalogTest.kt`) then holds once the declaration and `library.json` land
-    together.
+*   `GenUiComponents.kt` is the one place a name becomes a drawing; `ChatGenUiLibrary` lists
+    the generated handles, and the catalogue test (`ChatGenUiCatalogTest.kt`) then holds once the
+    declaration lands.
 *   The interpreter's catalogue sees `nodes` and `edges` as arrays of raw values
     (`List<OpenUIValue>`); the nested object shape is `ArchMapData`'s, because the generated
     decoder would silently drop a malformed object from a typed list instead of rejecting
-    the map.
+    the map. The parser refuses the map; a valid sibling in the same `Card` still draws.
 *   Konsist: `features.dependsOn(model, common, git, gateway, acp)` allows this
     (`ArchitectureTest.kt:15-28`); no new module, no layer raise.
 *   `feature/chat`'s flat pile is untouched: the change lands in `genui/map/`. The renderer
@@ -357,6 +357,9 @@ outline; let validation decide whether the picture is owed.
 
 ### 7. Hint
 
+(superseded: `genui_hint.md` now holds `%CONSTANT%` placeholders that `GenUiHintProvider` fills
+from the enforced limits, so the hint cannot drift; `GenUiHintLimitsTest` is gone.)
+
 `genui_hint.md` is 2451 bytes today. The proposed body is **3206 bytes** (under 3.2 KiB by
 about 70 bytes), so the total stays inside the stated budget. The trims: delete the
 card-wrapped chart example, hoist the 4 KiB cap into the intro so it is stated once, and
@@ -385,9 +388,10 @@ phrase-anchored assertions for labels/notes/paths (`Regex("labels under (\\d+) c
 etc.). `statedLimit("KB")` still finds one "4 KB" after the hoist. The hint test is the guard
 that the numbers the agent reads are the ones `ArchMapData` enforces.
 
-Delivery is unchanged: `GenUiHintProvider` reads the same file once; `SessionBridge` prepends
-it on the first prompt. The added text is about 200 tokens (bytes / 4 estimate) per session,
-on every agent, whether or not it draws a map.
+Delivery is unchanged: `GenUiHintProvider` reads the same file once and fills the placeholders
+to return the final hint text; `SessionBridge` prepends it on the first prompt. The added text
+is about 200 tokens (bytes / 4 estimate) per session, on every agent, whether or not it draws
+a map.
 
 ## Alternatives considered
 
@@ -446,8 +450,9 @@ same reasoning as the chart design. Revisit only if fences prove unreliable.
 
 Data and rendering
 
-1.  `feature/chat/src/main/resources/genui/library.json` (modify): `ArchMap` property and
-    `$defs` entry; prop order title, nodes, edges.
+1.  `feature/chat/src/main/kotlin/.../genui/GenUiComponents.kt` (modify): the
+    `@OpenUIComponent ArchMap` declaration; prop order title, nodes, edges; its
+    generated handle is listed in `ChatGenUiLibrary`.
 2.  `feature/chat/src/main/kotlin/.../genui/map/ArchMapData.kt` (new): parse a validated
     `ArchMap` component, apply the limits and failure rules, validate/drop paths, expose the
     parse outcome and log label.
@@ -466,7 +471,8 @@ Data and rendering
 Hint and docs
 
 8.  `feature/chat/src/main/resources/genui/genui_hint.md` (modify): the map section, the
-    three-component intro, the hoisted 4 KiB rule, the card-chart example removed.
+    three-component intro, the hoisted 4 KiB rule, the card-chart example removed; limits stay
+    as `%CONSTANT%` placeholders filled by `GenUiHintProvider`.
 9.  `docs/designs/architecture-map.md` (this file).
 10. `docs/validation/openui-map.md` (new): the fixed prompts, run record, metrics and
     results table.
@@ -487,8 +493,8 @@ Tests
     a node; the sheet shows label, note and relations; Open calls the provided
     `localFileOpener` with `[path]` and null line; an invalid path has no Open; no opener
     hides Open but keeps the note.
-15. `feature/chat/src/test/kotlin/.../genui/GenUiHintLimitsTest.kt` (modify): assert the map
-    numbers as described in section 7.
+15. `feature/chat/src/test/kotlin/.../genui/GenUiHintLimitsTest.kt` (superseded: removed;
+    `GenUiHintProvider` fills the placeholders from the enforced limits).
 16. `feature/chat/src/test/kotlin/.../genui/map/ArchMapTranscriptScoreTest.kt` (new, opt-in):
     reads `-Dmap.transcripts=<dir>`, validates fences with the app's interpreter +
     catalogue + `ArchMapData`, checks paths exist in the checkout, writes
@@ -501,7 +507,7 @@ Tests
 | `ArchMapDataTest` | limits and failure classes; dangling/duplicate/self decisions; path sanitization | a limit or rule drifts, or a hostile/short path reaches the opener |
 | `ArchMapLayoutTest` | deterministic layering, cycle termination, one layer per node | a cycle hangs or a node is dropped/duplicated; tie-break changes |
 | `ArchMapBlockTest` | tap → sheet content, Open callback arguments, no-opener host | the tap stops opening, the wrong path is passed, or a chat with no workspace offers a dead action |
-| `GenUiHintLimitsTest` | hint numbers equal the enforced constants | a limit changes and the agent is told the old one |
+| `GenUiHintLimitsTest` | (superseded: removed; `GenUiHintProvider` fills the placeholders from the enforced limits) | a limit changes and the agent is told the old one |
 | `ArchMapTranscriptScoreTest` | not a unit test; opt-in measurement only | n/a (never gates the build) |
 
 No test asserts styling, colours, previews, or that a composable exists. No overlap test: the
@@ -522,9 +528,9 @@ the fixed IDs live in that file, these are representative:
 | Text-only | 4 | no | "In prose only, where does a prompt go?"; "Without visuals, explain the chat data flow." |
 
 Protocol: Claude, Codex and OpenCode at recorded model versions; 3 runs per prompt per
-version; arm A without the hint, arm B with `SessionHint.wrap(genui_hint.md body)` as the
-first prompt's leading block; save each reply verbatim with the chart's run-record fields
-(`docs/validation/openui-chart.md`).
+version; arm A without the hint, arm B with `feature/chat/build/reports/genui-hint.txt`
+(written by the scoring test, already wrapped) as the first prompt's leading block; save each
+reply verbatim with the chart's run-record fields (`docs/validation/openui-chart.md`).
 
 Metrics per agent/model:
 

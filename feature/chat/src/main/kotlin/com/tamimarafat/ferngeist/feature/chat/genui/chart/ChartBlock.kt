@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.openui.lang.OpenUIValue
 import com.tamimarafat.ferngeist.feature.chat.R
 import com.tamimarafat.ferngeist.feature.chat.genui.formatNumber
 
@@ -53,7 +54,7 @@ private const val CHART_LOG_TAG = "FerngeistChart"
 internal fun ChartBlock(
     kind: ChartKind,
     title: String,
-    series: List<ChartSeries>,
+    series: List<OpenUIValue>,
     unit: String?,
     modifier: Modifier = Modifier,
 ) {
@@ -92,7 +93,7 @@ private fun ChartStateful(
     ChartBody(
         chart = chart,
         visibleMask = visibleMask,
-        onToggle = { index -> visibleMask = visibleMask xor (1 shl index) },
+        onToggle = { index -> visibleMask = visibleMask.toggleSeries(index) },
         onShowValues = { detail = ChartDetail(chart.title, chart.unit, visible) },
         modifier = modifier,
     )
@@ -129,8 +130,8 @@ private fun ChartBody(
             color = MaterialTheme.colorScheme.onSurface,
         )
         ChartLegend(series = chart.series, visibleMask = visibleMask, colors = colors, onToggle = onToggle)
-        val visible = chart.visibleSeries(visibleMask)
-        if (visible.isEmpty()) {
+        val plot = remember(chart, visibleMask) { chart.plot(visibleMask) }
+        if (plot.series.isEmpty()) {
             Text(
                 text = stringResource(R.string.chart_no_visible_series),
                 style = MaterialTheme.typography.bodyMedium,
@@ -139,7 +140,7 @@ private fun ChartBody(
         } else {
             ChartVico(
                 kind = chart.kind,
-                series = visible,
+                plot = plot,
                 colors = colors,
                 description = chartDescription,
             )
@@ -160,7 +161,7 @@ private fun ChartLegend(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         series.forEachIndexed { index, line ->
-            val selected = visibleMask and (1 shl index) != 0
+            val selected = visibleMask.isSeriesVisible(index)
             val description =
                 stringResource(
                     if (selected) R.string.chart_hide_series else R.string.chart_show_series,
@@ -367,7 +368,7 @@ internal fun ChartLongLabelsBarPreview() {
 @Composable
 internal fun ChartSeriesOffPreview() {
     MaterialTheme {
-        ChartBody(chart = previewChart, visibleMask = 0b01, onToggle = {}, onShowValues = {})
+        ChartBody(chart = previewChart, visibleMask = 0b10, onToggle = {}, onShowValues = {})
     }
 }
 

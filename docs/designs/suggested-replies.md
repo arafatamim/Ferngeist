@@ -11,9 +11,11 @@ An agent ends a reply with an `openui` fence holding one `SuggestedReplies`:
 root = SuggestedReplies(["Show the diff", "Run the tests"])
 ```
 
-It may also sit inside a `Card`. The catalogue is
-`feature/chat/src/main/resources/genui/library.json`; `options` is an array of strings and the
-only prop.
+It may also sit inside a `Card`. The catalogue is `ChatGenUiLibrary`, which lists the
+components declared in `GenUiComponents.kt`; `options` is the only prop. It arrives
+as a raw `List<OpenUIValue>` because the generated decoder would silently drop malformed items,
+so `parseReplies` in `ReplyData` sees every item and refuses the component; a valid sibling in
+the same `Card` still draws.
 
 Chips draw only when this fence is the last block of the turn's final message: the message's last
 display block, in the closing reply of the turn. A fence followed by more text, another segment
@@ -24,8 +26,8 @@ when the turn ends, so they never flicker in and vanish under the next block.
 The rule is decided where the whole order is known. `TurnReplies` marks the closing reply (it is
 the one handed the turn's segments), `AssistantMessageContent` combines that with the message's
 last display block, and `MarkdownBlocks` combines it again with the last block of that segment
-run. Only the `SuggestedReplies` row of the renderer table reads the result; `ReplyChips` itself
-stays placement-blind. A `SuggestedReplies` nested in a `Card` inherits the fence's placement: a
+run. Only the `SuggestedReplies` component reads the result; `ReplyChips` itself stays
+placement-blind. A `SuggestedReplies` nested in a `Card` inherits the fence's placement: a
 final `Card` draws its chips, a non-final one draws nothing.
 
 ## Limits
@@ -33,7 +35,8 @@ final `Card` draws its chips, a non-final one draws nothing.
 `ReplyData` owns them: at most 4 options and at most 60 characters each after trimming. Blank
 options and duplicates (case-sensitive after trimming) drop; raw entries count against the cap
 before they drop. A non-string entry, an empty result, or any over-limit input draws nothing —
-the reply's text still stands.
+the reply's text still stands. A refusal logs under `FerngeistReplies`: `replies_ok`, or
+`replies_invalid: <reason>` such as `replies_invalid: malformed`.
 
 ## Look
 
@@ -70,11 +73,12 @@ only the composer draft, which the user owns.
 
 ## Hint
 
-`genui_hint.md` describes both components and is renamed from `chart_hint.md`;
-`GenUiHintProvider` loads it. The replies part sells the component: default to it for
-substantive replies that end at a fork or obvious next step, skip it for one-line answers and
-text-only requests, and never use it in place of a question the agent needs answered. It states
-the placement rule (one fence, the very last thing, nothing after it), the limits (at most 4
-options under 60 characters), that a tap fills the composer without sending, and ends with one
-example fence as the last block. `GenUiHintLimitsTest` keeps the stated numbers equal to the
-constants.
+`genui_hint.md` describes all three components and is renamed from `chart_hint.md`; its limits
+are `%CONSTANT%` placeholders that `GenUiHintProvider` fills from the enforced limits, so the
+hint cannot drift, and `GenUiHintProvider().hint` is the final text. `GenUiHintLimitsTest` is
+gone. The replies part sells the component: default to it for substantive replies that end at a
+fork or obvious next step, skip it for one-line answers and text-only requests, and never use it
+in place of a question the agent needs answered. It states the placement rule (one fence, the
+very last thing, nothing after it), the limits (at most 4 options under 60 characters), that a
+tap fills the composer without sending, and ends with one example fence as the last block.
+Nothing else reads the resource file directly.

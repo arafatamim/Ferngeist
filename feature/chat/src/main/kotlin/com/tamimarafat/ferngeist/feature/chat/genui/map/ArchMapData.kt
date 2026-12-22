@@ -4,7 +4,6 @@ import com.openui.lang.OpenUIObject
 import com.openui.lang.OpenUIValue
 
 // Provisional limits from the design's Stage 1; changed only with evidence from agent runs.
-internal const val MAX_MAP_SOURCE_BYTES = 4 * 1024
 internal const val MAX_MAP_NODES = 8
 internal const val MAX_MAP_EDGES = 12
 internal const val MAX_MAP_TITLE_CHARS = 60
@@ -37,7 +36,6 @@ internal data class ArchMapData(
 
 /** Why an `ArchMap` draws nothing. The catalogue sees arrays; the nested shape is checked here. */
 internal enum class ArchMapFailure {
-    SOURCE_TOO_LARGE,
     TOO_MANY_NODES,
     TOO_MANY_EDGES,
     FIELD_TOO_LONG,
@@ -62,7 +60,7 @@ internal val ArchMapParse.logOutcome: String
     get() =
         when (this) {
             is ArchMapParse.Valid -> "archmap_ok"
-            is ArchMapParse.Invalid -> "archmap_invalid"
+            is ArchMapParse.Invalid -> "archmap_invalid: ${failure.name.lowercase()}"
         }
 
 /**

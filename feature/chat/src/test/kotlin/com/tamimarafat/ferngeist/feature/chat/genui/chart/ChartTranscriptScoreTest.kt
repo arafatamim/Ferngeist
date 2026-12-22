@@ -8,11 +8,11 @@ import com.openui.lang.Library
 import com.openui.lang.OpenUIArray
 import com.openui.lang.OpenUIElement
 import com.openui.lang.OpenUIInternalApi
-import com.openui.lang.OpenUIObject
 import com.openui.lang.OpenUIValue
 import com.tamimarafat.ferngeist.core.model.SessionHint
 import com.tamimarafat.ferngeist.feature.chat.IncrementalMarkdown
 import com.tamimarafat.ferngeist.feature.chat.genui.ChatGenUiLibrary
+import com.tamimarafat.ferngeist.feature.chat.genui.GenUiHintProvider
 import com.tamimarafat.ferngeist.feature.chat.genui.isGenUiFence
 import com.tamimarafat.ferngeist.feature.chat.genui.isOversizeFence
 import org.junit.Assume.assumeTrue
@@ -89,22 +89,21 @@ class ChartTranscriptScoreTest {
         )
     }
 
-    /** Null means the app would draw no chart: an oversize fence, or one [parseChart] or the catalogue fails. */
+    /**
+     * Null means the app would draw no chart: an oversize fence, a fence the interpreter yields no
+     * `Chart` for, or one [parseChart] refuses. That is what counts as a bad payload.
+     */
     private fun scoreFence(source: String): List<ChartData>? {
         if (isOversizeFence(source)) return null
         val result = langLibrary.stream().set(source, complete = true)
         val charts = result.evaluateRoot(EvaluationContext())?.charts().orEmpty()
-        val parsed = charts.map { parseChart(it.kind, it.title, it.series, it.unit) }
+        val parsed = charts.map { props -> parseChart(props.kind, props.title, props.series, props.unit) }
         val valid = parsed.isNotEmpty() && parsed.all { it is ChartParse.Valid }
-        return if (valid && result.meta.errors.none { it.severity == null }) {
-            parsed.map { (it as ChartParse.Valid).chart }
-        } else {
-            null
-        }
+        return if (valid) parsed.map { (it as ChartParse.Valid).chart } else null
     }
 
-    /** The typed props the `Chart` component would receive, read from the parser's tree. */
-    private fun OpenUIValue.charts(): List<RawChart> =
+    /** The raw props the `Chart` component would receive, read from the parser's tree. */
+    private fun OpenUIValue.charts(): List<ChartProps> =
         when (this) {
             is OpenUIElement ->
                 (if (typeName == "Chart") listOfNotNull(chart()) else emptyList()) +
@@ -113,17 +112,13 @@ class ChartTranscriptScoreTest {
             else -> emptyList()
         }
 
-    private fun OpenUIElement.chart(): RawChart? {
+    private fun OpenUIElement.chart(): ChartProps? {
         val kind = chartKind((props["kind"] as? OpenUIValue.Str)?.value)
         val title = (props["title"] as? OpenUIValue.Str)?.value
-        val series =
-            (props["series"] as? OpenUIArray)
-                ?.items
-                ?.map { it.series() }
-                ?.takeIf { list -> list.all { it != null } }
+        val series = (props["series"] as? OpenUIArray)?.items
         val unit = (props["unit"] as? OpenUIValue.Str)?.value
         return if (kind != null && title != null && series != null) {
-            RawChart(kind, title, series.filterNotNull(), unit)
+            ChartProps(kind, title, series, unit)
         } else {
             null
         }
@@ -136,28 +131,10 @@ class ChartTranscriptScoreTest {
             else -> null
         }
 
-    private fun OpenUIValue.series(): ChartSeries? {
-        val obj = this as? OpenUIObject
-        val name = (obj?.get("name") as? OpenUIValue.Str)?.value
-        val points = (obj?.get("points") as? OpenUIArray)?.items?.map { it.point() }
-        return if (name != null && points != null && points.all { it != null }) {
-            ChartSeries(name, points.filterNotNull())
-        } else {
-            null
-        }
-    }
-
-    private fun OpenUIValue.point(): ChartPoint? {
-        val obj = this as? OpenUIObject ?: return null
-        val label = (obj["label"] as? OpenUIValue.Str)?.value ?: return null
-        val value = (obj["value"] as? OpenUIValue.Num)?.value ?: return null
-        return ChartPoint(label, value)
-    }
-
-    private data class RawChart(
+    private data class ChartProps(
         val kind: ChartKind,
         val title: String,
-        val series: List<ChartSeries>,
+        val series: List<OpenUIValue>,
         val unit: String?,
     )
 
@@ -173,8 +150,9 @@ class ChartTranscriptScoreTest {
     private fun isNumericCell(cell: String): Boolean = NUMERIC_CELL.matches(cell.replace(CELL_NOISE, "").trim())
 
     private fun report(scored: List<Scored>): String {
-        val stream = checkNotNull(javaClass.getResourceAsStream("/genui/genui_hint.md"))
-        val hint = SessionHint.wrap(stream.bufferedReader().use { it.readText() }).toByteArray().size
+        val wrapped = SessionHint.wrap(GenUiHintProvider().hint)
+        File("build/reports/genui-hint.txt").apply { parentFile?.mkdirs() }.writeText(wrapped)
+        val hint = wrapped.toByteArray().size
         return buildString {
             append("| Agent / model | Fence rate (B) | Bad payload (B) | Unfaithful (B) | Clean fences (B) ")
             appendLine("| Table coverage (A) | Input tokens A / B / added |")

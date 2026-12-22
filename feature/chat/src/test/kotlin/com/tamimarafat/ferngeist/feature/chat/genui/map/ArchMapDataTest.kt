@@ -210,7 +210,7 @@ class ArchMapDataTest {
     @Test
     fun parse_logOutcome_namesTheMapLogEvent() {
         assertEquals("archmap_ok", parse(nodes = listOf(node("app"))).logOutcome)
-        assertEquals("archmap_invalid", parse(nodes = listOf(node(id = null))).logOutcome)
+        assertEquals("archmap_invalid: malformed", parse(nodes = listOf(node(id = null))).logOutcome)
     }
 
     private fun assertInvalid(

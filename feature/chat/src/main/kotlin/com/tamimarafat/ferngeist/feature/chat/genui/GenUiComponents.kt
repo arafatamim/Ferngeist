@@ -18,7 +18,6 @@ import com.openui.compose.OpenUIChildren
 import com.openui.lang.OpenUIValue
 import com.tamimarafat.ferngeist.feature.chat.genui.chart.ChartBlock
 import com.tamimarafat.ferngeist.feature.chat.genui.chart.ChartKind
-import com.tamimarafat.ferngeist.feature.chat.genui.chart.ChartSeries
 import com.tamimarafat.ferngeist.feature.chat.genui.map.ArchMapBlock
 import com.tamimarafat.ferngeist.feature.chat.genui.replies.ReplyChips
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownTheme
@@ -27,7 +26,9 @@ import androidx.compose.material3.Text as MaterialText
 /*
  * The components a `openui` fence may draw. Function names are the OpenUI wire names; parameters in
  * order are the positional props the model writes, and the KDoc summary is the prop description the
- * generated spec carries. `modifier` is the only parameter that is not a prop.
+ * generated spec carries. `modifier` is the only parameter that is not a prop. Nested lists
+ * (`series`, `nodes`, `edges`, `options`) arrive raw: the generated decoder drops a malformed
+ * item, and the component would draw without it.
  *
  * The hint taught the agent this exact catalogue before the switch, so the names and prop order are
  * a wire contract: renaming one breaks every transcript that used it.
@@ -92,7 +93,7 @@ internal fun Text(
 internal fun Chart(
     kind: ChartKind,
     title: String,
-    series: List<ChartSeries>,
+    series: List<OpenUIValue>,
     modifier: Modifier = Modifier,
     unit: String? = null,
 ) {
@@ -127,7 +128,7 @@ internal fun ArchMap(
 @Composable
 @NonRestartableComposable
 internal fun SuggestedReplies(
-    options: List<String>,
+    options: List<OpenUIValue>,
     modifier: Modifier = Modifier,
 ) {
     ReplyChips(options = options, modifier = modifier)

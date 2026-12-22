@@ -43,9 +43,10 @@ Component-worthy prompts never say map, diagram, architecture or visual.
 
 - Agents: Claude, Codex and OpenCode, each at a recorded model version.
 - Every prompt runs 3 times per agent and model version, each in a new session.
-- Arm A: the prompt as written. Arm B: the body of
-  `feature/chat/src/main/resources/genui/genui_hint.md` wrapped in the context tags
-  (`SessionHint.wrap`) pasted as the first prompt's leading block, then the prompt.
+- Arm A: the prompt as written. Arm B: `feature/chat/build/reports/genui-hint.txt` (written by
+  the scoring test, already wrapped in the context tags) pasted as the first prompt's leading
+  block, then the prompt. The resource file holds `%CONSTANT%` placeholders filled by
+  `GenUiHintProvider`; do not paste it.
 - Save each reply verbatim with its run record. A reply with no fence is a run too: "no fence"
   is an outcome, so rates can be computed.
 

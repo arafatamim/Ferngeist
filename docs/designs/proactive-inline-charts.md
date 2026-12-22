@@ -31,7 +31,7 @@ Recorded decisions, so that no other section needs to restate them.
 
 Agents answer data-heavy questions, such as "compare these benchmark runs", with a wall of text or a markdown table. On a phone that is hard to scan, and there is no way to hide a series or look at one data point.
 
-Ferngeist cannot show a chart today. The OpenUI catalog it ships (`feature/chat/src/main/resources/genui/library.json`) has Card and Text, and no chart. Nothing in `acp-bridge` or `feature/chat` tells an agent that `openui` fences exist, so agents have no reason to write one.
+Ferngeist cannot show a chart today. The OpenUI catalog it ships has Card and Text, and no chart (superseded: the catalogue is now generated, see GenUiComponents.kt). Nothing in `acp-bridge` or `feature/chat` tells an agent that `openui` fences exist, so agents have no reason to write one.
 
 The solution has three parts: a `Chart` component in the catalog, a native renderer with tap handling, and a hint that tells agents the component exists. The open risk is that agents may not write the fence unprompted, which Stage 0 measures.
 
@@ -65,7 +65,7 @@ The solution has three parts: a `Chart` component in the catalog, a native rende
 
 ### Prerequisite: land `genui/`
 
-`genui/` (parser, interpreter, vendored OpenUI conformance fixtures), `feature/chat/.../genui/` (`GenUiBlock.kt`, `ChatGenUiLibrary.kt`), `feature/chat/src/main/resources/genui/library.json`, the `openui` fence routing in `markdown/MarkdownBlocks.kt` and `markdown/MarkdownReveal.kt`, and the layer rules in `konsist/.../ArchitectureTest.kt` are uncommitted in the working tree (`git ls-files genui` is empty). They must be committed before Stage 0. Without them the fence has no renderer.
+`genui/` (parser, interpreter, vendored OpenUI conformance fixtures), `feature/chat/.../genui/` (`GenUiBlock.kt`, `GenUiComponents.kt`, `ChatGenUiLibrary.kt`), the `openui` fence routing in `markdown/MarkdownBlocks.kt` and `markdown/MarkdownReveal.kt`, and the layer rules in `konsist/.../ArchitectureTest.kt` are uncommitted in the working tree (`git ls-files genui` is empty). They must be committed before Stage 0. Without them the fence has no renderer.
 
 ### Data flow
 
@@ -89,14 +89,13 @@ The chart is a fenced block inside assistant text. No new message kind, ACP even
 
 ### 1. Chart component in the catalog
 
-In `feature/chat/src/main/resources/genui/library.json`:
+In `feature/chat/.../genui/GenUiComponents.kt`:
 
-*   Add `"Chart": { "$ref": "#/$defs/Chart" }` to the top-level `schema.properties`. `GenUiLibrary.fromJson` builds the component list only from those keys; `$defs` alone registers nothing.
-*   Add the `Chart` definition to `$defs`, and `Chart` to the child `anyOf` list of `Card`.
-*   Props in this order, because arguments bind positionally by key order: `kind` (`line` or `bar`), `title`, `series`, `unit` (optional, last). `series` is an array of objects `{ name, points }`; each point is `{ label, value }`.
+*   Add an `@OpenUIComponent` `Chart` declaration and list its generated handle in `ChatGenUiLibrary`.
+*   Props in this order, because arguments bind positionally by key order: `kind` (`line` or `bar`), `title`, `series`, `unit` (optional, last). `series` arrives as raw `List<OpenUIValue>` of `{ name, points }` objects, each point `{ label, value }`, because the generated decoder would silently drop a malformed item; `parseChart` in `ChartData.kt` sees every item and refuses the component.
 *   Entry form: the catalog `root` is `Card`, and a bare `Chart(...)` statement is not an entry. The fence is either `root = Chart(...)` or `root = Card("title", [Chart(...)])`. The hint shows one worked example of each.
 
-`ChartData` (new) parses a `GenUiValue.Component` of type `Chart` and enforces provisional limits. These numbers are starting values, changed only with evidence from Stage 0:
+`ChartData` parses a `GenUiValue.Component` of type `Chart` and enforces provisional limits. These numbers are starting values, changed only with evidence from Stage 0:
 
 | Limit | Value |
 | - | - |
@@ -108,27 +107,27 @@ In `feature/chat/src/main/resources/genui/library.json`:
 | Tap snap radius | 24dp |
 | Legend chips on by default | all series |
 
-A chart over a limit, with no points, or with non-finite values yields a named failure reason and draws nothing. Nothing else in the message is hidden. An invalid `Chart` inside a `Card` is dropped silently (the `unrenderedReason` line draws only when there is no root).
+A chart over a limit, with no points, with non-finite values or with a malformed nested value yields a named failure reason and draws nothing. Nothing else in the message is hidden: a valid sibling in the same `Card` still draws.
 
 ### 2. Chart rendering
 
 `ChartBlock` (new file, `feature/chat/.../genui/chart/`) draws a `ChartData` with Vico (decision 7):
 
 *   Fixed height, no pan, no zoom, so vertical drags always scroll the chat list. A chart whose category labels do not fit scrolls horizontally (Vico's scroll state) like the markdown tables; a chart whose categories fit shows no scrolling.
-*   Legend chips toggle series, each at least 48dp.
+*   Legend chips toggle series, each at least 48dp. `ChartPlot` owns the axis, colour slots and visibility: categories come from all series, matched by label, and do not change when a series is hidden; each series keeps its colour.
 *   A tap toggles Vico's default marker, which names the nearest point's values in place. The marker API exposes positions, not a selection callback, so the sheet is not driven by a tap.
 *   A focusable "Values" button below the chart opens a bottom sheet with the full value list, so screen-reader users do not depend on tapping the chart.
 *   When the legend hides every series, a muted "Select a series to show it" line replaces the plot; the chips stay in place so a series can be turned back on.
 *   The legend mask uses `rememberSaveable` scoped by position, with the chart's legend identity (`kind`, `title`, series names) saved beside it, so it survives the item leaving the `LazyColumn` viewport, does not reset while the fence streams, and is never restored onto a different chart. The "Values" sheet is transient (`remember`), not saved.
 *   `GenUiBlock.kt` gets only a bare `"Chart" -> ChartBlock(...)` branch and the `renderedComponents` entry. The file already has about 21 top-level functions against detekt's limit of 15 (`TooManyFunctions`), so no wrapper function is added there.
-*   Render outcomes are logged from an effect (not the composable body), once per chart, under the tag `FerngeistChart`: `chart_ok`, `chart_invalid`. A fence over the byte cap logs `genui_oversize` under `FerngeistGenUi`.
+*   Render outcomes are logged from an effect (not the composable body), once per chart, under the tag `FerngeistChart`: `chart_ok`, or `chart_invalid: <reason>` such as `chart_invalid: too_many_points`. A fence over the byte cap logs `genui_oversize` under `FerngeistGenUi`.
 
 ### 3. Telling the agent (hint)
 
-*   The hint body is one resource file, `feature/chat/src/main/resources/genui/genui_hint.md`: the instruction text only, no tags, covering both Chart and SuggestedReplies. Stage 0 is finished; its arm B pasted the body wrapped in the context tags (`SessionHint.wrap`), exactly as the app sends it today. There is no second copy.
+*   The hint body is one resource file, `feature/chat/src/main/resources/genui/genui_hint.md`: the instruction text with `%CONSTANT%` placeholders and no tags, covering Chart, ArchMap and SuggestedReplies. `GenUiHintProvider().hint` is the final text with the enforced limits filled in, so the hint cannot drift; nothing else reads the resource file directly. For Stage 0 arm B, paste `feature/chat/build/reports/genui-hint.txt`, written by the scoring test and already wrapped in the context tags, not the resource file.
 *   `SessionHint` (`core/model`) owns the framing: its tag constants are private, `wrap(body)` puts the body between `<ferngeist-context>` and `</ferngeist-context>`, and `strip(text)` removes a complete tagged span. No other class knows the tag strings.
 *   Content: when a chart conveys the answer better than text, write an `openui` fence whose entry is `root = Chart(...)` or `root = Card(...)` (one worked example each, Chart and SuggestedReplies); use verified data and label estimates; state the key numbers in the text as well; prefer plain text for simple answers; use the native ACP flow for input, decisions, approvals and diffs; offer suggested replies only after a follow-up the agent would otherwise offer in prose.
-*   `SessionHintProvider` (new, `core/model`) returns the raw body. `acp-bridge` depends only on `core/model` and `gateway-client`, and `genui` depends on nothing, so the provider is how the text reaches `acp-bridge`, and `SessionHint.wrap` is how `SessionBridge` frames it.
+*   `SessionHintProvider` (new, `core/model`) returns the final hint text from `GenUiHintProvider`. `acp-bridge` depends only on `core/model` and `gateway-client`, and `genui` depends on nothing, so the provider is how the text reaches `acp-bridge`, and `SessionHint.wrap` is how `SessionBridge` frames it.
 *   `SessionBridge.sendPrompt` sends the hint with the first prompt that is not a slash command, so a command reaches the agent exactly as typed. It decides this before it calls `runtime.onLocalPromptStarted`: the prompt does not start with `/`, and the session snapshot has no user message (`snapshot.value.messages` with `Role.USER`) other than slash commands. It passes the wrapped hint to `sendWithRollback`, which prepends one text block holding it before the blocks from `userContentBlocks(...)`. The check must come before the optimistic add, because the optimistic message is itself a user message.
 *   The `SessionHintProvider` parameter of `SessionBridge` is nullable with a default of null, so existing tests and construction sites compile unchanged and send no hint.
 *   Strip: the echo path merges the agent's echoed blocks into the optimistic bubble by `clientId` and deduplicates on exact text equality (`UserMessageRules.kt`). `appendUserText` therefore removes the tagged span with `SessionHint.strip` before `applyPromptEcho` and `deduplicateOrMergeUserMessage`, for both a live echo and a reloaded session. Stripping later would show the hint live or create a duplicate user bubble.
@@ -140,13 +139,13 @@ The chart source is part of the assistant text segment already stored in the per
 
 ### 5. Observability
 
-The validation harness records, for each run: prompt ID, category, agent and model version, whether the hint was present, and the outcome `no_fence`, `fence_other_component`, `chart_invalid`, `genui_oversize`, `chart_ok`, and whether the reply contained a chartable table. "No fence" is a recorded outcome, so rates can be computed. On Android `ChartBlock` logs under `FerngeistChart` and `GenUiBlock` under `FerngeistGenUi`. `SessionDebug` is disabled and goes nowhere; this plan does not rely on it.
+The validation harness records, for each run: prompt ID, category, agent and model version, whether the hint was present, and the outcome `no_fence`, `fence_other_component`, `chart_invalid: <reason>`, `genui_oversize`, `chart_ok`, and whether the reply contained a chartable table. "No fence" is a recorded outcome, so rates can be computed. On Android `ChartBlock` logs under `FerngeistChart` and `GenUiBlock` under `FerngeistGenUi`. `SessionDebug` is disabled and goes nowhere; this plan does not rely on it.
 
 ### 6. Layering
 
-*   `core/model`: `SessionHintProvider` (raw body) and `SessionHint` (tag framing) only.
+*   `core/model`: `SessionHintProvider` (final hint text) and `SessionHint` (tag framing) only.
 *   `acp-bridge`: `SessionBridge` wraps the body with `SessionHint.wrap` and prepends it; `UserMessageRules` strips it with `SessionHint.strip`. No tag strings in this module, no dependency on `genui`.
-*   `feature/chat/genui/`: `ChartData`, `ChartBlock`, `replies/ReplyData`, `replies/ReplyChips`, `GenUiHintProvider` (implements `SessionHintProvider`). `feature/chat/ui/` already has about 29 files, over the 7-file guideline, so new code goes in `genui/`.
+*   `feature/chat/genui/`: `ChartData`, `ChartPlot`, `ChartBlock`, `replies/ReplyData`, `replies/ReplyChips`, `GenUiHintProvider` (implements `SessionHintProvider`). `feature/chat/ui/` already has about 29 files, over the 7-file guideline, so new code goes in `genui/`.
 *   `app`: `AppModule` supplies the provider to `ChatConnectionHub`.
 
 ### 7. Fallback to MCP (not built here)
@@ -222,7 +221,7 @@ Prompt set (fixed and labelled before any run, in `docs/validation/openui-chart.
 
 Each prompt runs 3 times per agent and model version on Claude, Codex and OpenCode, giving 36 component-worthy runs per agent. Labels are the author's and fixed in advance; there is no after-the-fact rater.
 
-Two arms on the same prompts: arm A without the hint, arm B with `genui_hint.md`'s body wrapped in the context tags (`SessionHint.wrap`) pasted as the first prompt's leading block.
+Two arms on the same prompts: arm A without the hint, arm B with `feature/chat/build/reports/genui-hint.txt` (written by the scoring test, already wrapped in the context tags) pasted as the first prompt's leading block.
 
 Metrics, per agent and model version:
 
@@ -237,7 +236,7 @@ Metrics, per agent and model version:
 
 Decision rule (advisory): if table coverage is at least the fence rate, write a table-derivation design and stop this one. Otherwise the author reads the other lines and decides whether to continue to Stage 1.
 
-Scoring uses an opt-in tool, not a regression test: a test class in `feature/chat/src/test` that runs only when `-Dchart.transcripts=<dir>` is set, reads saved transcripts, and writes a table of the metrics above to `build/`. Fences are validated with the same `genui/` interpreter and `ChartData` the app uses.
+Scoring uses an opt-in tool, not a regression test: a test class in `feature/chat/src/test` that runs only when `-Dchart.transcripts=<dir>` is set, reads saved transcripts, and writes a table of the metrics above to `build/`. It judges fences with the same `parseChart` the app draws with; a bad payload is a chart the app would not draw.
 
 ### Prerequisite, not part of this change
 
@@ -249,16 +248,16 @@ Chart rendering
 
 1.  `gradle/libs.versions.toml` (modify): add the Vico version (`3.4.0`) and the `compose-m3` library alias.
 2.  `feature/chat/build.gradle.kts` (modify): add `implementation(libs.vico.compose.m3)` (alias as named in item 1). It compiles warning-free with the pinned Kotlin and Compose BOM; the deprecated `lineSeries` alias is avoided because warnings fail the build.
-3.  `feature/chat/src/main/resources/genui/library.json` (modify): the `Chart` entry, definition and `Card` child list described under Technical Plan, section 1. No version bump (nothing reads it).
+3.  `feature/chat/src/main/kotlin/.../genui/GenUiComponents.kt` (modify): the `@OpenUIComponent` `Chart` declaration described under Technical Plan, section 1; its generated handle is listed in `ChatGenUiLibrary`.
 4.  `feature/chat/src/main/kotlin/.../genui/chart/ChartData.kt` (new): turns a `GenUiValue.Component` of type `Chart` into `ChartData` (kind, title, series, unit), applies the limits table and returns a named failure reason. Pure, no Compose.
-5.  `feature/chat/src/main/kotlin/.../genui/chart/ChartBlock.kt` (new) and `ChartVico.kt` (new): section 2 behaviour, including the "Values" button, `rememberSaveable` state and effect-based logging. `ChartVico.kt` holds the Vico host, its model producer and the shared series-colour list.
+5.  `feature/chat/src/main/kotlin/.../genui/chart/ChartBlock.kt` and `ChartVico.kt` (new), plus `ChartPlot.kt` (new): section 2 behaviour, including the "Values" button, `rememberSaveable` state and effect-based logging. `ChartVico.kt` holds the Vico host and model producer; `ChartPlot.kt` owns the axis, colour slots and visibility.
 6.  `feature/chat/src/main/kotlin/.../genui/GenUiBlock.kt` (modify), in two parts. Stage 0: add `"Chart"` to `renderedComponents` (so the catalog test holds). Stage 1: add a bare `"Chart" -> ChartBlock(...)` branch in the `when (component.type)` dispatch. No wrapper function.
 
 Hint
 
-7.  `core/model/src/main/kotlin/com/tamimarafat/ferngeist/core/model/SessionHintProvider.kt` (new): `SessionHintProvider` with `val hint: String`, returning the raw body. `core/model/.../SessionHint.kt` (new): the one owner of the framing, `wrap(body)` and `strip(text)`, with the tag constants private.
-8.  `feature/chat/src/main/resources/genui/genui_hint.md` (new): the hint body only, no tags, per Technical Plan section 3.
-9.  `feature/chat/src/main/kotlin/.../genui/GenUiHintProvider.kt` (new): implements `SessionHintProvider`, reads `genui_hint.md` once and returns the body. `@Inject constructor()`. (Not named `GenUiHint`, which `GenUiBlock.kt` already uses for a private function.)
+7.  `core/model/src/main/kotlin/com/tamimarafat/ferngeist/core/model/SessionHintProvider.kt` (new): `SessionHintProvider` with `val hint: String`, returning the final hint text. `core/model/.../SessionHint.kt` (new): the one owner of the framing, `wrap(body)` and `strip(text)`, with the tag constants private.
+8.  `feature/chat/src/main/resources/genui/genui_hint.md` (new): the hint body with `%CONSTANT%` placeholders, no tags, per Technical Plan section 3.
+9.  `feature/chat/src/main/kotlin/.../genui/GenUiHintProvider.kt` (new): implements `SessionHintProvider`, reads `genui_hint.md` once and fills the placeholders from the enforced limits to return the final hint text. `@Inject constructor()`. (Not named `GenUiHint`, which `GenUiBlock.kt` already uses for a private function.)
 10. `app/src/main/kotlin/com/tamimarafat/ferngeist/di/AppModule.kt` (modify): provide `SessionHintProvider` (bound to `GenUiHintProvider`) and pass it to `ChatConnectionHub` in `provideChatConnectionHub` (about line 147). No new module file: `app/di/` already holds seven.
 11. `acp-bridge/src/main/kotlin/com/tamimarafat/ferngeist/acp/bridge/hub/ChatConnectionHub.kt` (modify): add a `SessionHintProvider?` constructor parameter (default null) and pass it to both `AcpConnection(...)` constructions (about lines 371 and 392).
 12. `acp-bridge/src/main/kotlin/.../connection/AcpConnection.kt` (modify): accept the nullable provider (default null) and pass it into the `SessionBridge` created in `bridgeFactory` (about line 99).
@@ -269,7 +268,7 @@ Tests
 
 15. `feature/chat/src/test/kotlin/.../genui/ChatGenUiCatalogTest.kt` (modify): add `Chart` and its props to the renderer-reads-declared-props map. Its assertion that declared components equal `renderedComponents` fails until item 6 lands, so in Stage 0 item 6's `renderedComponents` entry (only the set entry, not the branch) is added together with item 3. The `when` branch is added in Stage 1.
 16. `feature/chat/src/test/kotlin/.../genui/chart/ChartDataTest.kt` (new): a valid line chart and bar chart parse to the expected series; each limit (bytes, series, points, non-finite value, empty series) returns its named reason; both entry forms (`root = Chart(...)` and Card-wrapped) validate against the catalog; a bare `Chart(...)` is rejected as `no-root`. These guard the bad-payload rate.
-17. `feature/chat/src/test/kotlin/.../genui/chart/ChartTranscriptScoreTest.kt` (new): the opt-in scoring tool described under Stage 0 protocol. Skips when `-Dchart.transcripts` is not set.
+17. `feature/chat/src/test/kotlin/.../genui/chart/ChartTranscriptScoreTest.kt` (new): the opt-in scoring tool described under Stage 0 protocol; it also writes the wrapped hint to `feature/chat/build/reports/genui-hint.txt` for arm B. Skips when `-Dchart.transcripts` is not set.
 18. `acp-bridge/src/test/kotlin/.../session/SessionBridgeHintTest.kt` (new): the first prompt of an empty session sends the hint block before the user blocks; a second prompt does not; a session that already has a user message does not; a null provider sends no hint. Uses the existing `GatewayTestWire` fake for the connection.
 19. `acp-bridge/src/test/kotlin/.../session/UserContentReplayTest.kt` (modify): an echoed or replayed user message whose text carries the tagged span is stored without it, with no duplicate bubble; a message without the span is unchanged.
 

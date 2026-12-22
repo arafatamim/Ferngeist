@@ -41,10 +41,7 @@ class ChatGenUiCatalogTest {
 
     @Test
     fun `the hint names every component it teaches`() {
-        val hint =
-            checkNotNull(javaClass.getResourceAsStream("/genui/genui_hint.md")) {
-                "/genui/genui_hint.md is missing from the module's resources"
-            }.bufferedReader().use { it.readText() }
+        val hint = GenUiHintProvider().hint
 
         listOf("Card", "Chart", "ArchMap", "SuggestedReplies").forEach { name ->
             assertTrue("the hint does not name $name", "$name(" in hint)

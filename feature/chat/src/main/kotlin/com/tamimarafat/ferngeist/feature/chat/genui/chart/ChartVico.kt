@@ -22,6 +22,7 @@ import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
 import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberAxisLabelComponent
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModelProducer
+import com.patrykandpatrick.vico.compose.cartesian.data.CartesianLayerRangeProvider
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianValueFormatter
 import com.patrykandpatrick.vico.compose.cartesian.data.ColumnCartesianLayerModel
 import com.patrykandpatrick.vico.compose.cartesian.data.LineCartesianLayerModel
@@ -67,13 +68,13 @@ private val axisLabelSize = 12.sp
 @Composable
 internal fun ChartVico(
     kind: ChartKind,
-    series: List<ChartSeries>,
+    plot: ChartPlot,
     colors: List<Color>,
     description: String,
 ) {
-    val labels = series.first().points.map { it.label }
+    val labels = plot.categories
     val modelProducer = remember { CartesianChartModelProducer() }
-    LaunchedEffect(kind, series) { modelProducer.runTransaction { addSeries(kind, series) } }
+    LaunchedEffect(kind, plot) { modelProducer.runTransaction { addSeries(kind, plot.series) } }
     val scheme = MaterialTheme.colorScheme
     val axisStyle = TextStyle(color = scheme.onSurfaceVariant, fontSize = axisLabelSize)
     val categoryWidth = rememberCategoryWidth(labels, axisStyle)
@@ -88,7 +89,7 @@ internal fun ChartVico(
         CartesianChartHost(
             chart =
                 rememberCartesianChart(
-                    rememberVicoLayer(kind, series.size, colors, categoryWidth),
+                    rememberVicoLayer(kind, plot, colors, categoryWidth),
                     startAxis = VerticalAxis.rememberStart(valueFormatter = numberFormatter),
                     bottomAxis =
                         HorizontalAxis.rememberBottom(
@@ -99,6 +100,7 @@ internal fun ChartVico(
                         ),
                     marker = rememberDefaultCartesianMarker(label = rememberMarkerLabel()),
                     markerController = CartesianMarkerController.rememberToggleOnTap(),
+                    getXStep = { _, _, _ -> 1.0 },
                 ),
             modelProducer = modelProducer,
             modifier =
@@ -116,7 +118,9 @@ internal fun ChartVico(
 private val numberFormatter = CartesianValueFormatter { _, value, _ -> value.formatNumber() }
 
 private fun labelFormatter(labels: List<String>): CartesianValueFormatter =
-    CartesianValueFormatter { _, value, _ -> labels.getOrElse(value.toInt()) { "" } }
+    CartesianValueFormatter { _, value, _ ->
+        labels[value.toInt().coerceIn(0, labels.lastIndex)]
+    }
 
 @Composable
 private fun rememberCategoryWidth(
@@ -146,27 +150,41 @@ private fun rememberMarkerLabel() =
 @Composable
 private fun rememberVicoLayer(
     kind: ChartKind,
-    seriesCount: Int,
+    plot: ChartPlot,
     colors: List<Color>,
     categoryWidth: Dp,
-): CartesianLayer<*> =
-    when (kind) {
+): CartesianLayer<*> {
+    val range = rangeProvider(plot)
+    val seriesColors = plot.series.map { colors[it.slot % colors.size] }
+    return when (kind) {
         ChartKind.LINE ->
             rememberLineCartesianLayer(
-                lineProvider = LineCartesianLayer.LineProvider.series(colors.map { line(it) }),
+                lineProvider = LineCartesianLayer.LineProvider.series(seriesColors.map { line(it) }),
                 pointSpacing = categoryWidth,
+                rangeProvider = range,
             )
         ChartKind.BAR -> {
             // Bars keep the old renderer's proportions: one series fills half a category, four a fifth.
             // Dividing by the series count keeps a group's slot at least a label wide, so the plot
             // scrolls instead of thinning out the labels.
-            val barWidth = categoryWidth / (seriesCount + 1)
+            val barWidth = categoryWidth / (plot.series.size + 1)
             rememberColumnCartesianLayer(
-                columnProvider = ColumnCartesianLayer.ColumnProvider.series(colors.map { column(it, barWidth) }),
+                columnProvider = ColumnCartesianLayer.ColumnProvider.series(seriesColors.map { column(it, barWidth) }),
                 groupSpacing = barWidth,
+                rangeProvider = range,
             )
         }
     }
+}
+
+/** Pins x to the full category axis; y stays automatic for whichever series are visible. */
+private fun rangeProvider(plot: ChartPlot): CartesianLayerRangeProvider =
+    CartesianLayerRangeProvider.fixed(
+        minX = 0.0,
+        maxX = plot.categories.lastIndex.toDouble(),
+        minY = null,
+        maxY = null,
+    )
 
 @Composable
 private fun line(color: Color): LineCartesianLayer.Line =
@@ -180,18 +198,18 @@ private fun column(
 
 private fun CartesianChartModelProducer.Transaction.addSeries(
     kind: ChartKind,
-    lines: List<ChartSeries>,
+    series: List<PlottedSeries>,
 ) {
     when (kind) {
-        ChartKind.LINE -> lineModel { lines.forEach { addPointSeries(it) } }
-        ChartKind.BAR -> columnModel { lines.forEach { addPointSeries(it) } }
+        ChartKind.LINE -> lineModel { series.forEach { addPointSeries(it) } }
+        ChartKind.BAR -> columnModel { series.forEach { addPointSeries(it) } }
     }
 }
 
-private fun LineCartesianLayerModel.BuilderScope.addPointSeries(line: ChartSeries) {
-    series(line.points.indices.toList(), line.points.map { it.value })
+private fun LineCartesianLayerModel.BuilderScope.addPointSeries(line: PlottedSeries) {
+    series(line.x, line.y)
 }
 
-private fun ColumnCartesianLayerModel.BuilderScope.addPointSeries(line: ChartSeries) {
-    series(line.points.indices.toList(), line.points.map { it.value })
+private fun ColumnCartesianLayerModel.BuilderScope.addPointSeries(line: PlottedSeries) {
+    series(line.x, line.y)
 }

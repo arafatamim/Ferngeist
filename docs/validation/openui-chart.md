@@ -41,10 +41,10 @@ prompts never say chart, graph, plot or visual.
 - Agents: Claude, Codex and OpenCode, each at a recorded model version.
 - Every prompt runs 3 times per agent and model version, each in a new session (36 component-worthy
   runs per agent and arm).
-- Arm A: the prompt as written. Arm B: the body of
-  `feature/chat/src/main/resources/genui/genui_hint.md` wrapped in the context tags (`SessionHint.wrap`)
-  pasted as the first prompt's leading block, then the prompt. Stage 0 is finished and the resource
-  now holds only the body, so a rerun wraps it the way the app does.
+- Arm A: the prompt as written. Arm B: `feature/chat/build/reports/genui-hint.txt` (written by the
+  scoring test, already wrapped in the context tags) pasted as the first prompt's leading block,
+  then the prompt. Do not paste the resource file: it holds `%CONSTANT%` placeholders that
+  `GenUiHintProvider` fills from the enforced limits.
 - Save each reply verbatim with its run record (below). A reply with no fence is a run too: "no fence"
   is an outcome, so rates can be computed.
 
@@ -74,9 +74,10 @@ table) from the reply itself.
 ```
 
 A relative `<dir>` resolves against `feature/chat/`. The table is written to
-`feature/chat/build/reports/chart-score.md`. Fences go through the app's markdown routing, the
-`genui/` interpreter, the catalogue and `ChartData`. A hand-made sample lives in
-`feature/chat/src/test/resources/chart-transcripts`.
+`feature/chat/build/reports/chart-score.md`, and the wrapped hint for arm B is written to
+`feature/chat/build/reports/genui-hint.txt`. Fences go through the app's markdown routing and
+are judged with the same `parseChart` the app draws with; a bad payload is a chart the app would
+not draw. A hand-made sample lives in `feature/chat/src/test/resources/chart-transcripts`.
 
 Known limits of the tool: only top-level fences and tables are seen (not ones nested in a list or
 quote); faithfulness ignores signs and treats `1.2k` style numbers in the text as absent, so read the
@@ -90,7 +91,7 @@ Per agent and model version:
 | Metric | Definition | Reference line |
 | - | - | - |
 | Fence rate (arm B) | component-worthy runs with at least one `openui` fence containing a `Chart`, over component-worthy runs | at least 50% |
-| Bad payload rate (arm B) | `Chart` fences that fail `ChartData` or the catalogue, over `Chart` fences emitted | under 10% |
+| Bad payload rate (arm B) | `Chart` fences that fail `parseChart` or the catalogue, over `Chart` fences emitted | under 10% |
 | Faithfulness (arm B) | parsed charts containing a number that does not appear in the reply text, over charts parsed | under 10% |
 | Clean (arm B) | `openui` fences in single-value and text-only runs | zero |
 | Table coverage (arm A) | component-worthy runs whose reply has a markdown table with 2 to 24 data rows and at least one fully numeric column (after removing `,`, `%` and a unit suffix), over component-worthy runs | compare with fence rate |
