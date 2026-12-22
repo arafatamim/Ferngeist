@@ -47,7 +47,7 @@ class GenUiBlockFinishTest {
             quote = null,
             reply = null,
             chips = null,
-            drawsComponents = true,
+            fences = FencePlacement(growing = true, replyFence = null),
         )
 
     @Test
@@ -123,7 +123,7 @@ class GenUiBlockFinishTest {
 
     @Test
     fun suggestedRepliesWithANonStringOption_drawsNoChips() {
-        render(REPLIES_WITH_NUMBER, isFinalBlock = true, onReply = {})
+        render(REPLIES_WITH_NUMBER, onReply = {})
 
         compose.onAllNodesWithText("Show the diff").assertCountEquals(0)
     }
@@ -134,7 +134,7 @@ class GenUiBlockFinishTest {
         compose.setContent {
             MaterialTheme {
                 val document = remember(text) { documentOf(text) }
-                RenderedMarkdown(text = text, document = document, host = host, reveal = null, streaming = true)
+                RenderedMarkdown(text = text, document = document, host = host, reveal = null)
             }
         }
         compose.onAllNodesWithText("parse-failed").assertCountEquals(0)
@@ -152,7 +152,6 @@ class GenUiBlockFinishTest {
 
     private fun render(
         source: String,
-        isFinalBlock: Boolean = false,
         onReply: ((String) -> Unit)? = null,
         onOpenFile: ((List<String>, Int?) -> Unit)? = null,
     ) {
@@ -164,7 +163,6 @@ class GenUiBlockFinishTest {
                         closed = true,
                         reveal = null,
                         streaming = false,
-                        isFinalBlock = isFinalBlock,
                         onReply = onReply,
                         onOpenFile = onOpenFile,
                     )

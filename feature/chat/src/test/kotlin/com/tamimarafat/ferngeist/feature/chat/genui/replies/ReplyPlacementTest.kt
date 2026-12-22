@@ -15,6 +15,7 @@ import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.ToolCallDisplay
 import com.tamimarafat.ferngeist.core.model.text
 import com.tamimarafat.ferngeist.feature.chat.MarkdownRenderedDocument
+import com.tamimarafat.ferngeist.feature.chat.genui.fencePlacement
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownBlocksLazy
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.markdown.ProvideMarkdownTheme
@@ -139,16 +140,15 @@ class ReplyPlacementTest {
         streaming: Boolean = false,
     ) {
         val document = documentOf(text)
+        val fences = fencePlacement(document.blocks, growing = streaming, endsReply = true)
         compose.setContent {
             MaterialTheme {
                 ProvideMarkdownTheme(documentMarkdownTypography()) {
                     RenderedMarkdown(
                         text = text,
                         document = document,
-                        host = host.copy(drawsComponents = true),
+                        host = host.copy(fences = fences),
                         reveal = null,
-                        streaming = streaming,
-                        endsMessage = true,
                     )
                 }
             }

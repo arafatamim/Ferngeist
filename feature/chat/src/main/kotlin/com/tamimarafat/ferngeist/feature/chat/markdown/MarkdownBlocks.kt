@@ -75,11 +75,6 @@ import com.tamimarafat.ferngeist.feature.chat.selection.QuoteSelectionContainer
  * Renders parsed markdown blocks.
  *
  * @param reveal the run's reveal cursor while it is streaming; null renders everything at once.
- * @param streaming true while the run's message is still growing: an unterminated fence is then
- *   not final even with no reveal, which is what a reopened reply (settled run, new text) has.
- * @param endsMessage true when this document's last block ends the reply. Off unless the
- *   transcript says so: tool output and previews are not replies, and an earlier prose run or
- *   reply is followed by the rest of the turn.
  */
 @Composable
 internal fun MarkdownBlocks(
@@ -87,8 +82,6 @@ internal fun MarkdownBlocks(
     host: MarkdownHost,
     modifier: Modifier = Modifier,
     reveal: RunReveal? = null,
-    streaming: Boolean = false,
-    endsMessage: Boolean = false,
 ) {
     ProvideMarkdownTheme(documentMarkdownTypography()) {
         val styles = rememberMarkdownBlockStyles()
@@ -98,7 +91,7 @@ internal fun MarkdownBlocks(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 var offset = 0
-                blocks.forEachIndexed { index, block ->
+                blocks.forEach { block ->
                     val blockReveal = reveal?.let { BlockReveal(it, offset) }
                     if (reveal != null) offset += block.revealLength()
                     key(block.id.raw) {
@@ -108,8 +101,6 @@ internal fun MarkdownBlocks(
                                 block = block,
                                 styles = styles,
                                 reveal = blockReveal,
-                                streaming = streaming,
-                                isFinalBlock = endsMessage && index == blocks.lastIndex,
                             )
                         }
                     }
@@ -181,8 +172,6 @@ private fun MarkdownBlock(
     host: MarkdownHost?,
     modifier: Modifier = Modifier,
     reveal: BlockReveal? = null,
-    streaming: Boolean = false,
-    isFinalBlock: Boolean = false,
 ) {
     when (block) {
         is BlockNode.BlockQuote ->
@@ -192,20 +181,19 @@ private fun MarkdownBlock(
                 styles = styles,
                 modifier = modifier,
                 reveal = reveal,
-                streaming = streaming,
             )
 
-        is BlockNode.FencedCodeBlock ->
+        is BlockNode.FencedCodeBlock -> {
             // Components belong to the transcript's prose; anywhere else the fence is source.
-            if (host?.drawsComponents == true && block.isGenUiFence) {
+            val fences = host?.fences
+            if (fences != null && block.isGenUiFence) {
                 GenUiBlock(
                     source = block.literal,
                     closed = block.isClosed,
                     reveal = reveal,
-                    streaming = streaming,
-                    onReply = host.reply,
+                    streaming = fences.growing,
+                    onReply = host.reply.takeIf { block.id == fences.replyFence },
                     onOpenFile = host.artifacts?.openFile,
-                    isFinalBlock = isFinalBlock,
                     modifier = modifier,
                 )
             } else {
@@ -219,6 +207,7 @@ private fun MarkdownBlock(
                     reveal = reveal,
                 )
             }
+        }
 
         is BlockNode.Heading -> MarkdownHeading(block, styles, reveal, host?.chips, modifier)
 
@@ -229,7 +218,6 @@ private fun MarkdownBlock(
                 styles = styles,
                 modifier = modifier,
                 reveal = reveal,
-                streaming = streaming,
             )
 
         is BlockNode.TableBlock -> {
@@ -387,7 +375,6 @@ private fun QuoteBlock(
     host: MarkdownHost?,
     modifier: Modifier = Modifier,
     reveal: BlockReveal? = null,
-    streaming: Boolean = false,
 ) {
     val bar = MarkdownTheme.colors.accent.copy(alpha = 0.55f)
     Column(
@@ -412,7 +399,6 @@ private fun QuoteBlock(
                 block = child,
                 styles = styles,
                 reveal = childReveal,
-                streaming = streaming,
             )
         }
     }
@@ -484,7 +470,6 @@ private fun ListBlock(
     host: MarkdownHost?,
     modifier: Modifier = Modifier,
     reveal: BlockReveal? = null,
-    streaming: Boolean = false,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -501,7 +486,6 @@ private fun ListBlock(
                     },
                 styles = styles,
                 reveal = itemReveal,
-                streaming = streaming,
             )
         }
     }
@@ -515,7 +499,6 @@ private fun ListItemBlock(
     host: MarkdownHost?,
     modifier: Modifier = Modifier,
     reveal: BlockReveal? = null,
-    streaming: Boolean = false,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -545,7 +528,6 @@ private fun ListItemBlock(
                     block = child,
                     styles = styles,
                     reveal = childReveal,
-                    streaming = streaming,
                 )
             }
         }

@@ -1,5 +1,6 @@
 package com.tamimarafat.ferngeist.feature.chat.genui
 
+import com.adamglin.compose.markdown.core.model.BlockId
 import com.adamglin.compose.markdown.core.model.BlockNode
 
 /** The fence tags the spec uses: `openui` in its fixtures, `openui-lang` in `language.md`. */
@@ -15,6 +16,23 @@ internal const val MAX_GENUI_SOURCE_BYTES = 4 * 1024
 internal fun isOversizeFence(source: String): Boolean =
     // A UTF-8 string is never shorter in bytes than in chars, so a long fence is rejected unencoded.
     source.length > MAX_GENUI_SOURCE_BYTES || source.encodeToByteArray().size > MAX_GENUI_SOURCE_BYTES
+
+/**
+ * How the `openui` fences of one prose run draw; without one, a fence is source. [growing] is true
+ * while the message still streams, so an unterminated fence is not final yet. [replyFence] is the
+ * one block that may offer suggested replies.
+ */
+internal data class FencePlacement(
+    val growing: Boolean,
+    val replyFence: BlockId?,
+)
+
+/** Suggested replies only end a finished reply, so its last top-level block alone may offer them. */
+internal fun fencePlacement(
+    blocks: List<BlockNode>,
+    growing: Boolean,
+    endsReply: Boolean,
+) = FencePlacement(growing, blocks.lastOrNull()?.id.takeIf { endsReply && !growing })
 
 /**
  * A genui fence is the one block that costs a step rather than its source length: the renderer

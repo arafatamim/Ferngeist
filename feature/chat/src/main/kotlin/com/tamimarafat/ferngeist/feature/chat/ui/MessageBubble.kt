@@ -84,6 +84,7 @@ import com.tamimarafat.ferngeist.feature.chat.artifact.ui.LocalAttachmentSurface
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.LocalTurnPaths
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ResourceLinkCards
 import com.tamimarafat.ferngeist.feature.chat.displayBlocks
+import com.tamimarafat.ferngeist.feature.chat.genui.fencePlacement
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownBlocks
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.markdown.RunReveal
@@ -591,7 +592,7 @@ private fun AssistantMessageContent(
                             // Only the closing reply can end the response: TurnReplies hands the
                             // turn's segments to that reply alone, so an earlier one is followed
                             // by more replies.
-                            isFinalBlock = turnSegments != null && block === blocks.last(),
+                            endsReply = turnSegments != null && block === blocks.last(),
                             reveals = reveals,
                             host = proseHost,
                         ) { gateOpen = it }
@@ -719,7 +720,7 @@ private inline fun ColumnScope.AssistantProseBlock(
     markdownDocuments: ImmutableMap<String, MarkdownRenderedDocument>,
     isStreaming: Boolean,
     isTail: Boolean,
-    isFinalBlock: Boolean,
+    endsReply: Boolean,
     reveals: BubbleReveals,
     host: MarkdownHost,
     onSettle: (Boolean) -> Unit,
@@ -738,14 +739,13 @@ private inline fun ColumnScope.AssistantProseBlock(
     }
     // Prose only: reasoning rows render through ToolCallGroup, outside this. It is also the one
     // place `openui` fences draw as components.
-    val proseHost = remember(host) { host.copy(drawsComponents = true) }
+    val fences = fencePlacement(document?.blocks.orEmpty(), growing = isStreaming, endsReply = endsReply)
+    val proseHost = remember(host, fences) { host.copy(fences = fences) }
     RenderedMarkdown(
         text = block.text,
         document = document,
         reveal = reveal,
         host = proseHost,
-        streaming = isStreaming,
-        endsMessage = isFinalBlock,
     )
     Spacer(modifier = Modifier.height(8.dp))
     val settled by remember(reveal) { derivedStateOf { reveal.isSettled } }
@@ -890,11 +890,6 @@ internal class BubbleReveals(
  * the wrong number of lines jitters just as much. Rendering the text itself means the height
  * is already correct when the parse swaps in, and the swap is then a formatting change within
  * an unchanged line count.
- *
- * @param streaming true while the message is still growing, so a fence that has no closing
- *   delimiter yet is not finalised by a settled run's missing reveal.
- * @param endsMessage true only for the run that ends a reply in the transcript; anywhere else
- *   `SuggestedReplies` draws nothing.
  */
 @Composable
 internal fun RenderedMarkdown(
@@ -903,8 +898,6 @@ internal fun RenderedMarkdown(
     host: MarkdownHost,
     modifier: Modifier = Modifier,
     reveal: RunReveal? = null,
-    streaming: Boolean = false,
-    endsMessage: Boolean = false,
 ) {
     if (reveal != null && reveal.animates) {
         val reducedMotion = rememberReducedMotion()
@@ -916,8 +909,6 @@ internal fun RenderedMarkdown(
             host = host,
             modifier = modifier.fillMaxWidth(),
             reveal = reveal?.takeIf { it.animates },
-            streaming = streaming,
-            endsMessage = endsMessage,
         )
     } else if (reveal == null || !reveal.animates) {
         // The parse has not landed yet. Render the text plainly so the bubble occupies its

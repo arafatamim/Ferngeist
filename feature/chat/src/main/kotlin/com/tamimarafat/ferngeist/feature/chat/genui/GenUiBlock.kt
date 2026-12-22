@@ -43,7 +43,6 @@ internal fun GenUiBlock(
     reveal: BlockReveal?,
     streaming: Boolean,
     modifier: Modifier = Modifier,
-    isFinalBlock: Boolean = false,
     onReply: ((String) -> Unit)? = null,
     onOpenFile: ((List<String>, Int?) -> Unit)? = null,
 ) {
@@ -58,8 +57,7 @@ internal fun GenUiBlock(
         return
     }
     CompositionLocalProvider(
-        // Chips only end a finished reply, so anywhere else gets no callback and draws none.
-        LocalReplyDraft provides onReply.takeIf { isFinalBlock && !streaming },
+        LocalReplyDraft provides onReply,
         LocalGenUiFileOpener provides onOpenFile,
         // Scalars inside `children` take the body style, as they did when the tree was drawn here.
         LocalOpenUITextStyle provides

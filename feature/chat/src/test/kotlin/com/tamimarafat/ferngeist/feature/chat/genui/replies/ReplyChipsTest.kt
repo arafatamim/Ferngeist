@@ -40,7 +40,6 @@ class ReplyChipsTest {
                         closed = true,
                         reveal = null,
                         streaming = false,
-                        isFinalBlock = true,
                         onReply = { filled += it },
                     )
                 }
@@ -62,7 +61,6 @@ class ReplyChipsTest {
                         closed = true,
                         reveal = null,
                         streaming = false,
-                        isFinalBlock = true,
                     )
                 }
             }

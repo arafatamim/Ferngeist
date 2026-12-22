@@ -25,10 +25,11 @@ when the turn ends, so they never flicker in and vanish under the next block.
 
 The rule is decided where the whole order is known. `TurnReplies` marks the closing reply (it is
 the one handed the turn's segments), `AssistantMessageContent` combines that with the message's
-last display block, and `MarkdownBlocks` combines it again with the last block of that segment
-run. Only the `SuggestedReplies` component reads the result; `ReplyChips` itself stays
-placement-blind. A `SuggestedReplies` nested in a `Card` inherits the fence's placement: a
-final `Card` draws its chips, a non-final one draws nothing.
+last display block, and `fencePlacement` adds the last block of that run and whether the message
+still grows. The result is one `FencePlacement` on `MarkdownHost.fences`; Markdown rendering
+carries it unread to the fence, which gets the reply callback only if it is that block.
+`ReplyChips` itself stays placement-blind. A `SuggestedReplies` nested in a `Card` inherits the
+fence's placement: a final `Card` draws its chips, a non-final one draws nothing.
 
 ## Limits
 
@@ -64,7 +65,7 @@ No `@ToAssistant` action, no new ACP intent, no direct `ChatIntent.SendMessage`.
 
 A file preview and a tool call's details are not replies. There, and anywhere else outside the
 transcript's prose, an `openui` fence stays a code block: no chips, chart or map
-(`MarkdownHost.drawsComponents`).
+(`MarkdownHost.fences` is null).
 
 ## No persistence
 
