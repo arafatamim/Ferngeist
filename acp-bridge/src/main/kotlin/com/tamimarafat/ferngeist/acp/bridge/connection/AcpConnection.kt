@@ -329,14 +329,7 @@ class AcpConnection(
             // all items into memory — safe because the server returns a bounded set.
             @OptIn(UnstableApi::class)
             withTimeout(LIST_SESSIONS_TIMEOUT_MS) {
-                client.listSessions(cwd = cwd).toList().map { sessionInfo ->
-                    SessionSummary(
-                        id = sessionInfo.sessionId.value,
-                        title = sessionInfo.title,
-                        cwd = sessionInfo.cwd,
-                        updatedAt = AcpSessionUpdateMapper.parseIsoOrMillis(sessionInfo.updatedAt),
-                    )
-                }
+                client.listSessions(cwd = cwd).toList().map { it.toSessionSummary() }
             }
         }.getOrElse { error -> throw listingFailure(error) }
     }

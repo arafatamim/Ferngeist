@@ -2,6 +2,7 @@ package com.tamimarafat.ferngeist.acp.bridge.connection
 
 import com.agentclientprotocol.annotations.UnstableApi
 import com.agentclientprotocol.model.PlanVariant
+import com.agentclientprotocol.model.SessionInfo
 import com.agentclientprotocol.model.SessionUpdate
 import com.agentclientprotocol.model.StopReason
 import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.promptClientId
@@ -12,6 +13,8 @@ import com.tamimarafat.ferngeist.acp.bridge.session.SessionConfigChoice
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionConfigChoiceGroup
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionConfigOption
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionConfigOrigin
+import com.tamimarafat.ferngeist.core.model.SessionHint
+import com.tamimarafat.ferngeist.core.model.SessionSummary
 import java.time.Instant
 import java.time.OffsetDateTime
 
@@ -55,7 +58,7 @@ internal object AcpSessionUpdateMapper {
     @OptIn(UnstableApi::class)
     private fun mapSessionInfoUpdate(update: SessionUpdate.SessionInfoUpdate): AppSessionEvent =
         AppSessionEvent.SessionInfoUpdated(
-            title = update.title,
+            title = SessionHint.titleOrNull(update.title),
             updatedAt = update.updatedAt,
         )
 
@@ -231,3 +234,13 @@ internal object AcpSessionUpdateMapper {
             description = selectOpt.description,
         )
 }
+
+/** One row of the agent's `session/list`. */
+@OptIn(UnstableApi::class)
+internal fun SessionInfo.toSessionSummary(): SessionSummary =
+    SessionSummary(
+        id = sessionId.value,
+        title = SessionHint.titleOrNull(title),
+        cwd = cwd,
+        updatedAt = AcpSessionUpdateMapper.parseIsoOrMillis(updatedAt),
+    )

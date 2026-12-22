@@ -1,6 +1,7 @@
 package com.tamimarafat.ferngeist.core.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SessionHintTest {
@@ -24,5 +25,19 @@ class SessionHintTest {
         listOf("$openTag\nunfinished", "unfinished\n$closeTag", "plain text").forEach {
             assertEquals(it, SessionHint.strip(it))
         }
+    }
+
+    @Test
+    fun a_title_cut_from_the_hinted_first_prompt_is_no_title() {
+        val firstPrompt = "${SessionHint.wrap("charts are available ".repeat(20))}fix the build"
+        val oneLine = firstPrompt.replace('\n', ' ')
+
+        assertNull(SessionHint.titleOrNull("${oneLine.take(117)}..."))
+        assertNull(SessionHint.titleOrNull(firstPrompt))
+    }
+
+    @Test
+    fun a_name_the_agent_chose_is_kept() {
+        assertEquals("Fix the build", SessionHint.titleOrNull("Fix the build"))
     }
 }

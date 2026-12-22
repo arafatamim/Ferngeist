@@ -18,4 +18,4 @@ The Ferngeist-owned OpenUI component with `kind`, `title`, `series` and `unit`; 
 The Ferngeist-owned OpenUI component with `options`; a tap fills the composer draft instead of sending, and its limits are owned by `ReplyData`. A refusal logs `replies_invalid: <reason>` under `FerngeistReplies`.
 
 **Session hint**:
-The body text supplied by `SessionHintProvider`; `SessionHint.wrap` and `SessionHint.strip` own the tags that frame it, it is sent once, with the first prompt that is not a slash command, and it is stripped from echoed user text.
+The body text supplied by `SessionHintProvider`; `SessionHint.wrap` and `SessionHint.strip` own the tags that frame it, it is sent once, with the first prompt that is not a slash command, and it is stripped from echoed user text and refused as a chat title.

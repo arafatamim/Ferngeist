@@ -18,4 +18,10 @@ object SessionHint {
         if (end < 0) return text
         return (text.substring(0, start) + text.substring(end + END_MARKER.length)).trim()
     }
+
+    /**
+     * [title], or null when it is the hint: an agent that names a chat after its first prompt
+     * reports the hint instead, usually cut before the end tag, so [strip] cannot remove it.
+     */
+    fun titleOrNull(title: String?): String? = title?.takeUnless { it.trimStart().startsWith(MARKER) }
 }
