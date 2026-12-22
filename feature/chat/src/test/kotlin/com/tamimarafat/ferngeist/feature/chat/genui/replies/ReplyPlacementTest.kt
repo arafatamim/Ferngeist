@@ -15,6 +15,7 @@ import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.ToolCallDisplay
 import com.tamimarafat.ferngeist.core.model.text
 import com.tamimarafat.ferngeist.feature.chat.MarkdownRenderedDocument
+import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownBlocksLazy
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.markdown.ProvideMarkdownTheme
 import com.tamimarafat.ferngeist.feature.chat.markdown.documentMarkdownTypography
@@ -112,14 +113,25 @@ class ReplyPlacementTest {
     }
 
     @Test
-    fun markdownThatIsNotTheTranscriptReply_drawsNothing() {
+    fun toolCallDetails_showTheFenceAsSource() {
         compose.setContent {
             MaterialTheme {
                 RenderedMarkdown(text = FINAL_REPLY, document = documentOf(FINAL_REPLY), host = host)
             }
         }
 
-        compose.onAllNodesWithText("Show the diff").assertCountEquals(0)
+        compose.onNodeWithText("SuggestedReplies", substring = true).assertExists()
+    }
+
+    @Test
+    fun filePreview_showsTheFenceAsSource() {
+        compose.setContent {
+            MaterialTheme {
+                MarkdownBlocksLazy(documentOf(FINAL_REPLY).blocks, documentMarkdownTypography())
+            }
+        }
+
+        compose.onNodeWithText("SuggestedReplies", substring = true).assertExists()
     }
 
     private fun render(
@@ -133,7 +145,7 @@ class ReplyPlacementTest {
                     RenderedMarkdown(
                         text = text,
                         document = document,
-                        host = host,
+                        host = host.copy(drawsComponents = true),
                         reveal = null,
                         streaming = streaming,
                         endsMessage = true,

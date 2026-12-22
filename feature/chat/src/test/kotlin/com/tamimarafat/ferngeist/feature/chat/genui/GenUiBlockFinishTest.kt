@@ -36,7 +36,15 @@ class GenUiBlockFinishTest {
     @get:Rule
     val compose = createComposeRule()
     private val host =
-        MarkdownHost(artifacts = null, images = null, audio = null, quote = null, reply = null, chips = null)
+        MarkdownHost(
+            artifacts = null,
+            images = null,
+            audio = null,
+            quote = null,
+            reply = null,
+            chips = null,
+            drawsComponents = true,
+        )
 
     @Test
     fun turnEndedMidFence_reportsTheUnrenderedReason() {

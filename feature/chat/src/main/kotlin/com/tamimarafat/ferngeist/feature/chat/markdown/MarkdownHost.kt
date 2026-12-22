@@ -10,7 +10,8 @@ import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
  * one value. Each is null where the surface has none: no [artifacts] without a gateway workspace,
  * no [quote] where selected text cannot become a draft, no [reply] where there is no composer to
  * take a suggested reply. [chips] is set per reply, from the files its turn touched, and is null
- * everywhere else.
+ * everywhere else. [drawsComponents] is set on the transcript's prose alone; everywhere else an
+ * `openui` fence stays source.
  */
 @Immutable
 internal data class MarkdownHost(
@@ -20,4 +21,5 @@ internal data class MarkdownHost(
     val quote: ((String) -> Unit)?,
     val reply: ((String) -> Unit)?,
     val chips: InlineChips?,
+    val drawsComponents: Boolean = false,
 )

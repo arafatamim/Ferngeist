@@ -57,10 +57,11 @@ confirmation and offline queue are unchanged. The chip callback is `LocalReplyDr
 
 No `@ToAssistant` action, no new ACP intent, no direct `ChatIntent.SendMessage`.
 
-## Hosts without a composer
+## Outside the transcript
 
-`MarkdownBlocksLazy` renders file previews with no chat around them. With no callback the chips
-draw nothing, there as anywhere else.
+A file preview and a tool call's details are not replies. There, and anywhere else outside the
+transcript's prose, an `openui` fence stays a code block: no chips, chart or map
+(`MarkdownHost.drawsComponents`).
 
 ## No persistence
 

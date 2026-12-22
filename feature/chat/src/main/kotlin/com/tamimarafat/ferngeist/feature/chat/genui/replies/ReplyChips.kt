@@ -28,8 +28,8 @@ internal val LocalReplyDraft = staticCompositionLocalOf<((String) -> Unit)?> { n
 /**
  * Draws a `SuggestedReplies` component as chips that fill the composer's draft. A tap never sends:
  * the user edits and sends with the normal button. With no callback (not the end of a finished
- * reply, or a host without a composer such as a file preview) nothing draws, as for an invalid or
- * over-limit list — the reply's text already stands on its own.
+ * reply, or a host without a composer) nothing draws, as for an invalid or over-limit list — the
+ * reply's text already stands on its own.
  *
  * The chips carry the stream's only accent: a tonal, full-round pill reads as a control beside the
  * prose without shouting, and the chip keeps its 32dp body inside the component's 48dp touch

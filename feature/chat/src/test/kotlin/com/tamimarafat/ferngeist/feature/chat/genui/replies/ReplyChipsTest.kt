@@ -19,8 +19,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * A tap on a suggested reply fills the composer through the host callback and nothing else. The
- * callback's presence is the whole rule: a host without a composer, such as a file preview, draws
- * no chips rather than ones that cannot type.
+ * callback's presence is the whole rule: without one, no chips draw rather than ones that cannot
+ * type.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w360dp-h800dp")

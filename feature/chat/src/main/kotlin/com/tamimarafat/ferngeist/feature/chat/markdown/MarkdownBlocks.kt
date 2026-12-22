@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -143,13 +143,8 @@ internal fun MarkdownBlocksLazy(
                 state = state,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                itemsIndexed(blocks, key = { _, block -> block.id.raw }) { index, block ->
-                    MarkdownBlock(
-                        block = block,
-                        styles = styles,
-                        host = null,
-                        isFinalBlock = index == blocks.lastIndex,
-                    )
+                items(blocks, key = { it.id.raw }) { block ->
+                    MarkdownBlock(block = block, styles = styles, host = null)
                 }
                 if (footer != null) {
                     item { footer() }
@@ -201,14 +196,15 @@ private fun MarkdownBlock(
             )
 
         is BlockNode.FencedCodeBlock ->
-            if (block.isGenUiFence) {
+            // Components belong to the transcript's prose; anywhere else the fence is source.
+            if (host?.drawsComponents == true && block.isGenUiFence) {
                 GenUiBlock(
                     source = block.literal,
                     closed = block.isClosed,
                     reveal = reveal,
                     streaming = streaming,
-                    onReply = host?.reply,
-                    onOpenFile = host?.artifacts?.openFile,
+                    onReply = host.reply,
+                    onOpenFile = host.artifacts?.openFile,
                     isFinalBlock = isFinalBlock,
                     modifier = modifier,
                 )

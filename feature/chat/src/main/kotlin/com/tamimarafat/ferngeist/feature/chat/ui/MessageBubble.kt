@@ -736,12 +736,14 @@ private inline fun ColumnScope.AssistantProseBlock(
         reveal.target = total
         reveal.isOpen = isTail && isStreaming
     }
-    // Prose only: reasoning rows render through ToolCallGroup, outside this.
+    // Prose only: reasoning rows render through ToolCallGroup, outside this. It is also the one
+    // place `openui` fences draw as components.
+    val proseHost = remember(host) { host.copy(drawsComponents = true) }
     RenderedMarkdown(
         text = block.text,
         document = document,
         reveal = reveal,
-        host = host,
+        host = proseHost,
         streaming = isStreaming,
         endsMessage = isFinalBlock,
     )

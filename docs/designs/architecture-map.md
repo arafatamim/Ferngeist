@@ -284,8 +284,8 @@ Tap a node → `ModalBottomSheet` (the chart's pattern, `ChartBlock.kt:197-216`)
 3.  Note (`bodyLarge`, `onSurfaceVariant`). It is the reason the node matters.
 4.  When `path` survives the shape check: the path in `bodySmall` and an "Open file" button
     (`heightIn(min = 48.dp)`) that calls `localFileOpener.current?.invoke(listOf(path), null)`.
-    When the composition local is null (a file preview host, `MarkdownBlocksLazy`), the
-    button is absent; the note and relations still draw.
+    When the composition local is null (no gateway workspace), the button is absent; the note
+    and relations still draw. Outside the transcript the fence is a code block, not a map.
 
 The callback is the existing one: `ChatScreenScaffold` provides `openFile`
 (`ChatScreenScaffold.kt:198-212, 289`), which dispatches `ChatIntent.OpenFile`
@@ -500,7 +500,7 @@ Tests
 | - | - | - |
 | `ArchMapDataTest` | limits and failure classes; dangling/duplicate/self decisions; path sanitization | a limit or rule drifts, or a hostile/short path reaches the opener |
 | `ArchMapLayoutTest` | deterministic layering, cycle termination, one layer per node | a cycle hangs or a node is dropped/duplicated; tie-break changes |
-| `ArchMapBlockTest` | tap → sheet content, Open callback arguments, no-opener host | the tap stops opening, the wrong path is passed, or a file preview offers a dead action |
+| `ArchMapBlockTest` | tap → sheet content, Open callback arguments, no-opener host | the tap stops opening, the wrong path is passed, or a chat with no workspace offers a dead action |
 | `GenUiHintLimitsTest` | hint numbers equal the enforced constants | a limit changes and the agent is told the old one |
 | `ArchMapTranscriptScoreTest` | not a unit test; opt-in measurement only | n/a (never gates the build) |
 

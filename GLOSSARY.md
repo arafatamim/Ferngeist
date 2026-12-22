@@ -3,7 +3,7 @@
 ## Language
 
 **Fence**:
-An `openui` fenced block in assistant text; the interpreter validates it against the **Catalogue** and the **Renderer table** draws the result.
+An `openui` fenced block in assistant text; the interpreter validates it against the **Catalogue** and the **Renderer table** draws the result. Only the chat transcript draws it; a file preview or tool call's details show it as a code block.
 
 **Catalogue**:
 `library.json`'s declared components and props, which the interpreter validates a **Fence** against.
