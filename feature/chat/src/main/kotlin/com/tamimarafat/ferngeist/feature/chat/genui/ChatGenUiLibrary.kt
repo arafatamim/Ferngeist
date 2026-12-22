@@ -14,7 +14,14 @@ internal object ChatGenUiLibrary {
     val library: OpenUILibrary by lazy {
         OpenUILibrary(
             root = CardComponent,
-            components = listOf(CardComponent, TextComponent, ChartComponent, SuggestedRepliesComponent),
+            components =
+                listOf(
+                    CardComponent,
+                    TextComponent,
+                    ChartComponent,
+                    ArchMapComponent,
+                    SuggestedRepliesComponent,
+                ),
         )
     }
 }

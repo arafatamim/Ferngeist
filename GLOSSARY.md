@@ -11,6 +11,9 @@ An `openui` fenced block in assistant text; the interpreter validates it against
 **Renderer table**:
 `genUiRenderers`, one row per **Catalogue** component mapping its name to its drawing; every row draws, so any declared component can be the fence's entry.
 
+**Architecture map**:
+The Ferngeist-owned OpenUI component with `title`, `nodes` and `edges`; `ArchMapData` owns its limits and path check, `ArchMapLayout` turns node ids into deterministic layers, and a tap opens the node's why and, when a path survives, its code through `LocalGenUiFileOpener`.
+
 **Chart**:
 The Ferngeist-owned OpenUI component with `kind`, `title`, `series` and `unit`; its limits are owned by `ChartData`.
 

@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import com.openui.compose.LocalOpenUITextStyle
@@ -21,6 +22,9 @@ import com.tamimarafat.ferngeist.feature.chat.genui.replies.LocalReplyDraft
 import com.tamimarafat.ferngeist.feature.chat.markdown.BlockReveal
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownTheme
 import com.tamimarafat.ferngeist.feature.chat.markdown.rememberAtomicRevealAlpha
+
+/** The app's one file opener; null where the surface has no gateway workspace to read from. */
+internal val LocalGenUiFileOpener = staticCompositionLocalOf<((List<String>, Int?) -> Unit)?> { null }
 
 private const val GENUI_LOG_TAG = "FerngeistGenUi"
 
@@ -41,6 +45,7 @@ internal fun GenUiBlock(
     modifier: Modifier = Modifier,
     isFinalBlock: Boolean = false,
     onReply: ((String) -> Unit)? = null,
+    onOpenFile: ((List<String>, Int?) -> Unit)? = null,
 ) {
     // The message's flag, not the run's reveal: a reopened reply keeps a settled run with no
     // reveal while new text streams in, so the reveal cannot answer "is the turn over".
@@ -55,6 +60,7 @@ internal fun GenUiBlock(
     CompositionLocalProvider(
         // Chips only end a finished reply, so anywhere else gets no callback and draws none.
         LocalReplyDraft provides onReply.takeIf { isFinalBlock && !streaming },
+        LocalGenUiFileOpener provides onOpenFile,
         // Scalars inside `children` take the body style, as they did when the tree was drawn here.
         LocalOpenUITextStyle provides
             MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),

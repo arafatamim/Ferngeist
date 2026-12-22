@@ -78,6 +78,7 @@ Compose:
       - LocalWorkspaceFiles
       - LocalWorkspaceRoot
       - LocalReplyDraft
+      - LocalGenUiFileOpener
   # focusRequester.requestFocus() needs the frame LaunchedEffect gives it; keyed
   # SideEffect runs in the apply phase, before the node is placed. Matched by the
   # fully-qualified callable id, per the rule implementation.

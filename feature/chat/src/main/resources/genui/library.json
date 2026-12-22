@@ -13,6 +13,9 @@
       "Chart": {
         "$ref": "#/$defs/Chart"
       },
+      "ArchMap": {
+        "$ref": "#/$defs/ArchMap"
+      },
       "SuggestedReplies": {
         "$ref": "#/$defs/SuggestedReplies"
       }
@@ -123,6 +126,65 @@
           "kind",
           "title",
           "series"
+        ]
+      },
+      "ArchMap": {
+        "type": "object",
+        "description": "A layered map of modules and the relations between them",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "note"
+              ]
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "from",
+                "to"
+              ]
+            }
+          }
+        },
+        "required": [
+          "title",
+          "nodes"
         ]
       },
       "SuggestedReplies": {

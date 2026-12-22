@@ -332,4 +332,7 @@
     <string name="chart_invalid_preview_note">Некорректная диаграмма ничего не рисует под этой строкой.</string>
     <string name="chart_no_visible_series">Выберите ряд, чтобы показать его</string>
     <string name="suggested_reply_description">Добавить %1$s в сообщение</string>
+    <string name="arch_map_uses">Использует</string>
+    <string name="arch_map_used_by">Используется в</string>
+    <string name="arch_map_open_file">Открыть файл</string>
 </resources>

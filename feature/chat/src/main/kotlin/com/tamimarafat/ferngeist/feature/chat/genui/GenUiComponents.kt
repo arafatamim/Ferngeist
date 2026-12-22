@@ -15,9 +15,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.openui.annotations.OpenUIComponent
 import com.openui.compose.OpenUIChildren
+import com.openui.lang.OpenUIValue
 import com.tamimarafat.ferngeist.feature.chat.genui.chart.ChartBlock
 import com.tamimarafat.ferngeist.feature.chat.genui.chart.ChartKind
 import com.tamimarafat.ferngeist.feature.chat.genui.chart.ChartSeries
+import com.tamimarafat.ferngeist.feature.chat.genui.map.ArchMapBlock
 import com.tamimarafat.ferngeist.feature.chat.genui.replies.ReplyChips
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownTheme
 import androidx.compose.material3.Text as MaterialText
@@ -99,6 +101,23 @@ internal fun Chart(
         title = title,
         series = series,
         unit = unit,
+        modifier = modifier,
+    )
+}
+
+/** An architecture map of modules and the relations between them. */
+@OpenUIComponent
+@Composable
+internal fun ArchMap(
+    title: String,
+    nodes: List<OpenUIValue>,
+    modifier: Modifier = Modifier,
+    edges: List<OpenUIValue>? = null,
+) {
+    ArchMapBlock(
+        title = title,
+        nodes = nodes,
+        edges = edges.orEmpty(),
         modifier = modifier,
     )
 }

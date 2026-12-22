@@ -309,4 +309,7 @@
     <string name="chart_invalid_preview_note">Un gráfico no válido no dibuja nada debajo de esta línea.</string>
     <string name="chart_no_visible_series">Selecciona una serie para mostrarla</string>
     <string name="suggested_reply_description">Añadir %1$s a tu mensaje</string>
+    <string name="arch_map_uses">Usa</string>
+    <string name="arch_map_used_by">Usado por</string>
+    <string name="arch_map_open_file">Abrir archivo</string>
 </resources>

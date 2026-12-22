@@ -208,6 +208,7 @@ private fun MarkdownBlock(
                     reveal = reveal,
                     streaming = streaming,
                     onReply = host?.reply,
+                    onOpenFile = host?.artifacts?.openFile,
                     isFinalBlock = isFinalBlock,
                     modifier = modifier,
                 )

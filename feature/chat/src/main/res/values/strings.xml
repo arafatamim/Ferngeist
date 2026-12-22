@@ -354,5 +354,8 @@
     <string name="suggested_reply_description">Add %1$s to your message</string>
     <string name="artifact_saved">Saved %1$s</string>
     <string name="artifact_save_failed">Couldn\'t save %1$s</string>
+    <string name="arch_map_uses">Uses</string>
+    <string name="arch_map_used_by">Used by</string>
+    <string name="arch_map_open_file">Open file</string>
 </resources>
 

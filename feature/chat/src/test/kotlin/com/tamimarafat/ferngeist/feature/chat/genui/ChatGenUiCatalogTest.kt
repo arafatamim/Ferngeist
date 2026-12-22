@@ -14,7 +14,7 @@ class ChatGenUiCatalogTest {
 
     @Test
     fun `the catalogue declares the components in prompt order`() {
-        assertEquals(listOf("Card", "Text", "Chart", "SuggestedReplies"), library.componentNames)
+        assertEquals(listOf("Card", "Text", "Chart", "ArchMap", "SuggestedReplies"), library.componentNames)
     }
 
     @Test
@@ -22,6 +22,7 @@ class ChatGenUiCatalogTest {
         assertEquals(listOf("title", "children"), checkNotNull(library.component("Card")).props)
         assertEquals(listOf("text", "variant"), checkNotNull(library.component("Text")).props)
         assertEquals(listOf("kind", "title", "series", "unit"), checkNotNull(library.component("Chart")).props)
+        assertEquals(listOf("title", "nodes", "edges"), checkNotNull(library.component("ArchMap")).props)
         assertEquals(listOf("options"), checkNotNull(library.component("SuggestedReplies")).props)
     }
 
@@ -45,7 +46,7 @@ class ChatGenUiCatalogTest {
                 "/genui/genui_hint.md is missing from the module's resources"
             }.bufferedReader().use { it.readText() }
 
-        listOf("Card", "Chart", "SuggestedReplies").forEach { name ->
+        listOf("Card", "Chart", "ArchMap", "SuggestedReplies").forEach { name ->
             assertTrue("the hint does not name $name", "$name(" in hint)
         }
         assertNotNull(library.component("Text"))

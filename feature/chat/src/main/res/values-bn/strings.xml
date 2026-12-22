@@ -285,4 +285,7 @@
     <string name="chart_invalid_preview_note">অবৈধ চার্ট এই লাইনের নিচে কিছু আঁকে না।</string>
     <string name="chart_no_visible_series">দেখাতে একটি সিরিজ বেছে নিন</string>
     <string name="suggested_reply_description">আপনার বার্তায় %1$s যোগ করুন</string>
+    <string name="arch_map_uses">ব্যবহার করে</string>
+    <string name="arch_map_used_by">ব্যবহৃত হয়</string>
+    <string name="arch_map_open_file">ফাইল খুলুন</string>
 </resources>
