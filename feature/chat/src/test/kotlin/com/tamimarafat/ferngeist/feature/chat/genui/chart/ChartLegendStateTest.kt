@@ -158,7 +158,6 @@ class ChartLegendStateTest {
 @Composable
 private fun Chart(chart: ChartData) {
     ChartBlock(
-        source = "chart",
         kind = chart.kind,
         title = chart.title,
         series = chart.series,

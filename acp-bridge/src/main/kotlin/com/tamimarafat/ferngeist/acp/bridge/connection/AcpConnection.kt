@@ -49,7 +49,7 @@ class AcpConnection(
         session: AcpConnectionConfig.ResumeInfo,
     ) -> String,
     private val scope: CoroutineScope,
-    /** Sent with each new session's first prompt; null sends no hint. */
+    /** Passed to each [SessionBridge], which sends it once per chat; null sends no hint. */
     hintProvider: SessionHintProvider? = null,
     /** The state each session attached here shows; the hub's, so it outlives this connection. */
     runtimeFor: suspend (sessionId: String) -> SessionRuntime = { deviceRuntime(it) },

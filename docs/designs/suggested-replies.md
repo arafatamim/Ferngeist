@@ -44,24 +44,23 @@ outline read as ambient (or disabled) text. No icon, no entrance animation, no t
 
 The chip body is the component's own 32dp; `Surface` supplies the 48dp touch target, so no
 `heightIn` is forced on the visual. Options wrap to new rows 8dp apart horizontally; vertically the
-touch-target padding is the gap, so rows add none. A label ellipsizes at two lines. Without a host
-the fill drops to `surfaceContainerHighest` with `onSurfaceVariant` text:
-still legible, plainly inert.
+touch-target padding is the gap, so rows add none. A label ellipsizes at two lines.
 
 ## Tapping fills, it does not send
 
 Decided by the maintainer. A tap appends the option to the chat composer's draft (a blank line
 between an existing draft and the reply, none when the draft is empty), expands the composer and
 focuses it. The user edits and sends with the normal send button, so the existing send guards,
-confirmation and offline queue are unchanged. The chip callback is `localReplyDraft`, provided
-by `ChatScreen` next to `localQuoteSelection`; `appendReplyDraft` is the pure join.
+confirmation and offline queue are unchanged. The chip callback is `LocalReplyDraft`, which
+`GenUiBlock` fills from `MarkdownHost.reply` only for the fence that ends a finished reply;
+`appendReplyDraft` is the pure join.
 
 No `@ToAssistant` action, no new ACP intent, no direct `ChatIntent.SendMessage`.
 
 ## Hosts without a composer
 
-`MarkdownBlocksLazy` renders file previews with no chat around them. There the chips draw disabled
-(visible, not clickable) so a README's fence stays readable; `localReplyDraft` defaults to null.
+`MarkdownBlocksLazy` renders file previews with no chat around them. With no callback the chips
+draw nothing, there as anywhere else.
 
 ## No persistence
 

@@ -891,8 +891,8 @@ internal class BubbleReveals(
  *
  * @param streaming true while the message is still growing, so a fence that has no closing
  *   delimiter yet is not finalised by a settled run's missing reveal.
- * @param endsMessage false when more of the turn follows this document: its last block is then
- *   not the response's last block, and `SuggestedReplies` draws nothing there.
+ * @param endsMessage true only for the run that ends a reply in the transcript; anywhere else
+ *   `SuggestedReplies` draws nothing.
  */
 @Composable
 internal fun RenderedMarkdown(
@@ -902,7 +902,7 @@ internal fun RenderedMarkdown(
     modifier: Modifier = Modifier,
     reveal: RunReveal? = null,
     streaming: Boolean = false,
-    endsMessage: Boolean = true,
+    endsMessage: Boolean = false,
 ) {
     if (reveal != null && reveal.animates) {
         val reducedMotion = rememberReducedMotion()

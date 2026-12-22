@@ -51,14 +51,13 @@ private const val CHART_LOG_TAG = "FerngeistChart"
  */
 @Composable
 internal fun ChartBlock(
-    source: String,
     kind: ChartKind,
     title: String,
     series: List<ChartSeries>,
     unit: String?,
     modifier: Modifier = Modifier,
 ) {
-    val parse = remember(source, kind, title, series, unit) { parseChart(source, kind, title, series, unit) }
+    val parse = remember(kind, title, series, unit) { parseChart(kind, title, series, unit) }
     SideEffect(parse) { Log.i(CHART_LOG_TAG, parse.logOutcome) }
     when (parse) {
         is ChartParse.Valid -> ChartStateful(parse.chart, modifier)
@@ -387,7 +386,6 @@ internal fun ChartInvalidPreview() {
         Column {
             Text(stringResource(R.string.chart_invalid_preview_note))
             ChartBlock(
-                source = "",
                 kind = ChartKind.LINE,
                 title = "",
                 series = emptyList(),

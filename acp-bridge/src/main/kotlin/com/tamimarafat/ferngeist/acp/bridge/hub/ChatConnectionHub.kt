@@ -114,7 +114,7 @@ class ChatConnectionHub(
     private val limits: HubLimits = HubLimits(),
     /** Saves each tracked chat's state so it draws at once after process death; null keeps none. */
     private val persistence: HubPersistence? = null,
-    /** Sent with each new session's first prompt; null sends no hint. */
+    /** Passed to each [SessionBridge], which sends it once per chat; null sends no hint. */
     private val hintProvider: SessionHintProvider? = null,
 ) : ChatConnectionSurface {
     private data class Entry(

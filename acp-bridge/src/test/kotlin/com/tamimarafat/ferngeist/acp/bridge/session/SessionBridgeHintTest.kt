@@ -65,6 +65,22 @@ class SessionBridgeHintTest {
         }
 
     @Test
+    fun a_slash_command_goes_out_alone_and_the_next_prose_prompt_carries_the_hint() =
+        runTest {
+            val sent = mutableListOf<List<ContentBlock>>()
+            val bridge = bridgeSendingTo(sent, provider)
+
+            bridge.sendPrompt("/compact", emptyList(), emptyList(), clientId = null, extras = PromptExtras())
+            bridge.sendPrompt("hello", emptyList(), emptyList(), clientId = null, extras = PromptExtras())
+
+            assertEquals(listOf(ContentBlock.Text("/compact")), sent[0])
+            assertEquals(
+                listOf(ContentBlock.Text(SessionHint.wrap(hintBody)), ContentBlock.Text("hello")),
+                sent[1],
+            )
+        }
+
+    @Test
     fun without_a_hint_provider_the_first_prompt_carries_only_the_user_blocks() =
         runTest {
             val sent = mutableListOf<List<ContentBlock>>()

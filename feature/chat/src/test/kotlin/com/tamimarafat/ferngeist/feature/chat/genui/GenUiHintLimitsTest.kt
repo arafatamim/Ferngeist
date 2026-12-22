@@ -2,7 +2,6 @@ package com.tamimarafat.ferngeist.feature.chat.genui
 
 import com.tamimarafat.ferngeist.feature.chat.genui.chart.MAX_CHART_POINTS
 import com.tamimarafat.ferngeist.feature.chat.genui.chart.MAX_CHART_SERIES
-import com.tamimarafat.ferngeist.feature.chat.genui.chart.MAX_CHART_SOURCE_BYTES
 import com.tamimarafat.ferngeist.feature.chat.genui.replies.MAX_REPLY_CHARS
 import com.tamimarafat.ferngeist.feature.chat.genui.replies.MAX_REPLY_OPTIONS
 import org.junit.Assert.assertEquals
@@ -24,7 +23,7 @@ class GenUiHintLimitsTest {
     fun `the hint states the limits ChartData enforces`() {
         assertEquals(MAX_CHART_SERIES, statedLimit("series"))
         assertEquals(MAX_CHART_POINTS, statedLimit("points"))
-        assertEquals(MAX_CHART_SOURCE_BYTES / 1024, statedLimit("KB"))
+        assertEquals(MAX_GENUI_SOURCE_BYTES / 1024, statedLimit("KB"))
     }
 
     @Test

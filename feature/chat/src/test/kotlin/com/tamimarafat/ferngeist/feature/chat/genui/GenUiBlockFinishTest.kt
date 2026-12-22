@@ -67,6 +67,21 @@ class GenUiBlockFinishTest {
     }
 
     @Test
+    fun fenceOverTheByteCap_drawsNothing() {
+        // Multi-byte characters: under the cap in characters, over it in bytes.
+        val source = CARD_CHART.replace("Benchmark runs", "é".repeat(MAX_GENUI_SOURCE_BYTES / 2))
+        compose.setContent {
+            MaterialTheme {
+                ProvideMarkdownTheme(documentMarkdownTypography()) {
+                    GenUiBlock(source = source, closed = true, reveal = null, streaming = false)
+                }
+            }
+        }
+
+        compose.onAllNodesWithContentDescription("Hide main series").assertCountEquals(0)
+    }
+
+    @Test
     fun streamingMidFence_reportsNoError_andDrawsWhenItParses() {
         var text by mutableStateOf(CHUNK_NO_ROOT)
         compose.setContent {

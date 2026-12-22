@@ -63,7 +63,8 @@ complexity:
     allowedWithLengthLessThan: 5
 
 Compose:
-  # Theme tokens plus transcript/workspace context the markdown renderer reads at depth.
+  # Theme tokens, transcript/workspace context the markdown renderer reads at depth, and the
+  # callbacks of genui components, whose parameters the OpenUI runtime fills from the fence.
   CompositionLocalAllowlist:
     allowedCompositionLocals:
       - LocalGitSemanticColors
@@ -76,6 +77,7 @@ Compose:
       - LocalTurnGitFallback
       - LocalWorkspaceFiles
       - LocalWorkspaceRoot
+      - LocalReplyDraft
   # focusRequester.requestFocus() needs the frame LaunchedEffect gives it; keyed
   # SideEffect runs in the apply phase, before the node is placed. Matched by the
   # fully-qualified callable id, per the rule implementation.

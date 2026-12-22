@@ -3,7 +3,6 @@ package com.tamimarafat.ferngeist.feature.chat.genui.chart
 import com.openui.annotations.OpenUIName
 
 // Provisional limits from the design's Stage 0; changed only with evidence from agent runs.
-internal const val MAX_CHART_SOURCE_BYTES = 4 * 1024
 internal const val MAX_CHART_SERIES = 4
 internal const val MAX_CHART_POINTS = 24
 
@@ -42,7 +41,6 @@ internal val ChartData.initialMask: Int
 
 /** Why a `Chart` draws nothing. The runtime checks the prop types; these are what it cannot see. */
 internal enum class ChartFailure {
-    SOURCE_TOO_LARGE,
     TOO_MANY_SERIES,
     TOO_MANY_POINTS,
     NON_FINITE_VALUE,
@@ -64,26 +62,16 @@ internal val ChartParse.logOutcome: String
     get() =
         when (this) {
             is ChartParse.Valid -> "chart_ok"
-            is ChartParse.Invalid ->
-                if (failure == ChartFailure.SOURCE_TOO_LARGE) "chart_oversize" else "chart_invalid"
+            is ChartParse.Invalid -> "chart_invalid"
         }
 
-/**
- * Applies the limits a catalogue cannot express to the typed props the runtime already validated.
- * [source] is the whole fence: the byte cap bounds what one reply can make the app lay out,
- * whatever else the fence holds.
- */
+/** Applies the limits a catalogue cannot express to the typed props the runtime already validated. */
 internal fun parseChart(
-    source: String,
     kind: ChartKind,
     title: String,
     series: List<ChartSeries>,
     unit: String?,
 ): ChartParse {
-    // A UTF-8 string is never shorter in bytes than in chars, so a long fence is rejected unencoded.
-    if (source.length > MAX_CHART_SOURCE_BYTES || source.encodeToByteArray().size > MAX_CHART_SOURCE_BYTES) {
-        return ChartParse.Invalid(ChartFailure.SOURCE_TOO_LARGE)
-    }
     val failure =
         when {
             series.isEmpty() || series.any { it.points.isEmpty() } -> ChartFailure.EMPTY_SERIES

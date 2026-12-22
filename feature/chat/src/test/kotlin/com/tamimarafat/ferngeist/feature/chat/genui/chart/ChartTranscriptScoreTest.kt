@@ -14,6 +14,7 @@ import com.tamimarafat.ferngeist.core.model.SessionHint
 import com.tamimarafat.ferngeist.feature.chat.IncrementalMarkdown
 import com.tamimarafat.ferngeist.feature.chat.genui.ChatGenUiLibrary
 import com.tamimarafat.ferngeist.feature.chat.genui.isGenUiFence
+import com.tamimarafat.ferngeist.feature.chat.genui.isOversizeFence
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
@@ -88,11 +89,12 @@ class ChartTranscriptScoreTest {
         )
     }
 
-    /** Null means the fence fails the catalogue or [parseChart]: the app would draw no chart. */
+    /** Null means the app would draw no chart: an oversize fence, or one [parseChart] or the catalogue fails. */
     private fun scoreFence(source: String): List<ChartData>? {
+        if (isOversizeFence(source)) return null
         val result = langLibrary.stream().set(source, complete = true)
         val charts = result.evaluateRoot(EvaluationContext())?.charts().orEmpty()
-        val parsed = charts.map { parseChart(source, it.kind, it.title, it.series, it.unit) }
+        val parsed = charts.map { parseChart(it.kind, it.title, it.series, it.unit) }
         val valid = parsed.isNotEmpty() && parsed.all { it is ChartParse.Valid }
         return if (valid && result.meta.errors.none { it.severity == null }) {
             parsed.map { (it as ChartParse.Valid).chart }

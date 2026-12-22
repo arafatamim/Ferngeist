@@ -57,14 +57,6 @@ class ChartDataTest {
     }
 
     @Test
-    fun parse_sourceOverByteLimit_failsAsSourceTooLarge() {
-        // Multi-byte characters: the cap is bytes on the wire, not characters.
-        val source = "é".repeat(MAX_CHART_SOURCE_BYTES / 2 + 1)
-
-        assertInvalid(ChartFailure.SOURCE_TOO_LARGE, parse(source = source, series = listOf(series("a", 1, 2))))
-    }
-
-    @Test
     fun parse_moreSeriesThanLimit_failsAsTooManySeries() {
         val all = List(MAX_CHART_SERIES + 1) { index -> series("s$index", 1, 2) }
 
@@ -95,10 +87,6 @@ class ChartDataTest {
     fun parse_logOutcome_namesTheChartLogEvent() {
         assertEquals("chart_ok", parse(series = listOf(series("a", 1, 2))).logOutcome)
         assertEquals("chart_invalid", parse(series = emptyList()).logOutcome)
-        assertEquals(
-            "chart_oversize",
-            parse(source = "é".repeat(MAX_CHART_SOURCE_BYTES / 2 + 1), series = listOf(series("a", 1, 2))).logOutcome,
-        )
     }
 
     private fun assertInvalid(
@@ -110,12 +98,11 @@ class ChartDataTest {
 
     /** The same path the component takes: typed props in, the limit result out. */
     private fun parse(
-        source: String = """root = Chart("line", "Latency", [])""",
         kind: ChartKind = ChartKind.LINE,
         title: String = "Latency",
         series: List<ChartSeries> = listOf(series("p50", 1, 2)),
         unit: String? = null,
-    ): ChartParse = parseChart(source, kind, title, series, unit)
+    ): ChartParse = parseChart(kind, title, series, unit)
 
     /** One series whose point labels are `p0`, `p1`, ... */
     private fun series(

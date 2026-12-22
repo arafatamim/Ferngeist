@@ -41,7 +41,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ReplyPlacementTest {
     private val host =
-        MarkdownHost(artifacts = null, images = null, audio = null, quote = null, reply = null, chips = null)
+        MarkdownHost(artifacts = null, images = null, audio = null, quote = null, reply = {}, chips = null)
 
     @get:Rule
     val compose = createComposeRule()
@@ -111,6 +111,17 @@ class ReplyPlacementTest {
         compose.onAllNodesWithText("Show the diff").assertCountEquals(0)
     }
 
+    @Test
+    fun markdownThatIsNotTheTranscriptReply_drawsNothing() {
+        compose.setContent {
+            MaterialTheme {
+                RenderedMarkdown(text = FINAL_REPLY, document = documentOf(FINAL_REPLY), host = host)
+            }
+        }
+
+        compose.onAllNodesWithText("Show the diff").assertCountEquals(0)
+    }
+
     private fun render(
         text: String,
         streaming: Boolean = false,
@@ -125,6 +136,7 @@ class ReplyPlacementTest {
                         host = host,
                         reveal = null,
                         streaming = streaming,
+                        endsMessage = true,
                     )
                 }
             }

@@ -100,7 +100,7 @@ In `feature/chat/src/main/resources/genui/library.json`:
 
 | Limit | Value |
 | - | - |
-| Fence source | 4 KB |
+| Fence source | 4 KB (checked once per fence by `GenUiBlock`; an oversize fence draws nothing) |
 | Series per chart | 4 |
 | Points per series | 24 |
 | Values | finite numbers only |
@@ -121,7 +121,7 @@ A chart over a limit, with no points, or with non-finite values yields a named f
 *   When the legend hides every series, a muted "Select a series to show it" line replaces the plot; the chips stay in place so a series can be turned back on.
 *   The legend mask uses `rememberSaveable` scoped by position, with the chart's legend identity (`kind`, `title`, series names) saved beside it, so it survives the item leaving the `LazyColumn` viewport, does not reset while the fence streams, and is never restored onto a different chart. The "Values" sheet is transient (`remember`), not saved.
 *   `GenUiBlock.kt` gets only a bare `"Chart" -> ChartBlock(...)` branch and the `renderedComponents` entry. The file already has about 21 top-level functions against detekt's limit of 15 (`TooManyFunctions`), so no wrapper function is added there.
-*   Render outcomes are logged from an effect (not the composable body), once per chart, under the tag `FerngeistChart`: `chart_ok`, `chart_invalid`, `chart_oversize`.
+*   Render outcomes are logged from an effect (not the composable body), once per chart, under the tag `FerngeistChart`: `chart_ok`, `chart_invalid`. A fence over the byte cap logs `genui_oversize` under `FerngeistGenUi`.
 
 ### 3. Telling the agent (hint)
 
@@ -129,7 +129,7 @@ A chart over a limit, with no points, or with non-finite values yields a named f
 *   `SessionHint` (`core/model`) owns the framing: its tag constants are private, `wrap(body)` puts the body between `<ferngeist-context>` and `</ferngeist-context>`, and `strip(text)` removes a complete tagged span. No other class knows the tag strings.
 *   Content: when a chart conveys the answer better than text, write an `openui` fence whose entry is `root = Chart(...)` or `root = Card(...)` (one worked example each, Chart and SuggestedReplies); use verified data and label estimates; state the key numbers in the text as well; prefer plain text for simple answers; use the native ACP flow for input, decisions, approvals and diffs; offer suggested replies only after a follow-up the agent would otherwise offer in prose.
 *   `SessionHintProvider` (new, `core/model`) returns the raw body. `acp-bridge` depends only on `core/model` and `gateway-client`, and `genui` depends on nothing, so the provider is how the text reaches `acp-bridge`, and `SessionHint.wrap` is how `SessionBridge` frames it.
-*   `SessionBridge.sendPrompt` decides "first prompt" before it calls `runtime.onLocalPromptStarted`: the session snapshot has no user message yet (`snapshot.value.messages` with `Role.USER`). It passes the wrapped hint to `sendWithRollback`, which prepends one text block holding it before the blocks from `userContentBlocks(...)`. The check must come before the optimistic add, because the optimistic message is itself a user message.
+*   `SessionBridge.sendPrompt` sends the hint with the first prompt that is not a slash command, so a command reaches the agent exactly as typed. It decides this before it calls `runtime.onLocalPromptStarted`: the prompt does not start with `/`, and the session snapshot has no user message (`snapshot.value.messages` with `Role.USER`) other than slash commands. It passes the wrapped hint to `sendWithRollback`, which prepends one text block holding it before the blocks from `userContentBlocks(...)`. The check must come before the optimistic add, because the optimistic message is itself a user message.
 *   The `SessionHintProvider` parameter of `SessionBridge` is nullable with a default of null, so existing tests and construction sites compile unchanged and send no hint.
 *   Strip: the echo path merges the agent's echoed blocks into the optimistic bubble by `clientId` and deduplicates on exact text equality (`UserMessageRules.kt`). `appendUserText` therefore removes the tagged span with `SessionHint.strip` before `applyPromptEcho` and `deduplicateOrMergeUserMessage`, for both a live echo and a reloaded session. Stripping later would show the hint live or create a duplicate user bubble.
 *   Known limits, accepted: the hint can be dropped when an agent compacts its context; "first" comes from the app's messages, so if the agent loses its session while the app keeps the messages, the hint is not resent for the rest of that chat; a first message sent through steer carries no hint; the fence appears as raw text in message copy, search and export.
@@ -140,7 +140,7 @@ The chart source is part of the assistant text segment already stored in the per
 
 ### 5. Observability
 
-The validation harness records, for each run: prompt ID, category, agent and model version, whether the hint was present, and the outcome `no_fence`, `fence_other_component`, `chart_invalid`, `chart_oversize`, `chart_ok`, and whether the reply contained a chartable table. "No fence" is a recorded outcome, so rates can be computed. On Android `ChartBlock` logs under `FerngeistChart`. `SessionDebug` is disabled and goes nowhere; this plan does not rely on it.
+The validation harness records, for each run: prompt ID, category, agent and model version, whether the hint was present, and the outcome `no_fence`, `fence_other_component`, `chart_invalid`, `genui_oversize`, `chart_ok`, and whether the reply contained a chartable table. "No fence" is a recorded outcome, so rates can be computed. On Android `ChartBlock` logs under `FerngeistChart` and `GenUiBlock` under `FerngeistGenUi`. `SessionDebug` is disabled and goes nowhere; this plan does not rely on it.
 
 ### 6. Layering
 

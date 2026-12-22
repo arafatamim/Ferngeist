@@ -77,9 +77,9 @@ import com.tamimarafat.ferngeist.feature.chat.selection.QuoteSelectionContainer
  * @param reveal the run's reveal cursor while it is streaming; null renders everything at once.
  * @param streaming true while the run's message is still growing: an unterminated fence is then
  *   not final even with no reveal, which is what a reopened reply (settled run, new text) has.
- * @param endsMessage true when this document's last block can end the reply: one prose run of a
- *   message is followed by more segments, and an earlier reply is followed by the rest of the
- *   turn, so both pass false.
+ * @param endsMessage true when this document's last block ends the reply. Off unless the
+ *   transcript says so: tool output and previews are not replies, and an earlier prose run or
+ *   reply is followed by the rest of the turn.
  */
 @Composable
 internal fun MarkdownBlocks(
@@ -88,7 +88,7 @@ internal fun MarkdownBlocks(
     modifier: Modifier = Modifier,
     reveal: RunReveal? = null,
     streaming: Boolean = false,
-    endsMessage: Boolean = true,
+    endsMessage: Boolean = false,
 ) {
     ProvideMarkdownTheme(documentMarkdownTypography()) {
         val styles = rememberMarkdownBlockStyles()

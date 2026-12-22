@@ -8,15 +8,13 @@ private val genUiFences = setOf("openui", "openui-lang")
 internal val BlockNode.FencedCodeBlock.isGenUiFence: Boolean
     get() = (languageHint ?: infoString).orEmpty().trim().lowercase() in genUiFences
 
-/**
- * The fence a node was reached through: `Chart` reads the whole source for its byte cap through
- * `LocalGenUiSource`, and `SuggestedReplies` reads its placement. A fence is final only when the
- * message ends with it and has stopped growing.
- */
-internal data class GenUiFence(
-    val source: String,
-    val isFinalBlock: Boolean = false,
-)
+// Provisional limit from the design's Stage 0; changed only with evidence from agent runs.
+internal const val MAX_GENUI_SOURCE_BYTES = 4 * 1024
+
+/** The byte cap bounds what one reply can make the app parse and lay out. */
+internal fun isOversizeFence(source: String): Boolean =
+    // A UTF-8 string is never shorter in bytes than in chars, so a long fence is rejected unencoded.
+    source.length > MAX_GENUI_SOURCE_BYTES || source.encodeToByteArray().size > MAX_GENUI_SOURCE_BYTES
 
 /**
  * A genui fence is the one block that costs a step rather than its source length: the renderer

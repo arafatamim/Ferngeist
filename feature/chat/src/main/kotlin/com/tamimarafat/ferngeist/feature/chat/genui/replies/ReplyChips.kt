@@ -22,14 +22,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tamimarafat.ferngeist.feature.chat.R
 
-/** Fills the composer draft with a suggested reply; null in hosts without a composer (file previews). */
+/** Fills the composer draft with a suggested reply; null wherever no chips belong. */
 internal val LocalReplyDraft = staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 /**
  * Draws a `SuggestedReplies` component as chips that fill the composer's draft. A tap never sends:
- * the user edits and sends with the normal button. Without a host the chips still show, disabled,
- * so a file preview's fence stays readable. An invalid or over-limit list draws nothing at all —
- * the reply's text already stands on its own.
+ * the user edits and sends with the normal button. With no callback (not the end of a finished
+ * reply, or a host without a composer such as a file preview) nothing draws, as for an invalid or
+ * over-limit list — the reply's text already stands on its own.
  *
  * The chips carry the stream's only accent: a tonal, full-round pill reads as a control beside the
  * prose without shouting, and the chip keeps its 32dp body inside the component's 48dp touch
@@ -40,8 +40,8 @@ internal fun ReplyChips(
     options: List<String>,
     modifier: Modifier = Modifier,
 ) {
+    val onReply = LocalReplyDraft.current ?: return
     val parse = remember(options) { parseReplies(options) }
-    val onReply = LocalReplyDraft.current
     when (parse) {
         is ReplyParse.Valid -> ReplyChipRow(parse.options, onReply, modifier)
         is ReplyParse.Invalid -> Unit
@@ -51,7 +51,7 @@ internal fun ReplyChips(
 @Composable
 private fun ReplyChipRow(
     options: List<String>,
-    onReply: ((String) -> Unit)?,
+    onReply: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -59,8 +59,6 @@ private fun ReplyChipRow(
         SuggestionChipDefaults.suggestionChipColors(
             containerColor = colors.secondaryContainer,
             labelColor = colors.onSecondaryContainer,
-            disabledContainerColor = colors.surfaceContainerHighest,
-            disabledLabelColor = colors.onSurfaceVariant,
         )
     FlowRow(
         modifier = modifier.fillMaxWidth(),
@@ -71,8 +69,7 @@ private fun ReplyChipRow(
         options.forEach { option ->
             val description = stringResource(R.string.suggested_reply_description, option)
             SuggestionChip(
-                onClick = { onReply?.invoke(option) },
-                enabled = onReply != null,
+                onClick = { onReply(option) },
                 label = { Text(option, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 shape = CircleShape,
                 colors = chipColors,
@@ -97,13 +94,5 @@ internal fun ReplyChipsPreview() {
         CompositionLocalProvider(LocalReplyDraft provides {}) {
             ReplyChips(previewReplies)
         }
-    }
-}
-
-@Preview(widthDp = 360)
-@Composable
-internal fun ReplyChipsDisabledPreview() {
-    MaterialExpressiveTheme {
-        ReplyChips(previewReplies)
     }
 }

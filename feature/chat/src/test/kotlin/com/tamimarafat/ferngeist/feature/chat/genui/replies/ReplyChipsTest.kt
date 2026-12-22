@@ -1,9 +1,9 @@
 package com.tamimarafat.ferngeist.feature.chat.genui.replies
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.tamimarafat.ferngeist.feature.chat.genui.GenUiBlock
@@ -19,8 +19,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * A tap on a suggested reply fills the composer through the host callback and nothing else. The
- * callback's presence is the whole enablement rule: a host without a composer draws the chips
- * inert so a file preview's fence stays readable but cannot pretend to type.
+ * callback's presence is the whole rule: a host without a composer, such as a file preview, draws
+ * no chips rather than ones that cannot type.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w360dp-h800dp")
@@ -53,7 +53,7 @@ class ReplyChipsTest {
     }
 
     @Test
-    fun withoutAHost_theChipsShowDisabled() {
+    fun withoutAHost_noChipsDraw() {
         compose.setContent {
             MaterialTheme {
                 ProvideMarkdownTheme(documentMarkdownTypography()) {
@@ -68,7 +68,7 @@ class ReplyChipsTest {
             }
         }
 
-        compose.onNodeWithText("Show the diff").assertIsDisplayed().assertIsNotEnabled()
+        compose.onAllNodesWithText("Show the diff").assertCountEquals(0)
     }
 
     private companion object {

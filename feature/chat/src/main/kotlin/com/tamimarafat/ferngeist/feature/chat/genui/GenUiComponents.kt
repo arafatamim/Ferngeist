@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -85,6 +86,7 @@ internal fun Text(
 /** A chart of one or more series. */
 @OpenUIComponent
 @Composable
+@NonRestartableComposable
 internal fun Chart(
     kind: ChartKind,
     title: String,
@@ -92,9 +94,7 @@ internal fun Chart(
     modifier: Modifier = Modifier,
     unit: String? = null,
 ) {
-    // The fence's whole text bounds what one reply can make the app lay out.
     ChartBlock(
-        source = LocalGenUiSource.current,
         kind = kind,
         title = title,
         series = series,
@@ -106,10 +106,10 @@ internal fun Chart(
 /** Options the user can put in the composer. Only a fence that ends the reply may draw them. */
 @OpenUIComponent
 @Composable
+@NonRestartableComposable
 internal fun SuggestedReplies(
     options: List<String>,
     modifier: Modifier = Modifier,
 ) {
-    if (!LocalGenUiChipsAllowed.current) return
     ReplyChips(options = options, modifier = modifier)
 }
