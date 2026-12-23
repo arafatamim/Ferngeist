@@ -18,7 +18,7 @@ At most %MAX_MAP_NODES% nodes and %MAX_MAP_EDGES% edges; title at most %MAX_MAP_
 
 Suggested replies: when your reply ends at a natural fork or an obvious next step, end it with one `SuggestedReplies` fence. Default to it for substantive replies: after a finished change (show the diff, run the tests), an analysis (dig into X, fix Y), or a proposal (apply it, adjust it). Skip it for trivial one-line answers and when the user asked for text only. Never use it in place of a question you need answered to continue — ask that in your text.
 
-Place it exactly once, as the very last thing in the reply: after all prose and any component, with nothing after it and no closing sentence. Options are what the user would say next, in the user's voice: short imperative phrases ("Run the tests"), not questions to the user and not labels like "Option A". At most %MAX_REPLY_OPTIONS% options, each at most %MAX_REPLY_CHARS% characters. A tap puts the option in the user's message box to edit and send; it does not send by itself.
+Place it exactly once, as the very last thing in the reply: after all prose and any component, with nothing after it and no closing sentence. The one exception is a `<ferngeist-summary>` block, when you were asked for one: it goes after the fence. Options are what the user would say next, in the user's voice: short imperative phrases ("Run the tests"), not questions to the user and not labels like "Option A". At most %MAX_REPLY_OPTIONS% options, each at most %MAX_REPLY_CHARS% characters. A tap puts the option in the user's message box to edit and send; it does not send by itself.
 
 Rules:
 - Chart only data you have verified, and say in the text which values are estimates.
