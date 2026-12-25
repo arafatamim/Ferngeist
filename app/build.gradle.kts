@@ -134,6 +134,7 @@ dependencies {
     implementation(projects.feature.sessionlist)
     implementation(projects.feature.chat)
     implementation(projects.gatewayClient)
+    implementation(projects.portholeClient)
 
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.core.ktx)

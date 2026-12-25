@@ -84,6 +84,27 @@ class AcpTransportClientTest {
     }
 
     @Test
+    fun `the gateway on this phone reconnects while the phone is offline`() =
+        runTest {
+            var attempts = 0
+            val client =
+                newClient(
+                    online = false,
+                    scope = CoroutineScope(coroutineContext),
+                    resume = { _, _ ->
+                        attempts++
+                        throw GatewaySessionResumeRejectedException("reached the gateway")
+                    },
+                )
+            setField(client, "currentConfig", gatewayConfig().copy(host = "porthole.invalid:5788"))
+
+            scheduleReconnect(client)
+            advanceUntilIdle()
+
+            assertEquals(1, attempts)
+        }
+
+    @Test
     fun `a reconnect loop with no config to retry does not stay pending`() {
         val client = newClient()
 

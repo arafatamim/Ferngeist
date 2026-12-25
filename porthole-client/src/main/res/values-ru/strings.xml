@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="porthole_unavailable">Porthole недоступен на этом телефоне. Установите или обновите его и повторите попытку.</string>
+    <string name="porthole_access_lost">Ferngeist потерял доступ к своему рабочему пространству Porthole. Выберите «Добавить шлюз», затем «На этом устройстве», чтобы настроить его заново.</string>
+    <string name="porthole_gateway_stopped">Шлюз на этом телефоне не запущен. Откройте его в разделе «Ferngeist Шлюзы» и нажмите «Запустить».</string>
+</resources>

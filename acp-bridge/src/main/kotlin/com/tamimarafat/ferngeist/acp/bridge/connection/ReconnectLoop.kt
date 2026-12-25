@@ -1,5 +1,6 @@
 package com.tamimarafat.ferngeist.acp.bridge.connection
 
+import com.tamimarafat.ferngeist.core.model.isLocalGatewayHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -128,6 +129,8 @@ internal class ReconnectLoop(
     }
 
     private suspend fun awaitConnectivity() {
+        // The gateway on this phone answers without any network.
+        if (currentConfig()?.let { isLocalGatewayHost(it.host) } == true) return
         // A connectivity read that fails is not evidence that the device is online:
         // assuming "online" skips the wait and spends a reconnect attempt while offline.
         val currentlyOnline = runCatching { connectivityObserver.isConnected.first() }.getOrDefault(false)

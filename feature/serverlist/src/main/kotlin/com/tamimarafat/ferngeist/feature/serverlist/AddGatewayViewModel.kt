@@ -375,13 +375,13 @@ private fun extractHostnameFromHost(host: String): String {
     return hostname.ifBlank { "Gateway" }
 }
 
-private fun defaultDeviceName(): String =
+internal fun defaultDeviceName(): String =
     listOfNotNull(Build.MANUFACTURER, Build.MODEL)
         .joinToString(" ")
         .trim()
         .ifBlank { "Ferngeist Android" }
 
-private fun String.toEpochMillisOrNull(): Long? =
+internal fun String.toEpochMillisOrNull(): Long? =
     runCatching {
         java.time.Instant
             .parse(this)

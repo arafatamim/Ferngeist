@@ -213,6 +213,13 @@ class AcpChatSessionFacadeTest {
             host: String,
         ) = TODO("unused in facade tests")
 
+        override suspend fun provisionDevice(
+            scheme: String,
+            adminHost: String,
+            adminToken: String,
+            deviceName: String,
+        ) = TODO("unused in facade tests")
+
         override suspend fun completePairing(
             scheme: String,
             host: String,

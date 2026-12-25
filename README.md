@@ -216,6 +216,7 @@ feature/serverlist/   Saved server management UI
 feature/sessionlist/  Session listing and creation
 feature/chat/         Streaming chat UI, reducers, markdown state
 gateway-client/       Ferngeist ACP Gateway HTTP client
+porthole-client/      Runs the gateway on this phone through Porthole
 gradle/               Version catalog
 ```
 
