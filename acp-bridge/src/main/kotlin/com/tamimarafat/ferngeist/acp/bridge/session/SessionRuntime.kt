@@ -316,7 +316,7 @@ class SessionRuntime(
      * Ends the attach: the turn end it held closes the turn now, after every update the attach
      * replayed. Without one, [turnRunning] is the gateway's word on the turn: false closes it
      * unheard, true reopens it, since the agent still writes its reply. Null, for an attach that
-     * never landed, learned nothing and leaves the turn as it is. [dropsRepeatPrompts]:
+     * never landed, learned nothing: it only gives up on a turn a drop left open. [dropsRepeatPrompts]:
      * the gateway answered for a session it still holds, so it remembers the prompts it delivered.
      * [historyGap]: the attach missed updates it had no way to refill.
      */
@@ -332,7 +332,9 @@ class SessionRuntime(
                 this.dropsRepeatPrompts = dropsRepeatPrompts
                 this.historyGap = historyGap
                 // An idle attach proves no call is still running; an unheard resend close does not.
-                if (turnRunning == false && heldTurnEnd == null) {
+                // Nor does a failed one, but it stops waiting on a dropped turn, so its calls must not spin on.
+                val turnOver = turnRunning == false || (turnRunning == null && live.turnUnresolved)
+                if (turnOver && heldTurnEnd == null) {
                     live = live.copy(messages = failUnfinishedToolCalls(live.messages))
                 }
                 if (turnRunning == true && heldTurnEnd == null) {
@@ -345,6 +347,7 @@ class SessionRuntime(
                 live = live.copy(turnUnresolved = false)
                 _snapshot.value =
                     _snapshot.value.copy(
+                        messages = live.messages,
                         dropsRepeatPrompts = dropsRepeatPrompts,
                         historyGap = historyGap,
                         turnUnresolved = false,
@@ -692,7 +695,7 @@ private fun RuntimeData.settledBy(
     }
 
 /** A turn end that says nothing of how the turn went; a dropped stream's agent may still be running it. */
-private fun AppSessionEvent.endsUnheard(): Boolean =
+internal fun AppSessionEvent.endsUnheard(): Boolean =
     this is AppSessionEvent.TurnEndUnheard ||
         (this as? AppSessionEvent.TurnComplete)?.stopReason == AppSessionEvent.STOP_REASON_DROPPED
 

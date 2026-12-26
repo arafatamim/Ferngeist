@@ -108,6 +108,30 @@ class SessionToolFinalizationTest {
             assertEquals(listOf(ToolCallStatus.IN_PROGRESS), runtime.toolStatuses())
         }
 
+    @Test
+    fun a_dropped_stream_leaves_running_tools_running() =
+        runTest {
+            assertEquals(listOf(ToolCallStatus.IN_PROGRESS), droppedMidTool().toolStatuses())
+        }
+
+    @Test
+    fun a_failed_reattach_after_a_drop_fails_unfinished_tools() =
+        runTest {
+            val runtime = droppedMidTool()
+
+            runtime.beginAttach()
+            runtime.settleAttach(turnRunning = null)
+
+            assertEquals(listOf(ToolCallStatus.FAILED), runtime.toolStatuses())
+        }
+
+    private suspend fun droppedMidTool() =
+        SessionRuntime(sessionId = "ses_test").apply {
+            onLocalPromptStarted("go", emptyList(), emptyList())
+            onEvent(AppSessionEvent.ToolCallStarted("c1", "read", ToolKind.READ, ToolCallStatus.IN_PROGRESS))
+            onEvent(AppSessionEvent.TurnComplete(AppSessionEvent.STOP_REASON_DROPPED), closesPrompt = true)
+        }
+
     private fun SessionRuntime.toolStatuses() =
         snapshot.value.messages
             .flatMap { it.segments }

@@ -121,10 +121,7 @@ object SessionMessageReducer {
                     toolCallIndex = toolCallIndex,
                 )
             is AppSessionEvent.TurnComplete ->
-                ReducerResult(
-                    messages = failUnfinishedToolCalls(finishStreaming(messages)),
-                    toolCallIndex = toolCallIndex,
-                )
+                ReducerResult(messages = closeTurn(messages, event), toolCallIndex = toolCallIndex)
             is AppSessionEvent.PromptDelivered ->
                 ReducerResult(messages = messages.confirmingDelivery(event.clientId), toolCallIndex = toolCallIndex)
             else ->
@@ -612,9 +609,18 @@ object SessionMessageReducer {
     }
 }
 
+/** Closes [end]'s turn. A dropped stream says nothing of its calls, so the next attach settles those. */
+private fun closeTurn(
+    messages: List<ChatMessage>,
+    end: AppSessionEvent.TurnComplete,
+): List<ChatMessage> {
+    val closed = SessionMessageReducer.finishStreaming(messages)
+    return if (end.endsUnheard()) closed else failUnfinishedToolCalls(closed)
+}
+
 /**
  * Marks all PENDING / IN_PROGRESS tool calls FAILED once no turn remains active. A turn cut
- * short (stopped, stream dropped, agent crashed) may never send another update, so left alone
+ * short (stopped, stream failed, agent crashed) may never send another update, so left alone
  * they would spin forever. Steering inserts user messages within a turn, so the last user
  * message cannot bound this cleanup. A late status update still overrides this fallback.
  */
