@@ -48,6 +48,7 @@ import com.tamimarafat.ferngeist.core.model.AgentQuota
 import com.tamimarafat.ferngeist.core.model.ChatConnectionDiagnostics
 import com.tamimarafat.ferngeist.core.model.ChatConnectionState
 import com.tamimarafat.ferngeist.core.model.UsageState
+import com.tamimarafat.ferngeist.core.model.isLocalGatewayHost
 import com.tamimarafat.ferngeist.core.model.repository.CodexBarNotFoundException
 import kotlinx.coroutines.CancellationException
 import java.net.URI
@@ -150,8 +151,9 @@ private fun DiagnosticsHeader(
         }
         // Host only: the full URL (path, token query) is noise here and lives under Details.
         serverUrl?.let { url ->
+            val host = runCatching { URI(url).host }.getOrNull() ?: url
             Text(
-                text = runCatching { URI(url).host }.getOrNull() ?: url,
+                text = if (isLocalGatewayHost(host)) stringResource(R.string.common_on_this_device) else host,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

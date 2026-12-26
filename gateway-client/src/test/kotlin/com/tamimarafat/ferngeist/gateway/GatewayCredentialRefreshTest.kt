@@ -119,6 +119,16 @@ class GatewayCredentialRefreshTest {
             assertEquals("2099-01-01T00:00:00Z", result.expiresAt)
         }
 
+    @Test
+    fun `a refused credential removes a remote gateway but keeps the one on this phone`() =
+        runTest {
+            val remote = GatewaySource(id = "gw", name = "PC", host = "host-a:5788", gatewayCredential = "dead")
+            val local = remote.copy(host = "porthole.invalid:5788")
+
+            assertEquals(null, GatewaySources(remote).apply { forgetRefusedGateway("gw") }.stored)
+            assertEquals(local, GatewaySources(local).apply { forgetRefusedGateway("gw") }.stored)
+        }
+
     private class GatewaySources(
         var stored: GatewaySource?,
     ) : GatewaySourceRepository {

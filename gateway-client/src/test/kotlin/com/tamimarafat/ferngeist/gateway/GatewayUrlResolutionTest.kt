@@ -56,6 +56,16 @@ class GatewayUrlResolutionTest {
     }
 
     @Test
+    fun `a remote gateway cannot send the app into the workspace on this phone`() {
+        listOf("porthole.invalid:22", "PORTHOLE.INVALID:5789").forEach { advertised ->
+            assertEquals(
+                "ws://192.168.1.100:8080/v1/acp/rt-1",
+                resolveGatewayWebSocketUrl(gatewaySource, handoff("ws://$advertised/v1/acp/rt-1")),
+            )
+        }
+    }
+
+    @Test
     fun `uses wss scheme when gateway scheme is https`() {
         assertEquals(
             "wss://my-gateway.example.com/v1/runtimes/rt-1/ws",

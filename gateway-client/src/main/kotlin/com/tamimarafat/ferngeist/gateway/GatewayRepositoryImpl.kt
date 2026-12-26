@@ -615,14 +615,38 @@ class GatewayRepositoryImpl
                             ),
                         ),
                 )
-            return GatewayPairingResult(
-                deviceId = response.deviceId,
-                deviceName = response.deviceName,
-                gatewayCredential = GatewayProofAuth.encodeStoredCredential(response.token, proofKey.privateKey),
-                expiresAt = response.expiresAt,
-                gatewayId = response.gatewayId,
-            )
+            return response.toPairingResult(proofKey)
         }
+
+        override suspend fun provisionDevice(
+            scheme: String,
+            adminHost: String,
+            adminToken: String,
+            deviceName: String,
+        ): GatewayPairingResult {
+            val proofKey = GatewayProofAuth.generateProofKey()
+            val response =
+                http.postJson<GatewayPairCompleteResponse>(
+                    scheme = scheme,
+                    host = adminHost,
+                    credential = adminToken,
+                    "admin",
+                    "v1",
+                    "devices",
+                    "provision",
+                    body = json.encodeToString(GatewayProvisionRequest(deviceName, proofKey.publicKey)),
+                )
+            return response.toPairingResult(proofKey)
+        }
+
+        private fun GatewayPairCompleteResponse.toPairingResult(proofKey: GatewayGeneratedProofKey) =
+            GatewayPairingResult(
+                deviceId = deviceId,
+                deviceName = deviceName,
+                gatewayCredential = GatewayProofAuth.encodeStoredCredential(token, proofKey.privateKey),
+                expiresAt = expiresAt,
+                gatewayId = gatewayId,
+            )
 
         override suspend fun refreshCredential(
             scheme: String,

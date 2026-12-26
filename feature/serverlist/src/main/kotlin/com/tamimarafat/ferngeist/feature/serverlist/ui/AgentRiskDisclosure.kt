@@ -1,6 +1,7 @@
 package com.tamimarafat.ferngeist.feature.serverlist.ui
 
 import android.content.res.Resources
+import com.tamimarafat.ferngeist.core.model.isLocalGatewayHost
 import com.tamimarafat.ferngeist.feature.serverlist.R
 
 /**
@@ -12,6 +13,11 @@ internal fun agentRiskLine(
     res: Resources,
     gatewayHost: String,
 ): String {
-    val normalizedHost = gatewayHost.trim().ifBlank { res.getString(R.string.serverlist_risk_gateway_host_fallback) }
+    val normalizedHost =
+        when {
+            gatewayHost.isBlank() -> res.getString(R.string.serverlist_risk_gateway_host_fallback)
+            isLocalGatewayHost(gatewayHost) -> res.getString(R.string.serverlist_local_gateway_risk_host)
+            else -> gatewayHost.trim()
+        }
     return res.getString(R.string.serverlist_risk_runs_on, normalizedHost)
 }

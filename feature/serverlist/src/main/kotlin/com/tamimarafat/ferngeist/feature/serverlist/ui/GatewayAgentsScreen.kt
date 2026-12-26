@@ -63,11 +63,17 @@ import com.tamimarafat.ferngeist.core.common.ui.ErrorStateCard
 import com.tamimarafat.ferngeist.core.common.ui.handCursor
 import com.tamimarafat.ferngeist.core.common.ui.onSecondaryClick
 import com.tamimarafat.ferngeist.core.common.ui.status.AgentMark
+import com.tamimarafat.ferngeist.core.model.isLocalGatewayHost
 import com.tamimarafat.ferngeist.feature.serverlist.GatewayAgentsUiState
 import com.tamimarafat.ferngeist.feature.serverlist.GatewayAgentsViewModel
 import com.tamimarafat.ferngeist.feature.serverlist.R
+import com.tamimarafat.ferngeist.feature.serverlist.ui.local.LocalGatewayBanner
+import com.tamimarafat.ferngeist.feature.serverlist.ui.local.StopLocalGatewayButton
+import com.tamimarafat.ferngeist.feature.serverlist.ui.local.localGatewayBannerShows
+import com.tamimarafat.ferngeist.feature.serverlist.ui.local.repairLocalGateway
 import com.tamimarafat.ferngeist.gateway.GatewayAgent
 import com.tamimarafat.ferngeist.gateway.preferredIcon
+import com.tamimarafat.ferngeist.core.common.R as CommonR
 
 private const val CUSTOM_AGENT_SOURCE = "custom"
 
@@ -87,6 +93,7 @@ fun GatewayAgentsScreen(
     val pendingDelete by viewModel.pendingDelete.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingAddAgent by rememberSaveable { mutableStateOf<GatewayAgent?>(null) }
+    val runsHere = uiState.gateway?.let { isLocalGatewayHost(it.host) } == true
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { message ->
@@ -115,17 +122,23 @@ fun GatewayAgentsScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
-                title = { Text(uiState.gateway?.name ?: stringResource(R.string.serverlist_gateway_agents_title)) },
-                navigationIcon = {
-                    FilledTonalIconButton(onClick = onNavigateBack, modifier = Modifier.handCursor()) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.serverlist_back_desc),
-                        )
-                    }
-                },
-            )
+            Column {
+                TopAppBar(
+                    title = { GatewayAgentsTitle(uiState.gateway?.name, runsHere) },
+                    navigationIcon = {
+                        FilledTonalIconButton(onClick = onNavigateBack, modifier = Modifier.handCursor()) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = stringResource(R.string.serverlist_back_desc),
+                            )
+                        }
+                    },
+                    actions = { if (runsHere) StopLocalGatewayButton() },
+                )
+                if (runsHere) {
+                    LocalGatewayBanner(onConnect = viewModel::refresh)
+                }
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
@@ -139,25 +152,58 @@ fun GatewayAgentsScreen(
             }
         },
     ) { padding ->
-        when {
-            uiState.isLoading && uiState.agents.isEmpty() ->
-                LoadingContent(modifier = Modifier.padding(padding))
-            uiState.loadError != null && uiState.agents.isEmpty() -> {
-                ErrorContent(
-                    message = uiState.loadError.orEmpty(),
-                    onRetry = viewModel::refresh,
-                    modifier = Modifier.padding(padding),
-                )
-            }
-            else ->
-                AgentList(
-                    agents = uiState.agents,
-                    addedAgentIds = uiState.addedAgentIds,
-                    onAgentClick = { pendingAddAgent = it },
-                    onDeleteAgent = viewModel::requestDelete,
-                    modifier = Modifier.padding(padding),
-                )
+        GatewayAgentsBody(
+            uiState = uiState,
+            runsHere = runsHere,
+            onRetry = if (uiState.needsRepair) repairLocalGateway() else viewModel::refresh,
+            onAgentClick = { pendingAddAgent = it },
+            onDeleteAgent = viewModel::requestDelete,
+            modifier = Modifier.padding(padding),
+        )
+    }
+}
+
+@Composable
+private fun GatewayAgentsTitle(
+    gatewayName: String?,
+    runsHere: Boolean,
+) {
+    Column {
+        Text(gatewayName ?: stringResource(R.string.serverlist_gateway_agents_title))
+        // The banner carries the same label while it shows.
+        if (runsHere && !localGatewayBannerShows()) {
+            Text(
+                text = stringResource(CommonR.string.common_on_this_device),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+    }
+}
+
+@Composable
+private fun GatewayAgentsBody(
+    uiState: GatewayAgentsUiState,
+    runsHere: Boolean,
+    onRetry: () -> Unit,
+    onAgentClick: (GatewayAgent) -> Unit,
+    onDeleteAgent: (GatewayAgent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    when {
+        uiState.agents.isNotEmpty() || (!uiState.isLoading && uiState.loadError == null) ->
+            AgentList(
+                agents = uiState.agents,
+                addedAgentIds = uiState.addedAgentIds,
+                onAgentClick = onAgentClick,
+                onDeleteAgent = onDeleteAgent,
+                showLocalHint = runsHere && uiState.loadError == null && uiState.addedAgentIds.isEmpty(),
+                modifier = modifier,
+            )
+        uiState.isLoading -> LoadingContent(modifier = modifier)
+        // The banner has the cause and the button that fixes it; Retry here could only fail.
+        runsHere && localGatewayBannerShows() -> Unit
+        else -> ErrorContent(message = uiState.loadError.orEmpty(), onRetry = onRetry, modifier = modifier)
     }
 }
 
@@ -207,6 +253,7 @@ private fun AgentList(
     addedAgentIds: Set<String>,
     onAgentClick: (GatewayAgent) -> Unit,
     onDeleteAgent: (GatewayAgent) -> Unit,
+    showLocalHint: Boolean,
     modifier: Modifier = Modifier,
 ) {
     // Custom agents are the user's own entries, so they lead the list in their own
@@ -219,6 +266,15 @@ private fun AgentList(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (showLocalHint) {
+            item {
+                Text(
+                    text = stringResource(R.string.serverlist_local_gateway_agents_hint),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         if (customAgents.isNotEmpty()) {
             // Headers carry no key on purpose: keys live in the same space as agent ids, so a
             // gateway-supplied id could collide with a header key and break the list.

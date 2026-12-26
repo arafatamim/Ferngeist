@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="porthole_unavailable">Porthole isn\'t available on this phone. Install or update it, then try again.</string>
+    <string name="porthole_access_lost">Ferngeist lost access to its Porthole workspace. Choose Add gateway, then On this device, to set it up again.</string>
+    <string name="porthole_gateway_stopped">The gateway on this phone isn\'t running. Open it from Ferngeist Gateways, then tap Start.</string>
+</resources>

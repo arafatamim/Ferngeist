@@ -1,12 +1,14 @@
 package com.tamimarafat.ferngeist.gateway
 
 import com.tamimarafat.ferngeist.core.model.GatewaySource
+import com.tamimarafat.ferngeist.core.model.isLocalGatewayHost
 import java.net.URI
 
 /**
  * The WebSocket URL to attach to: the gateway's advertised URL, or — when it advertises
  * a host the device cannot route to (0.0.0.0, loopback) — the same URL with the gateway
- * source's host substituted in.
+ * source's host substituted in. The name of the gateway on this phone is replaced too: a remote
+ * gateway must not pick a port inside the user's Porthole workspace.
  */
 fun resolveGatewayWebSocketUrl(
     gatewaySource: GatewaySource,
@@ -14,9 +16,9 @@ fun resolveGatewayWebSocketUrl(
 ): String {
     val advertisedUrl = handoff.webSocketUrl.trim()
     val advertisedHost = runCatching { URI(advertisedUrl).host?.lowercase() }.getOrNull()
-    if (advertisedHost != null && !isUnroutableGatewayHost(advertisedHost)) {
-        return advertisedUrl
-    }
+    val usable =
+        advertisedHost != null && !isUnroutableGatewayHost(advertisedHost) && !isLocalGatewayHost(advertisedHost)
+    if (usable) return advertisedUrl
 
     val socketScheme =
         when (gatewaySource.scheme.lowercase()) {

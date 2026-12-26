@@ -7,6 +7,7 @@ import com.tamimarafat.ferngeist.gateway.GatewayCredentialExpiredException
 import com.tamimarafat.ferngeist.gateway.GatewayPushSubscription
 import com.tamimarafat.ferngeist.gateway.GatewayRepository
 import com.tamimarafat.ferngeist.gateway.GatewayRequestException
+import com.tamimarafat.ferngeist.gateway.forgetRefusedGateway
 import com.tamimarafat.ferngeist.gateway.refreshGatewaySourceIfNeeded
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -154,8 +155,8 @@ class PushRegistrar(
         try {
             refreshGatewaySourceIfNeeded(gateway, gatewayRepository, gatewaySourceRepository)
         } catch (error: GatewayCredentialExpiredException) {
-            gatewaySourceRepository.deleteGateway(gateway.id)
-            Log.w(TAG, "Gateway credential expired, removed gateway ${gateway.name}", error)
+            gatewaySourceRepository.forgetRefusedGateway(gateway.id)
+            Log.w(TAG, "Gateway credential expired for ${gateway.name}", error)
             null
         }
 
@@ -172,8 +173,8 @@ class PushRegistrar(
             // The credential is dead and cannot be refreshed. Clear it so the
             // gateway disappears from the list (the user can re-pair); retrying
             // would just keep 401ing.
-            gatewaySourceRepository.deleteGateway(gateway.id)
-            Log.w(TAG, "Gateway credential expired, removed gateway ${gateway.name}", error)
+            gatewaySourceRepository.forgetRefusedGateway(gateway.id)
+            Log.w(TAG, "Gateway credential expired for ${gateway.name}", error)
             true
         } catch (e: CancellationException) {
             throw e

@@ -1,5 +1,6 @@
 package com.tamimarafat.ferngeist.acp.bridge.connection
 
+import com.tamimarafat.ferngeist.core.model.isLocalGatewayHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -68,20 +69,29 @@ internal class ReconnectLoop(
 
     fun schedule(resetState: () -> Unit) {
         val config = currentConfig() ?: return
-        retry { attemptOnce(config, resetState) }
+        retry(needsNetwork = !isLocalGatewayHost(config.host)) { attemptOnce(config, resetState) }
     }
 
     /**
      * Arms the loop with [attempt] in place of any armed one: a chat's offline open must rerun the
      * whole open, not just the socket reconnect the transport armed when its connect failed.
      */
-    fun takeOver(attempt: suspend () -> Boolean) {
+    fun takeOver(
+        needsNetwork: Boolean = true,
+        attempt: suspend () -> Boolean,
+    ) {
         abandon()
-        retry(attempt)
+        retry(needsNetwork, attempt)
     }
 
-    /** Arms the loop with [attempt], which returns true when the loop must stop; no-op while armed. */
-    fun retry(attempt: suspend () -> Boolean) {
+    /**
+     * Arms the loop with [attempt], which returns true when the loop must stop; no-op while armed.
+     * Without [needsNetwork], for the gateway on this phone, attempts also run offline.
+     */
+    fun retry(
+        needsNetwork: Boolean = true,
+        attempt: suspend () -> Boolean,
+    ) {
         if (reconnectJob != null || resumeRejected) return
         pendingState.value = true
         // Lazy: assigned before it runs, so the finally's ownership check sees itself
@@ -90,7 +100,7 @@ internal class ReconnectLoop(
             scope.launch(start = CoroutineStart.LAZY) {
                 try {
                     while (!isLive()) {
-                        if (runReconnectAttempt(attempt)) break
+                        if (runReconnectAttempt(needsNetwork, attempt)) break
                     }
                 } finally {
                     // A transport drop mid-attempt cancels this loop and arms a new one;
@@ -109,7 +119,10 @@ internal class ReconnectLoop(
      * true when the loop must stop — either the resume was rejected (the session is gone for
      * good, so the facade's fresh connect supersedes this loop) or [attempt] says so.
      */
-    private suspend fun runReconnectAttempt(attempt: suspend () -> Boolean): Boolean {
+    private suspend fun runReconnectAttempt(
+        needsNetwork: Boolean,
+        attempt: suspend () -> Boolean,
+    ): Boolean {
         // A rejected resume (400) means this session is gone for good; the
         // facade's fresh connect supersedes this loop, so stop retrying.
         if (resumeRejected) return true
@@ -117,7 +130,7 @@ internal class ReconnectLoop(
         // This also resets the backoff counter when connectivity had dropped,
         // so the reconnect (and the offline-queue flush it triggers) fires
         // promptly once the network returns instead of idling out the 30s cap.
-        awaitConnectivity()
+        if (needsNetwork) awaitConnectivity()
         reconnectAttempts++
         diagnosticsStore.setReconnectAttempt(reconnectAttempts)
         // Exponential backoff with full jitter to prevent thundering-herd
