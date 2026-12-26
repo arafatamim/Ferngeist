@@ -64,4 +64,5 @@
     <string name="serverlist_local_gateway_delete_body">এর এজেন্ট বন্ধ হয়ে সরে যাবে। আপনার প্রজেক্ট Porthole-এ থাকবে।</string>
     <string name="serverlist_local_gateway_delete_failed">এই ফোনের গেটওয়ে বন্ধ করা যায়নি, তাই এটি সরানো হয়নি। Porthole খুলে আবার চেষ্টা করুন।</string>
     <string name="serverlist_local_gateway_agents_hint">শুরু করতে একটি এজেন্ট যোগ করুন। প্রথমবার খুললে এটি ইনস্টল হবে।</string>
+    <string name="serverlist_error_reserved_host">এই ঠিকানাটি এই ফোনের গেটওয়ের জন্য সংরক্ষিত। অন্য একটি ব্যবহার করুন।</string>
 </resources>

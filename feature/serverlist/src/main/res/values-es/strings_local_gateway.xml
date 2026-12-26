@@ -64,4 +64,5 @@
     <string name="serverlist_local_gateway_delete_body">Sus agentes se detienen y se quitan. Tus proyectos se quedan en Porthole.</string>
     <string name="serverlist_local_gateway_delete_failed">No se pudo detener la puerta de enlace de este teléfono, así que no se quitó. Abre Porthole e inténtalo de nuevo.</string>
     <string name="serverlist_local_gateway_agents_hint">Añade un agente para empezar. Se instala al abrirlo por primera vez.</string>
+    <string name="serverlist_error_reserved_host">Esta dirección está reservada para la puerta de enlace de este teléfono. Usa otra.</string>
 </resources>

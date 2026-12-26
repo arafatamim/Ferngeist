@@ -64,4 +64,5 @@
     <string name="serverlist_local_gateway_delete_body">This stops and removes its agents. Your projects stay in Porthole.</string>
     <string name="serverlist_local_gateway_delete_failed">Couldn\'t stop this phone\'s gateway, so it wasn\'t removed. Open Porthole, then try again.</string>
     <string name="serverlist_local_gateway_agents_hint">Add an agent to begin. It installs when you first open it.</string>
+    <string name="serverlist_error_reserved_host">This address is reserved for the gateway on this phone. Use a different one.</string>
 </resources>

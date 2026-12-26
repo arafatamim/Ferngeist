@@ -64,4 +64,5 @@
     <string name="serverlist_local_gateway_delete_body">Os agentes dela são parados e removidos. Seus projetos ficam no Porthole.</string>
     <string name="serverlist_local_gateway_delete_failed">Não foi possível parar a gateway deste telefone, por isso ela não foi removida. Abra o Porthole e tente de novo.</string>
     <string name="serverlist_local_gateway_agents_hint">Adicione um agente para começar. Ele é instalado ao ser aberto pela primeira vez.</string>
+    <string name="serverlist_error_reserved_host">Este endereço é reservado para a gateway deste telefone. Use outro.</string>
 </resources>

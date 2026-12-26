@@ -6,6 +6,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tamimarafat.ferngeist.core.model.GatewaySource
+import com.tamimarafat.ferngeist.core.model.LOCAL_GATEWAY_HOST
 import com.tamimarafat.ferngeist.core.model.repository.GatewaySourceRepository
 import com.tamimarafat.ferngeist.core.model.repository.resolveLocalId
 import com.tamimarafat.ferngeist.gateway.GatewayPairingPayload
@@ -100,11 +101,7 @@ class AddGatewayViewModel
         fun applyPairingPayload() {
             val payload = GatewayPairingPayloadParser.parse(_pairingQrPayload.value)
             if (payload == null) {
-                viewModelScope.launch {
-                    emitError(
-                        resources.getString(R.string.serverlist_error_invalid_payload),
-                    )
-                }
+                showMessage(resources.getString(R.string.serverlist_error_invalid_payload))
                 return
             }
             _scheme.value = payload.scheme
@@ -116,13 +113,26 @@ class AddGatewayViewModel
             checkStatus()
         }
 
+        /** The entered or scanned host, or null after telling the user why it cannot be used. */
+        private fun requestedHost(): String? {
+            val host = _host.value.trim()
+            val address = "${_scheme.value}://$host"
+            val problem =
+                when {
+                    host.isBlank() -> "Gateway host is required"
+                    // A pairing code must not reach into the user's Porthole workspace. Matched anywhere
+                    // in the text, since a crafted scheme or "user@host" also leads there.
+                    host != existingGateway?.host && address.contains(LOCAL_GATEWAY_HOST, ignoreCase = true) ->
+                        resources.getString(R.string.serverlist_error_reserved_host)
+                    else -> return host
+                }
+            showMessage(problem)
+            return null
+        }
+
         fun checkStatus() {
             viewModelScope.launch {
-                val gatewayHost = normalizeHost(_host.value)
-                if (gatewayHost == null) {
-                    emitError("Gateway host is required")
-                    return@launch
-                }
+                val gatewayHost = requestedHost() ?: return@launch
                 _uiState.value = _uiState.value.copy(isCheckingStatus = true)
                 runCatching {
                     gatewayRepository.fetchStatus(_scheme.value, gatewayHost)
@@ -131,26 +141,22 @@ class AddGatewayViewModel
                     _name.value = status.name
                 }.onFailure { error ->
                     _uiState.value = _uiState.value.copy(isCheckingStatus = false)
-                    emitError("Could not reach gateway: ${error.message ?: "unknown error"}")
+                    showMessage("Could not reach gateway: ${error.message ?: "unknown error"}")
                 }
             }
         }
 
         fun pairAndSaveWithCode(codeFromDialog: String) {
             viewModelScope.launch {
-                val gatewayHost = normalizeHost(_host.value)
-                if (gatewayHost == null) {
-                    emitError("Gateway host is required")
-                    return@launch
-                }
+                val gatewayHost = requestedHost() ?: return@launch
                 val gatewayName = _name.value.trim()
                 if (gatewayName.isBlank()) {
-                    emitError("Name is required")
+                    showMessage("Name is required")
                     return@launch
                 }
                 val trimmedCode = codeFromDialog.trim()
                 if (trimmedCode.isBlank()) {
-                    emitError("Pairing code is required")
+                    showMessage("Pairing code is required")
                     return@launch
                 }
 
@@ -162,7 +168,7 @@ class AddGatewayViewModel
                     }
                 if (challengeResult.isFailure) {
                     _uiState.value = _uiState.value.copy(isSaving = false)
-                    emitError(
+                    showMessage(
                         "Could not start pairing: ${challengeResult.exceptionOrNull()?.message ?: "unknown error"}",
                     )
                     return@launch
@@ -181,21 +187,17 @@ class AddGatewayViewModel
                     savePairingResult(pairing, gatewayName, gatewayHost)
                 }.onFailure { error ->
                     _uiState.value = _uiState.value.copy(isSaving = false)
-                    emitError("Could not complete pairing: ${error.message ?: "unknown error"}")
+                    showMessage("Could not complete pairing: ${error.message ?: "unknown error"}")
                 }
             }
         }
 
         fun saveGateway() {
             viewModelScope.launch {
-                val gatewayHost = normalizeHost(_host.value)
-                if (gatewayHost == null) {
-                    emitError("Gateway host is required")
-                    return@launch
-                }
+                val gatewayHost = requestedHost() ?: return@launch
                 val gatewayName = _name.value.trim()
                 if (gatewayName.isBlank()) {
-                    emitError("Name is required")
+                    showMessage("Name is required")
                     return@launch
                 }
 
@@ -211,7 +213,7 @@ class AddGatewayViewModel
                     resolvePairingChallenge(gatewayHost, importedPayload, manualCode) ?: return@launch
 
                 if (resolvedCode.isBlank()) {
-                    emitError(resources.getString(R.string.serverlist_error_scan_or_paste))
+                    showMessage(resources.getString(R.string.serverlist_error_scan_or_paste))
                     return@launch
                 }
 
@@ -228,7 +230,7 @@ class AddGatewayViewModel
                     savePairingResult(pairing, gatewayName, gatewayHost, preferredId = initialServerId)
                 }.onFailure { error ->
                     _uiState.value = _uiState.value.copy(isSaving = false)
-                    emitError("Could not complete pairing: ${error.message ?: "unknown error"}")
+                    showMessage("Could not complete pairing: ${error.message ?: "unknown error"}")
                 }
             }
         }
@@ -239,7 +241,7 @@ class AddGatewayViewModel
         ) {
             val currentGateway = existingGateway
             if (currentGateway == null) {
-                emitError("Gateway could not be loaded")
+                showMessage("Gateway could not be loaded")
                 return
             }
             _uiState.value = _uiState.value.copy(isSaving = true)
@@ -261,7 +263,7 @@ class AddGatewayViewModel
                 _events.send(AddGatewayEvent.GatewaySaved)
             }.onFailure { error ->
                 _uiState.value = _uiState.value.copy(isSaving = false)
-                emitError("Could not save gateway: ${error.message ?: "unknown error"}")
+                showMessage("Could not save gateway: ${error.message ?: "unknown error"}")
             }
         }
 
@@ -284,7 +286,7 @@ class AddGatewayViewModel
                     gatewayRepository.startPairing(_scheme.value, gatewayHost)
                 }.getOrElse { error ->
                     _uiState.value = _uiState.value.copy(isCheckingStatus = false)
-                    emitError("Could not start pairing: ${error.message ?: "unknown error"}")
+                    showMessage("Could not start pairing: ${error.message ?: "unknown error"}")
                     return null
                 }
             activeChallengeId = pairingResponse.challengeId
@@ -349,14 +351,8 @@ class AddGatewayViewModel
             }
         }
 
-        private suspend fun emitError(message: String) {
-            _events.send(AddGatewayEvent.ShowError(message))
-        }
-
         fun showMessage(message: String) {
-            viewModelScope.launch {
-                emitError(message)
-            }
+            _events.trySend(AddGatewayEvent.ShowError(message))
         }
     }
 
@@ -367,8 +363,6 @@ sealed interface AddGatewayEvent {
         val message: String,
     ) : AddGatewayEvent
 }
-
-private fun normalizeHost(host: String): String? = host.trim().ifBlank { null }
 
 private fun extractHostnameFromHost(host: String): String {
     val hostname = host.substringBefore(':')

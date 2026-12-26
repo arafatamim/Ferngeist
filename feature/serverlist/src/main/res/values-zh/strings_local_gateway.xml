@@ -64,4 +64,5 @@
     <string name="serverlist_local_gateway_delete_body">其代理会停止并移除。您的项目会保留在 Porthole 中。</string>
     <string name="serverlist_local_gateway_delete_failed">无法停止此手机的网关，因此未将其移除。请打开 Porthole，然后重试。</string>
     <string name="serverlist_local_gateway_agents_hint">添加一个代理即可开始。首次打开时会安装它。</string>
+    <string name="serverlist_error_reserved_host">此地址保留给此手机的网关。请使用其他地址。</string>
 </resources>

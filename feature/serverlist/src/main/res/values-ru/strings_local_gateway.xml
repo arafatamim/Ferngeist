@@ -64,4 +64,5 @@
     <string name="serverlist_local_gateway_delete_body">Его агенты будут остановлены и удалены. Проекты останутся в Porthole.</string>
     <string name="serverlist_local_gateway_delete_failed">Не удалось остановить шлюз на этом телефоне, поэтому он не удалён. Откройте Porthole и повторите попытку.</string>
     <string name="serverlist_local_gateway_agents_hint">Добавьте агента, чтобы начать. Он установится при первом открытии.</string>
+    <string name="serverlist_error_reserved_host">Этот адрес зарезервирован для шлюза на этом телефоне. Укажите другой.</string>
 </resources>
