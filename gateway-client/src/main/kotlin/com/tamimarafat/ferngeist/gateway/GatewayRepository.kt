@@ -44,6 +44,17 @@ interface GatewayPairingRepository {
         code: String,
         deviceName: String,
     ): GatewayPairingResult
+
+    /**
+     * Pairs this phone without a code through the gateway's admin listener at [adminHost]. Each
+     * call mints another device. The gateway answers 403 unless it is reachable from loopback only.
+     */
+    suspend fun provisionDevice(
+        scheme: String,
+        adminHost: String,
+        adminToken: String,
+        deviceName: String,
+    ): GatewayPairingResult
 }
 
 /** Credential / token authentication operations. */

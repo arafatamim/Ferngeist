@@ -3,6 +3,19 @@ package com.tamimarafat.ferngeist.core.model
 import java.util.UUID
 
 /**
+ * Host saved for the gateway in Ferngeist's Porthole workspace on this phone. `.invalid` never
+ * resolves (RFC 6761), so only the Porthole transport can answer it.
+ */
+const val LOCAL_GATEWAY_HOST = "porthole.invalid"
+
+/** Ports the gateway listens on inside the workspace; nothing on the phone listens on them. */
+const val LOCAL_GATEWAY_PORT = 5788
+const val LOCAL_GATEWAY_ADMIN_PORT = 5789
+
+/** True when [authority] (`host[:port]`) is the gateway on this phone. */
+fun isLocalGatewayHost(authority: String): Boolean = authority.substringBefore(':') == LOCAL_GATEWAY_HOST
+
+/**
  * A paired gateway. Gateway-backed launch targets reference this
  * record instead of storing pairing credentials inside each target row.
  */

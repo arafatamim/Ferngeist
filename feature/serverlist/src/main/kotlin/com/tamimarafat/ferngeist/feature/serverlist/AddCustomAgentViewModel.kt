@@ -10,6 +10,7 @@ import com.tamimarafat.ferngeist.gateway.GatewayCredentialExpiredException
 import com.tamimarafat.ferngeist.gateway.GatewayCustomAgentRequest
 import com.tamimarafat.ferngeist.gateway.GatewayRepository
 import com.tamimarafat.ferngeist.gateway.GatewayRequestException
+import com.tamimarafat.ferngeist.gateway.forgetRefusedGateway
 import com.tamimarafat.ferngeist.gateway.gatewayErrorMessage
 import com.tamimarafat.ferngeist.gateway.refreshGatewaySourceIfNeeded
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -180,7 +181,7 @@ class AddCustomAgentViewModel
                     )
                 }
             } catch (_: GatewayCredentialExpiredException) {
-                gatewaySourceRepository.deleteGateway(gatewayId)
+                gatewaySourceRepository.forgetRefusedGateway(gatewayId)
                 emitError(resources.getString(R.string.serverlist_custom_agent_error_credential_expired))
             } catch (error: GatewayRequestException) {
                 emitError(

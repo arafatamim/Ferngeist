@@ -13,6 +13,7 @@ import com.tamimarafat.ferngeist.feature.sessionlist.SessionListOutputs
 import com.tamimarafat.ferngeist.feature.sessionlist.SessionListPendingAuthentication
 import com.tamimarafat.ferngeist.feature.sessionlist.SessionListRepositories
 import com.tamimarafat.ferngeist.gateway.GatewayCredentialExpiredException
+import com.tamimarafat.ferngeist.gateway.forgetRefusedGateway
 import com.tamimarafat.ferngeist.gateway.refreshGatewaySourceIfNeeded
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -292,7 +293,7 @@ internal class SessionListAuth(
                 }
             } catch (_: GatewayCredentialExpiredException) {
                 withContext(ioDispatcher) {
-                    repos.gatewaySourceRepository.deleteGateway(gatewayTarget.gatewaySource.id)
+                    repos.gatewaySourceRepository.forgetRefusedGateway(gatewayTarget.gatewaySource.id)
                 }
                 return fail("Gateway credential expired. Please pair this gateway again.")
             }

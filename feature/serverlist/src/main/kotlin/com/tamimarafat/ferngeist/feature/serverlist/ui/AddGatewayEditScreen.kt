@@ -32,9 +32,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.tamimarafat.ferngeist.core.common.ui.formContentMaxWidth
 import com.tamimarafat.ferngeist.core.common.ui.handCursor
+import com.tamimarafat.ferngeist.core.model.isLocalGatewayHost
 import com.tamimarafat.ferngeist.feature.serverlist.AddGatewayUiState
 import com.tamimarafat.ferngeist.feature.serverlist.AddGatewayViewModel
 import com.tamimarafat.ferngeist.feature.serverlist.R
+import com.tamimarafat.ferngeist.core.common.R as CommonR
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,6 +106,7 @@ private fun EditGatewayDetailsSection(
     onCheckStatus: () -> Unit,
     onSave: () -> Unit,
 ) {
+    val runsHere = isLocalGatewayHost(host)
     SectionCard(
         title = stringResource(R.string.serverlist_add_gateway_details_title),
         subtitle = stringResource(R.string.serverlist_add_gateway_details_subtitle),
@@ -114,41 +117,49 @@ private fun EditGatewayDetailsSection(
             onValueChange = onUpdateName,
             label = { Text(stringResource(R.string.serverlist_add_gateway_name_label)) },
             placeholder = { Text(stringResource(R.string.serverlist_add_gateway_name_placeholder)) },
+            supportingText =
+                if (runsHere) {
+                    { Text(stringResource(CommonR.string.common_on_this_device)) }
+                } else {
+                    null
+                },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
-        Spacer(modifier = Modifier.height(12.dp))
-        GatewayProtocolSelector(selected = scheme, onSelect = onSelectScheme)
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedTextField(
-            value = host,
-            onValueChange = onUpdateHost,
-            label = { Text(stringResource(R.string.serverlist_add_gateway_host_label)) },
-            placeholder = { Text(stringResource(R.string.serverlist_add_gateway_host_placeholder)) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            leadingIcon = {
-                Icon(
-                    Icons.Default.Link,
-                    contentDescription = stringResource(R.string.serverlist_add_server_host_label),
-                )
-            },
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        Button(
-            onClick = onCheckStatus,
-            enabled = !uiState.isCheckingStatus,
-            modifier = Modifier.handCursor(enabled = !uiState.isCheckingStatus),
-        ) {
-            if (uiState.isCheckingStatus) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-            } else {
-                Text(stringResource(R.string.serverlist_add_gateway_check))
-            }
-        }
-        uiState.status?.let { status ->
+        if (!runsHere) {
             Spacer(modifier = Modifier.height(12.dp))
-            GatewayStatusCard(status = status)
+            GatewayProtocolSelector(selected = scheme, onSelect = onSelectScheme)
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedTextField(
+                value = host,
+                onValueChange = onUpdateHost,
+                label = { Text(stringResource(R.string.serverlist_add_gateway_host_label)) },
+                placeholder = { Text(stringResource(R.string.serverlist_add_gateway_host_placeholder)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.Link,
+                        contentDescription = stringResource(R.string.serverlist_add_server_host_label),
+                    )
+                },
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = onCheckStatus,
+                enabled = !uiState.isCheckingStatus,
+                modifier = Modifier.handCursor(enabled = !uiState.isCheckingStatus),
+            ) {
+                if (uiState.isCheckingStatus) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(stringResource(R.string.serverlist_add_gateway_check))
+                }
+            }
+            uiState.status?.let { status ->
+                Spacer(modifier = Modifier.height(12.dp))
+                GatewayStatusCard(status = status)
+            }
         }
         Spacer(modifier = Modifier.height(16.dp))
         Button(

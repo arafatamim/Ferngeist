@@ -29,6 +29,7 @@ import com.tamimarafat.ferngeist.core.model.store.AuthEnvValueStore
 import com.tamimarafat.ferngeist.core.model.store.AuthEnvValuesUnreadableException
 import com.tamimarafat.ferngeist.gateway.GatewayConnectResponse
 import com.tamimarafat.ferngeist.gateway.GatewayCredentialExpiredException
+import com.tamimarafat.ferngeist.gateway.forgetRefusedGateway
 import com.tamimarafat.ferngeist.gateway.refreshGatewaySourceIfNeeded
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -367,7 +368,7 @@ class AgentLaunchSession internal constructor(
             }
         } catch (_: GatewayCredentialExpiredException) {
             withContext(ioDispatcher) {
-                repositories.gatewaySourceRepository.deleteGateway(gatewayTarget.gatewaySource.id)
+                repositories.gatewaySourceRepository.forgetRefusedGateway(gatewayTarget.gatewaySource.id)
             }
             AuthSource.Failed("Gateway credential expired. Please pair this gateway again.")
         }

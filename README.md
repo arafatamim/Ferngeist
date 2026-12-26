@@ -6,6 +6,8 @@
 
 Run Claude Code, Codex, OpenCode, Pi or another coding agent on your computer and drive it from your Android phone or tablet. Start a task from the couch, and Ferngeist notifies you when the agent finishes.
 
+No computer nearby? Ferngeist can also run an agent [on the phone itself](#no-computer-run-an-agent-on-your-phone-beta) (beta).
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow?color=4DB6AC&style=flat-square)](https://opensource.org/licenses/MIT)
 [![Version](https://img.shields.io/github/v/release/arafatamim/ferngeist?color=4DB6AC&style=flat-square)](https://github.com/arafatamim/ferngeist/releases/latest)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/arafatamim/Ferngeist)
@@ -21,6 +23,7 @@ https://github.com/user-attachments/assets/87195efd-7479-45bd-8082-594f75e2ca79
 ## Why Ferngeist
 
 - **Leave your desk.** Your agent keeps working on your computer, and Ferngeist notifies you when it finishes or needs an answer.
+- **Or skip the computer (beta).** Run an agent in a Linux workspace on your phone, set up from inside Ferngeist without a pairing code.
 - **Review the work on your phone.** You read the agent's messages, reasoning, tool calls and code diffs in a layout sized for a small screen.
 - **Keep going on a bad connection.** Lose signal on the train and Ferngeist reconnects the session where it left off.
 - **Bring the agent you already use.** Works with any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com/), including Claude Code, Codex CLI, Gemini CLI, GitHub Copilot CLI and OpenCode ([full list](https://agentclientprotocol.com/get-started/agents)).
@@ -29,7 +32,7 @@ https://github.com/user-attachments/assets/87195efd-7479-45bd-8082-594f75e2ca79
 
 ## Get started in 3 steps
 
-You'll need the free [Ferngeist Gateway](https://github.com/arafatamim/ferngeist-acp-gateway) on your computer (Windows, macOS or Linux). It finds the agents you have installed and gives your phone one secure address to reach them.
+To use the agents on your computer, you'll need the free [Ferngeist Gateway](https://github.com/arafatamim/ferngeist-acp-gateway) there (Windows, macOS or Linux). It finds the agents you have installed and gives your phone one secure address to reach them.
 
 **1. Install the gateway**
 
@@ -99,6 +102,19 @@ Then add `ws://<your-pc-ip>:8769` in Ferngeist as the server host.
 
 More options are in the [gateway docs](https://github.com/arafatamim/ferngeist-acp-gateway).
 
+### No computer? Run an agent on your phone (beta)
+
+Ferngeist can run the gateway and your agents on the same phone, inside [Porthole](https://github.com/Ferngeist/porthole/releases), a free app that runs Linux on Android.
+
+1. Install Porthole 0.2.1 or later from its [releases page](https://github.com/Ferngeist/porthole/releases).
+2. In Ferngeist, open **Add gateway** and choose **On this device (beta)**.
+3. Tap **Set up**, then allow access in Porthole. Allow background use too, or Android may stop your agents.
+4. Pick an agent from the list and add it. For your first project, enter `/workspace` as the path.
+
+This feature is in beta, so expect reliability and performance issues. Do not use it for important projects yet.
+
+Prefer Termux or Appine? See [Run the gateway on your phone with Termux or Appine](docs/on-device-alternatives.md).
+
 ## Screenshots
 
 <img height="500" alt="Home, with one project's agents connected and working" src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" /> <img height="500" alt="Past sessions for a project" src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" /> <img height="500" alt="A file diff from the git panel" src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" /> <img height="500" alt="Claude and Codex plan usage" src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" />
@@ -114,6 +130,7 @@ More options are in the [gateway docs](https://github.com/arafatamim/ferngeist-a
 ## FAQ
 
 **Does my code leave my computer?** Ferngeist sends your prompts to the agent on your computer and shows its replies. Your agent still sends code to its model provider, as it does when you sit at your desk.
+If you run the agent on your phone, your project stays in Porthole on the phone, and the agent still sends code to its model provider.
 
 **Do I need Tailscale?** No. Tailscale is the quickest option, and any HTTPS tunnel or your own domain works too.
 
@@ -216,6 +233,7 @@ feature/serverlist/   Saved server management UI
 feature/sessionlist/  Session listing and creation
 feature/chat/         Streaming chat UI, reducers, markdown state
 gateway-client/       Ferngeist ACP Gateway HTTP client
+porthole-client/      Runs the gateway on this phone through Porthole
 gradle/               Version catalog
 ```
 

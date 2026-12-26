@@ -2,6 +2,7 @@ package com.tamimarafat.ferngeist.gateway
 
 import android.util.Log
 import com.tamimarafat.ferngeist.core.model.GatewaySource
+import com.tamimarafat.ferngeist.core.model.isLocalGatewayHost
 import com.tamimarafat.ferngeist.core.model.repository.GatewaySourceRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
@@ -32,6 +33,16 @@ suspend fun refreshGatewaySourceIfNeeded(
         )
     gatewaySourceRepository.updateGateway(updated)
     return updated
+}
+
+/**
+ * Removes a gateway that answered [GatewayCredentialExpiredException], so the user pairs it again.
+ * The gateway on this phone stays: setting it up again repairs the entry, while removing it would
+ * delete its agents and leave it running with nothing in the app to stop it.
+ */
+suspend fun GatewaySourceRepository.forgetRefusedGateway(id: String) {
+    val runsHere = getGateway(id)?.let { isLocalGatewayHost(it.host) } == true
+    if (!runsHere) deleteGateway(id)
 }
 
 /**

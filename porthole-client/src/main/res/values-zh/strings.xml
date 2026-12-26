@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="porthole_unavailable">此手机上的 Porthole 不可用。请安装或更新后重试。</string>
+    <string name="porthole_access_lost">Ferngeist 已失去对其 Porthole 工作区的访问权限。请依次选择“添加网关”和“在此设备上”重新设置。</string>
+    <string name="porthole_gateway_stopped">此手机上的网关未运行。请在“Ferngeist 网关”中打开它，然后点按“启动”。</string>
+</resources>

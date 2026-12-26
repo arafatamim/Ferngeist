@@ -14,6 +14,7 @@
 - *(chat)* Replace the session switcher count with an attention or error icon, with a brief hop and haptic when another session needs attention, fails, or finishes.
 - *(chat)* Group the session switcher by project and show each chat's agent logo and activity shape.
 - *(gateway)* Show bundled agent logos when the gateway provides no registry logo.
+- *(gateway)* Beta: run the gateway and its agents on this phone through Porthole, set up from Add gateway without a pairing code. Stop it, or start it again, from its agents screen.
 ### Fixes
 
 - *(home)* Keep the pinned section title in sync while scrolling between projects and agents.

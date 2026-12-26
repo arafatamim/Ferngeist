@@ -1,5 +1,6 @@
 package com.tamimarafat.ferngeist.acp.bridge.connection.transport
 
+import com.tamimarafat.ferngeist.acp.bridge.connection.AcpConnectionConfig
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpDiagnosticsStore
 import com.tamimarafat.ferngeist.acp.bridge.connection.ConnectivityObserver
 import com.tamimarafat.ferngeist.acp.bridge.connection.ReconnectLoop
@@ -79,5 +80,38 @@ class ReconnectLoopTest {
 
             assertEquals(listOf("open"), ran)
             assertFalse(loop.pending.value)
+        }
+
+    @Test
+    fun `the gateway on this phone reconnects while the phone is offline`() =
+        runTest {
+            var attempts = 0
+            val loop =
+                ReconnectLoop(
+                    scope = this,
+                    connectivityObserver =
+                        object : ConnectivityObserver {
+                            override val isConnected = MutableStateFlow(false)
+                        },
+                    diagnosticsStore = AcpDiagnosticsStore(),
+                    isLive = { false },
+                    currentConfig = {
+                        AcpConnectionConfig.Manual(
+                            scheme = "ws",
+                            host = "porthole.invalid:5788",
+                            preferredAuthMethodId = null,
+                            displayName = null,
+                        )
+                    },
+                    attemptOnce = { _, _ ->
+                        attempts++
+                        true
+                    },
+                )
+
+            loop.schedule {}
+            advanceUntilIdle()
+
+            assertEquals(1, attempts)
         }
 }

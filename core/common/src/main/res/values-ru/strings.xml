@@ -28,6 +28,7 @@
     <string name="common_recent_errors">Недавние ошибки</string>
     <string name="common_no_recent_errors">Нет недавних ошибок</string>
     <string name="common_connection_status_desc">Статус подключения</string>
+    <string name="common_on_this_device">На этом устройстве (бета)</string>
     <string name="common_diagnostics_this_chat">Этот чат</string>
     <string name="common_diagnostics_context">Контекст</string>
     <string name="common_diagnostics_context_value">%1$s · %2$s из %3$s</string>

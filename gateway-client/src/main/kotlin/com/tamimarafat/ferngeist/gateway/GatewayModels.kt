@@ -35,6 +35,13 @@ data class GatewayPairCompleteRequest(
     @SerialName("proofPublicKey") val proofPublicKey: String? = null,
 )
 
+/** Body of `POST /admin/v1/devices/provision`. */
+@Serializable
+data class GatewayProvisionRequest(
+    val deviceName: String,
+    val proofPublicKey: String,
+)
+
 @Serializable
 data class GatewayPairCompleteResponse(
     @SerialName("deviceId") val deviceId: String,

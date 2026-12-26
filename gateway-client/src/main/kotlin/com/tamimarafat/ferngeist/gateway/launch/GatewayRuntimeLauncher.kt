@@ -13,6 +13,7 @@ import com.tamimarafat.ferngeist.gateway.GatewayRepository
 import com.tamimarafat.ferngeist.gateway.GatewayRequestException
 import com.tamimarafat.ferngeist.gateway.GatewaySessionAttachResponse
 import com.tamimarafat.ferngeist.gateway.GatewaySessionSummary
+import com.tamimarafat.ferngeist.gateway.forgetRefusedGateway
 import com.tamimarafat.ferngeist.gateway.gatewayErrorMessage
 import com.tamimarafat.ferngeist.gateway.refreshGatewaySourceIfNeeded
 import kotlinx.coroutines.CancellationException
@@ -79,7 +80,7 @@ class GatewayRuntimeLauncher(
                 throw e
             } catch (_: GatewayCredentialExpiredException) {
                 withContext(ioDispatcher) {
-                    gatewaySourceRepository.deleteGateway(server.gatewaySource.id)
+                    gatewaySourceRepository.forgetRefusedGateway(server.gatewaySource.id)
                 }
                 return Result.failure(
                     IllegalStateException("Gateway credential expired. Please pair this gateway again."),

@@ -25,6 +25,7 @@
     <string name="common_recent_errors">সাম্প্রতিক ত্রুটি</string>
     <string name="common_no_recent_errors">সাম্প্রতিক ত্রুটি নেই</string>
     <string name="common_connection_status_desc">সংযোগের অবস্থা</string>
+    <string name="common_on_this_device">এই ডিভাইসে (বিটা)</string>
     <string name="common_diagnostics_this_chat">এই চ্যাট</string>
     <string name="common_diagnostics_context">কনটেক্সট</string>
     <string name="common_diagnostics_context_value">%1$s · %3$s এর মধ্যে %2$s</string>

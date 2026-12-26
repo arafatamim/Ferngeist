@@ -103,6 +103,13 @@ class FakeGatewayRepository : GatewayRepository {
         runtimeId: String,
     ) = TODO()
 
+    override suspend fun provisionDevice(
+        scheme: String,
+        adminHost: String,
+        adminToken: String,
+        deviceName: String,
+    ) = TODO()
+
     override suspend fun completePairing(
         scheme: String,
         host: String,

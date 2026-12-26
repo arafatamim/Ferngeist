@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="porthole_unavailable">Porthole no está disponible en este teléfono. Instálalo o actualízalo e inténtalo de nuevo.</string>
+    <string name="porthole_access_lost">Ferngeist perdió el acceso a su espacio de trabajo de Porthole. Elige Añadir puerta de enlace y luego En este dispositivo para configurarlo de nuevo.</string>
+    <string name="porthole_gateway_stopped">La puerta de enlace de este teléfono no está en ejecución. Ábrela desde Puertas de enlace de Ferngeist y toca Iniciar.</string>
+</resources>

@@ -28,6 +28,7 @@
     <string name="common_recent_errors">Recent Errors</string>
     <string name="common_no_recent_errors">No recent errors</string>
     <string name="common_connection_status_desc">Connection status</string>
+    <string name="common_on_this_device">On this device (beta)</string>
     <string name="common_diagnostics_this_chat">This chat</string>
     <string name="common_diagnostics_context">Context</string>
     <string name="common_diagnostics_context_value">%1$s · %2$s of %3$s</string>

@@ -1,5 +1,6 @@
 package com.tamimarafat.ferngeist.gateway
 
+import com.tamimarafat.ferngeist.gateway.local.LocalGatewayEngineFactory
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -8,6 +9,7 @@ import okhttp3.Interceptor
 import okhttp3.Protocol
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import javax.net.SocketFactory
 
 /** Bounds whole-call REST latency so network-backed spinners can never hang. Ktor skips it for WebSockets. */
 private const val HTTP_REQUEST_TIMEOUT_MS = 30_000L
@@ -36,9 +38,11 @@ class WebSocketUpgradeRefusedException(
  * The process's one HTTP client, for REST and WebSockets alike: one OkHttp connection pool, so
  * a WebSocket upgrade picks up the idle keep-alive connection a REST call just used instead of
  * paying a fresh TCP and TLS handshake (over a relay like Tailscale Funnel, about a second).
+ *
+ * [localSockets] reaches the gateway on this phone; without it that host simply does not resolve.
  */
-fun gatewayHttpClient(): HttpClient =
-    HttpClient(OkHttp) {
+fun gatewayHttpClient(localSockets: SocketFactory? = null): HttpClient =
+    HttpClient(if (localSockets == null) OkHttp else LocalGatewayEngineFactory(localSockets)) {
         engine {
             config {
                 // OkHttp runs every WebSocket over HTTP/1.1 and pools connections per protocol

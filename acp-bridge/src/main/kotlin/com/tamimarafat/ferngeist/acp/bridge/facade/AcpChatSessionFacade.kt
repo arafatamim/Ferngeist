@@ -45,7 +45,9 @@ import com.tamimarafat.ferngeist.core.model.SteerOutcome
 import com.tamimarafat.ferngeist.core.model.TurnActivity
 import com.tamimarafat.ferngeist.core.model.artifact.ChatArtifactReader
 import com.tamimarafat.ferngeist.core.model.chatIdFor
+import com.tamimarafat.ferngeist.core.model.isLocalGatewayHost
 import com.tamimarafat.ferngeist.gateway.GatewayCredentialExpiredException
+import com.tamimarafat.ferngeist.gateway.forgetRefusedGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -182,6 +184,9 @@ class AcpChatSessionFacade(
     // ensureConnectedAndInitialized, so loadSessionLocked reads it straight after its own call.
     private var reopenWhenOnline = false
 
+    /** The target's gateway is on this phone, so reaching it takes no network. */
+    private var targetRunsHere = false
+
     private val sessionLoadCoordinator by lazy {
         SessionLoadCoordinator(
             connectionManager = connectionManager,
@@ -266,7 +271,7 @@ class AcpChatSessionFacade(
         if (!ensureConnectedAndInitialized()) {
             // The one reopen trigger: the loop reruns this open once the device is back online.
             if (reopenWhenOnline) {
-                connectionManager.retryWhenOnline {
+                connectionManager.retryWhenOnline(needsNetwork = !targetRunsHere) {
                     scope.launch { loadSessionInternal(quiet = false) }
                     true
                 }
@@ -561,6 +566,7 @@ class AcpChatSessionFacade(
             return true
         }
         val server = repositories.launchableTargetRepository.getTarget(serverId) ?: return false
+        targetRunsHere = server is LaunchableTarget.GatewayAgent && isLocalGatewayHost(server.gatewaySource.host)
         val connected = connectForTarget(server) ?: return false
         openTimer?.mark("websocket")
         val initialized = connected && initializeSession() != null
@@ -696,7 +702,7 @@ class AcpChatSessionFacade(
                         // The stored credential is dead (expired past the gateway's grace
                         // window). Clear it and surface the pairing flow instead of failing
                         // opaquely on every reconnect.
-                        repositories.gatewaySourceRepository.deleteGateway(gatewaySource.id)
+                        repositories.gatewaySourceRepository.forgetRefusedGateway(gatewaySource.id)
                         _loadFailed.emit(
                             "Gateway credential expired for ${target.name}. Please pair this gateway again.",
                         )

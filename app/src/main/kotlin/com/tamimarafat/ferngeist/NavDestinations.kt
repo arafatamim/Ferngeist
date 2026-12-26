@@ -57,7 +57,7 @@ import com.tamimarafat.ferngeist.workspace.WorkspaceState
 import com.tamimarafat.ferngeist.workspace.projectRoute
 
 private const val SERVER_ID_ARG = "serverId"
-private const val ADD_GATEWAY_ROUTE = "add_gateway"
+internal const val ADD_GATEWAY_ROUTE = "add_gateway"
 
 /**
  * Back for the calling destination, dropped once that destination is no longer resumed. A
@@ -66,7 +66,7 @@ private const val ADD_GATEWAY_ROUTE = "add_gateway"
  * start destination empties the back stack and leaves `NavHost` drawing nothing.
  */
 @Composable
-private fun NavHostController.popIfResumed(): () -> Unit = dropUnlessResumed { popBackStack() }
+internal fun NavHostController.popIfResumed(): () -> Unit = dropUnlessResumed { popBackStack() }
 
 /** What the wide workspace's chat pane is hosted with: the connection hub and the pane's ViewModel factory. */
 internal class WorkspacePaneServices(
@@ -93,6 +93,7 @@ internal fun NavGraphBuilder.ferngeistDestinations(
     gatewaysDestination(navController)
     addServerDestination(navController)
     addGatewayDestination(navController)
+    localGatewayDestinations(navController)
     editGatewayDestination(navController)
     gatewayAgentsDestination(navController)
     addCustomAgentDestination(navController)
@@ -153,7 +154,7 @@ private fun CompactServerList(
 ) {
     ServerListScreen(
         onNavigateToAddServer = { navController.navigate("add_server") },
-        onNavigateToPairGateway = { navController.navigate(ADD_GATEWAY_ROUTE) },
+        onNavigateToPairGateway = navController::addGateway,
         onNavigateToGateways = { navController.navigate("gateways") },
         onNavigateToEditServer = { server ->
             when (server) {
@@ -216,7 +217,7 @@ private fun WorkspaceServerList(
         agentsPane = {
             ServerListScreen(
                 onNavigateToAddServer = { navController.navigate("add_server") },
-                onNavigateToPairGateway = { navController.navigate(ADD_GATEWAY_ROUTE) },
+                onNavigateToPairGateway = navController::addGateway,
                 onNavigateToGateways = { navController.navigate("gateways") },
                 onNavigateToEditServer = { server ->
                     when (server) {
@@ -277,7 +278,7 @@ private fun NavGraphBuilder.gatewaysDestination(navController: NavHostController
         val viewModel: GatewayListViewModel = hiltViewModel()
         GatewayListScreen(
             onNavigateBack = navController.popIfResumed(),
-            onPairAnother = { navController.navigate(ADD_GATEWAY_ROUTE) },
+            onPairAnother = navController::addGateway,
             onEditGateway = { gateway -> navController.navigate("edit_gateway/${gateway.id}") },
             onOpenGatewayAgents = { gatewayId -> navController.navigate("gateway_agents/$gatewayId") },
             viewModel = viewModel,

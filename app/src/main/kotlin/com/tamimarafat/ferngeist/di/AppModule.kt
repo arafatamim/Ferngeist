@@ -47,6 +47,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
 import javax.inject.Singleton
+import javax.net.SocketFactory
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -198,7 +199,7 @@ object AppModule {
     /** The one HTTP client, REST and WebSockets alike; never closed, it lives as long as the process. */
     @Provides
     @Singleton
-    fun provideHttpClient(): HttpClient = gatewayHttpClient()
+    fun provideHttpClient(localGatewaySockets: SocketFactory): HttpClient = gatewayHttpClient(localGatewaySockets)
 }
 
 private val migration1To2 =

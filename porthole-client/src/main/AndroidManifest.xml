@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="com.tamimarafat.porthole.permission.CONNECT_SERVICE" />
+
+    <!-- By package, not provider authority: Android 11 forgets <provider> queries after a reboot. -->
+    <queries>
+        <package android:name="com.tamimarafat.porthole" />
+    </queries>
+
+</manifest>
