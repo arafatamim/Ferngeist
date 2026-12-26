@@ -92,6 +92,14 @@ internal fun localGatewayBannerShows(viewModel: LocalGatewayViewModel = hiltView
     return state.offersStart
 }
 
+/** Sets the saved gateway up again; [LocalGatewayBanner] on the same screen shows how that goes. */
+@Composable
+internal fun repairLocalGateway(viewModel: LocalGatewayViewModel = hiltViewModel()): () -> Unit =
+    {
+        val existing = viewModel.state.value.existing
+        if (existing != null) viewModel.dispatch(LocalGatewayIntent.SetUp(existing.name))
+    }
+
 /** Stops the running gateway on this phone; once stopped, [LocalGatewayBanner] offers the start. */
 @Composable
 internal fun StopLocalGatewayButton(viewModel: LocalGatewayViewModel = hiltViewModel()) {

@@ -153,8 +153,11 @@ class LocalGatewayViewModel
             updateState { copy(phase = failed ?: LocalGatewayPhase.Ready, stopped = stopped && failed != null) }
         }
 
+        private suspend fun savedGateway(): GatewaySource? =
+            gatewaySourceRepository.getGateways().first().firstOrNull { isLocalGatewayHost(it.host) }
+
         private suspend fun refresh() {
-            val existing = gatewaySourceRepository.getGateways().first().firstOrNull { isLocalGatewayHost(it.host) }
+            val existing = savedGateway()
             val installed = host.isPortholeInstalled()
             // No answer says nothing about the gateway, so what was last known stands.
             val stopped = existing != null && host.isGatewayKept()?.not() ?: state.value.stopped
@@ -212,18 +215,14 @@ class LocalGatewayViewModel
             adminToken: String,
             name: String,
             existing: GatewaySource?,
-        ): LocalGatewayPhase.Failed? {
-            var saved = existing != null
+        ): LocalGatewayPhase.Failed? =
             try {
-                val failed =
-                    perform(LocalGatewayStep.START) { host.startGateway(adminToken) }
-                        ?: connect(adminToken, name, existing)
-                saved = saved || failed == null
-                return failed
+                perform(LocalGatewayStep.START) { host.startGateway(adminToken) }
+                    ?: connect(adminToken, name, existing)
             } finally {
-                if (!saved) withContext(NonCancellable) { host.stopGateway() }
+                // Asks the store: leaving can cancel the save after it went through.
+                withContext(NonCancellable) { if (savedGateway() == null) host.stopGateway() }
             }
-        }
 
         private fun showInstalling(part: GatewayInstallPart) =
             updateState { copy(phase = LocalGatewayPhase.Working(LocalGatewayStep.INSTALL, part)) }

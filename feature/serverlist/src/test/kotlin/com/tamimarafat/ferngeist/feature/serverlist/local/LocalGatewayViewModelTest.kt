@@ -19,6 +19,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -202,6 +204,17 @@ class LocalGatewayViewModelTest {
             vm.viewModelScope.cancel()
             advanceUntilIdle()
             assertEquals(false, host.kept)
+        }
+
+    @Test
+    fun `leaving a first setup right after it saved keeps the gateway running`() =
+        runTest {
+            val vm = viewModel()
+            gateways.afterAdd = { vm.viewModelScope.cancel() }
+            vm.dispatch(LocalGatewayIntent.SetUp("Phone"))
+            advanceUntilIdle()
+            assertEquals(1, gateways.saved.value.size)
+            assertEquals(true, host.kept)
         }
 
     @Test
@@ -403,12 +416,15 @@ class LocalGatewayViewModelTest {
 
         /** Rows [addGateway] overwrote; the real one deletes their agent bindings. */
         val replaced = mutableListOf<GatewaySource>()
+        var afterAdd = {}
 
         override fun getGateways(): Flow<List<GatewaySource>> = saved
 
         override suspend fun addGateway(gateway: GatewaySource) {
             replaced += saved.value.filter { it.id == gateway.id }
             saved.value = saved.value.filter { it.id != gateway.id } + gateway
+            afterAdd()
+            currentCoroutineContext().ensureActive()
         }
 
         override suspend fun updateGateway(gateway: GatewaySource) {

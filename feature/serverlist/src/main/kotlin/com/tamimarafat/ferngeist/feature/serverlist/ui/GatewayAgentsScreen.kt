@@ -70,6 +70,7 @@ import com.tamimarafat.ferngeist.feature.serverlist.R
 import com.tamimarafat.ferngeist.feature.serverlist.ui.local.LocalGatewayBanner
 import com.tamimarafat.ferngeist.feature.serverlist.ui.local.StopLocalGatewayButton
 import com.tamimarafat.ferngeist.feature.serverlist.ui.local.localGatewayBannerShows
+import com.tamimarafat.ferngeist.feature.serverlist.ui.local.repairLocalGateway
 import com.tamimarafat.ferngeist.gateway.GatewayAgent
 import com.tamimarafat.ferngeist.gateway.preferredIcon
 import com.tamimarafat.ferngeist.core.common.R as CommonR
@@ -154,7 +155,7 @@ fun GatewayAgentsScreen(
         GatewayAgentsBody(
             uiState = uiState,
             runsHere = runsHere,
-            onRetry = viewModel::refresh,
+            onRetry = if (uiState.needsRepair) repairLocalGateway() else viewModel::refresh,
             onAgentClick = { pendingAddAgent = it },
             onDeleteAgent = viewModel::requestDelete,
             modifier = Modifier.padding(padding),

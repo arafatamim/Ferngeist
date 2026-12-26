@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tamimarafat.ferngeist.core.model.GatewayAgentBinding
 import com.tamimarafat.ferngeist.core.model.GatewaySource
+import com.tamimarafat.ferngeist.core.model.isLocalGatewayHost
 import com.tamimarafat.ferngeist.core.model.repository.GatewayAgentBindingRepository
 import com.tamimarafat.ferngeist.core.model.repository.GatewaySourceRepository
 import com.tamimarafat.ferngeist.gateway.GatewayAgent
@@ -34,6 +35,8 @@ data class GatewayAgentsUiState(
     val addedAgentIds: Set<String> = emptySet(),
     val isLoading: Boolean = true,
     val loadError: String? = null,
+    /** The gateway on this phone no longer accepts the app; setting it up again fixes that. */
+    val needsRepair: Boolean = false,
 )
 
 /**
@@ -83,12 +86,7 @@ class GatewayAgentsViewModel
                     try {
                         refreshGatewaySourceIfNeeded(storedGateway, gatewayRepository, gatewaySourceRepository)
                     } catch (_: GatewayCredentialExpiredException) {
-                        gatewaySourceRepository.forgetRefusedGateway(gatewayId)
-                        _uiState.value =
-                            GatewayAgentsUiState(
-                                isLoading = false,
-                                loadError = "Gateway credential expired. Please pair this gateway again.",
-                            )
+                        showRefused(storedGateway)
                         return@launch
                     }
 
@@ -97,6 +95,7 @@ class GatewayAgentsViewModel
                         gateway = gateway,
                         isLoading = true,
                         loadError = null,
+                        needsRepair = false,
                     )
                 runCatching {
                     // Verify protocol compatibility before touching the agent API.
@@ -201,6 +200,19 @@ class GatewayAgentsViewModel
                 _events.send(resources.getString(R.string.serverlist_custom_agent_deleted, agent.displayName))
                 refresh()
             }
+        }
+
+        private suspend fun showRefused(storedGateway: GatewaySource) {
+            gatewaySourceRepository.forgetRefusedGateway(storedGateway.id)
+            // Only the gateway on this phone is still saved.
+            val kept = storedGateway.takeIf { isLocalGatewayHost(it.host) }
+            _uiState.value =
+                GatewayAgentsUiState(
+                    gateway = kept,
+                    needsRepair = kept != null,
+                    isLoading = false,
+                    loadError = "Gateway credential expired. Please pair this gateway again.",
+                )
         }
 
         /** The gateway with a live credential, or null after the failure has been reported. */
