@@ -113,6 +113,8 @@ Ferngeist can run the gateway and your agents on the same phone, inside [Porthol
 
 This feature is in beta, so expect reliability and performance issues. Do not use it for important projects yet.
 
+Prefer Termux or Appine? See [Run the gateway on your phone with Termux or Appine](docs/on-device-alternatives.md).
+
 ## Screenshots
 
 <img height="500" alt="Home, with one project's agents connected and working" src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" /> <img height="500" alt="Past sessions for a project" src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" /> <img height="500" alt="A file diff from the git panel" src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" /> <img height="500" alt="Claude and Codex plan usage" src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" />
