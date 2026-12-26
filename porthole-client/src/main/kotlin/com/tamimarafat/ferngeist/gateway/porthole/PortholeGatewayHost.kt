@@ -45,13 +45,10 @@ internal class PortholeGatewayHost(
             }
         }
 
-    override suspend fun isGatewayKept(): Boolean =
+    override suspend fun isGatewayKept(): Boolean? =
         withContext(ioDispatcher) {
-            workspace
-                .status()
-                ?.keepRunning
-                .orEmpty()
-                .isNotEmpty()
+            // A Porthole that is gone or disabled keeps nothing, so only one that is there leaves doubt.
+            workspace.status()?.keepRunning?.isNotEmpty() ?: false.takeUnless { isPortholeInstalled() }
         }
 
     override suspend fun installGateway(onPart: (GatewayInstallPart) -> Unit): LocalHostResult =

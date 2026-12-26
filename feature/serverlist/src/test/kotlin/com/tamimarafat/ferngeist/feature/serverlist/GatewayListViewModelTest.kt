@@ -32,7 +32,7 @@ class GatewayListViewModelTest {
         }
     private val gateways =
         mockk<GatewaySourceRepository>(relaxed = true) {
-            coEvery { deleteGateway(any()) } answers { removed = true }
+            coEvery { deleteGateway("gw") } answers { removed = true }
         }
 
     @Before
@@ -43,7 +43,7 @@ class GatewayListViewModelTest {
 
     private fun delete(authority: String) =
         GatewayListViewModel(gateways, host).apply {
-            deleteGateway(GatewaySource(name = "gateway", host = authority, gatewayCredential = "token"))
+            deleteGateway(GatewaySource(id = "gw", name = "gateway", host = authority, gatewayCredential = "token"))
         }
 
     @Test

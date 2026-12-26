@@ -86,9 +86,11 @@ class PortholeGatewayHostTest {
 
             porthole.enabled = true
             assertFalse(host().stopGateway())
+            assertEquals(null, host().isGatewayKept())
 
             porthole.enabled = false
             assertTrue(host().stopGateway())
+            assertEquals(false, host().isGatewayKept())
 
             every { packages.getApplicationInfo(PORTHOLE_PACKAGE, 0) } throws PackageManager.NameNotFoundException()
             assertTrue(host().stopGateway())

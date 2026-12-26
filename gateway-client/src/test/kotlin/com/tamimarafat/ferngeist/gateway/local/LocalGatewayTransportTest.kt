@@ -98,7 +98,7 @@ class LocalGatewayTransportTest {
     }
 
     @Test
-    fun `a gateway open to other devices refuses provisioning`() {
+    fun `a refused provisioning reports the gateway's status code`() {
         reply = "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n"
         serve()
         val repository = GatewayRepositoryImpl(client, Json)

@@ -18,8 +18,8 @@ interface LocalGatewayHost {
     /** Asks for the workspace; the user allows or refuses it in Porthole. */
     suspend fun requestAccess(): LocalHostResult
 
-    /** True while Porthole keeps the gateway command running, a restart backoff included. */
-    suspend fun isGatewayKept(): Boolean
+    /** True while Porthole keeps the gateway command running, a restart backoff included; null when it did not say. */
+    suspend fun isGatewayKept(): Boolean?
 
     /**
      * Installs or updates the gateway and waits for it; safe to repeat, also while one still runs.

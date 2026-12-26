@@ -53,6 +53,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -690,6 +691,34 @@ class AcpChatSessionFacadeTest {
 
             assertEquals(emptyList<String>(), failures)
             assertTrue("the open waits for the network", offline.reconnectPending.value)
+        }
+
+    @Test
+    fun `a chat on this phone's gateway is reopened while the phone is offline`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val repo = FakeGatewayRepo().apply { connectFailure = java.net.ConnectException("still starting") }
+            val target = gatewayTarget()
+            val targets =
+                FakeLaunchableTargets().apply {
+                    this.target = target.copy(gatewaySource = target.gatewaySource.copy(host = "porthole.invalid:5788"))
+                }
+            val offline =
+                AcpConnection(
+                    network = AcpNetwork(testHttpClient, ConnectivityObserverStub(initialState = false)),
+                    resumeAttachToken = { _, _ -> error("no gateway resume in this test") },
+                    scope = backgroundScope,
+                )
+            val facade =
+                newFacade(RecordingSurface(), backgroundScope, manager = offline, targets = targets, repo = repo)
+
+            backgroundScope.launch { facade.loadSession() }
+
+            awaitRealWork {
+                // Past the first backoff, which advanceUntilIdle skips in the background scope.
+                advanceTimeBy(2_000)
+                repo.connectCalls > 1
+            }
+            assertTrue("the open was not tried again", repo.connectCalls > 1)
         }
 }
 

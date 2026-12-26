@@ -236,8 +236,12 @@ class AcpConnection(
     /**
      * Retries a chat's first open that failed before any transport existed (offline at launch)
      * on the reconnect loop: [open] runs once online, after the backoff, and returns true to stop.
+     * Without [needsNetwork] it does not wait to be online.
      */
-    fun retryWhenOnline(open: suspend () -> Boolean) = transportClient.reconnect.takeOver(open)
+    fun retryWhenOnline(
+        needsNetwork: Boolean,
+        open: suspend () -> Boolean,
+    ) = transportClient.reconnect.takeOver(needsNetwork, open)
 
     /**
      * Connects the transport and runs the ACP initialize handshake.

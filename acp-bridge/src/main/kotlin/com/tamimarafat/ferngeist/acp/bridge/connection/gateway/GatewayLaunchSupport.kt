@@ -12,6 +12,7 @@ import com.tamimarafat.ferngeist.core.model.repository.LaunchableTargetRepositor
 import com.tamimarafat.ferngeist.core.model.store.AuthEnvValueStore
 import com.tamimarafat.ferngeist.gateway.GatewayCredentialExpiredException
 import com.tamimarafat.ferngeist.gateway.GatewayRepository
+import com.tamimarafat.ferngeist.gateway.forgetRefusedGateway
 import com.tamimarafat.ferngeist.gateway.launch.GatewayRuntimeLauncher
 import com.tamimarafat.ferngeist.gateway.refreshGatewaySourceIfNeeded
 import kotlinx.coroutines.CoroutineDispatcher
@@ -214,7 +215,7 @@ private suspend fun runtimeLogHint(
                 // The credential is dead — clear it so the next launch
                 // surfaces the pairing flow instead of opaque 401s.
                 withContext(ioDispatcher) {
-                    repositories.gatewaySourceRepository.deleteGateway(gateway.source.id)
+                    repositories.gatewaySourceRepository.forgetRefusedGateway(gateway.source.id)
                 }
                 throw error
             }

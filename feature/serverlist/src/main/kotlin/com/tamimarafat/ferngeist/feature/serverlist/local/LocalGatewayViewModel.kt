@@ -21,8 +21,10 @@ import com.tamimarafat.ferngeist.gateway.porthole.LocalHostFailure
 import com.tamimarafat.ferngeist.gateway.porthole.LocalHostResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.security.SecureRandom
@@ -154,7 +156,8 @@ class LocalGatewayViewModel
         private suspend fun refresh() {
             val existing = gatewaySourceRepository.getGateways().first().firstOrNull { isLocalGatewayHost(it.host) }
             val installed = host.isPortholeInstalled()
-            val stopped = existing != null && !host.isGatewayKept()
+            // No answer says nothing about the gateway, so what was last known stands.
+            val stopped = existing != null && host.isGatewayKept()?.not() ?: state.value.stopped
             updateState {
                 val idle = phase !is LocalGatewayPhase.Working && phase !is LocalGatewayPhase.Failed
                 copy(
@@ -201,8 +204,25 @@ class LocalGatewayViewModel
             // Never stored: a later setup restarts the gateway with a new token instead.
             val adminToken = newAdminToken()
             return perform(LocalGatewayStep.INSTALL) { host.installGateway(::showInstalling) }
-                ?: perform(LocalGatewayStep.START) { host.startGateway(adminToken) }
-                ?: connect(adminToken, name, existing)
+                ?: startAndConnect(adminToken, name, existing)
+        }
+
+        /** Without a saved entry the app offers no way to stop the gateway, so a first setup that ends early does. */
+        private suspend fun startAndConnect(
+            adminToken: String,
+            name: String,
+            existing: GatewaySource?,
+        ): LocalGatewayPhase.Failed? {
+            var saved = existing != null
+            try {
+                val failed =
+                    perform(LocalGatewayStep.START) { host.startGateway(adminToken) }
+                        ?: connect(adminToken, name, existing)
+                saved = saved || failed == null
+                return failed
+            } finally {
+                if (!saved) withContext(NonCancellable) { host.stopGateway() }
+            }
         }
 
         private fun showInstalling(part: GatewayInstallPart) =
@@ -238,7 +258,7 @@ class LocalGatewayViewModel
         }
 
         private suspend fun stillConnects(gateway: GatewaySource): Boolean =
-            host.isGatewayKept() &&
+            host.isGatewayKept() != false &&
                 try {
                     gatewayRepository.fetchStatus(gateway.scheme, gateway.host)
                     gatewayRepository.listGatewaySessions(gateway.scheme, gateway.host, gateway.gatewayCredential)

@@ -167,7 +167,10 @@ private fun LocalGatewayBannerCard(
                     }
                 }
             }
-            (phase as? LocalGatewayPhase.Failed)?.detail?.let { LocalGatewayFailureDetail(it) }
+            (phase as? LocalGatewayPhase.Failed)?.detail?.let {
+                // The banner cannot scroll, so a long message must not push the actions off screen.
+                LocalGatewayFailureDetail(it, maxLines = 4)
+            }
             if (phase is LocalGatewayPhase.Working) {
                 LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
             } else {

@@ -1,6 +1,7 @@
 package com.tamimarafat.ferngeist.feature.serverlist.local
 
 import android.app.PendingIntent
+import androidx.lifecycle.viewModelScope
 import app.cash.turbine.test
 import com.tamimarafat.ferngeist.core.model.GatewaySource
 import com.tamimarafat.ferngeist.core.model.repository.GatewaySourceRepository
@@ -16,11 +17,14 @@ import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -183,6 +187,21 @@ class LocalGatewayViewModelTest {
                 vm.state.value.phase,
             )
             assertTrue(gateways.saved.value.isEmpty())
+            assertEquals("no entry means no Stop in the app, so it must not keep running", false, host.kept)
+        }
+
+    @Test
+    fun `leaving a first setup before it connects stops the gateway it started`() =
+        runTest {
+            coEvery { gatewayRepository.fetchStatus(any(), any()) } coAnswers { awaitCancellation() }
+            val vm = viewModel()
+            vm.dispatch(LocalGatewayIntent.SetUp("Phone"))
+            runCurrent()
+            assertEquals(true, host.kept)
+
+            vm.viewModelScope.cancel()
+            advanceUntilIdle()
+            assertEquals(false, host.kept)
         }
 
     @Test
@@ -245,6 +264,7 @@ class LocalGatewayViewModelTest {
 
             // Stopped a second time: the first start must not leave the screen busy.
             host.adminToken = null
+            host.kept = false
             vm.dispatch(LocalGatewayIntent.Refresh)
             vm.dispatch(LocalGatewayIntent.Start)
             advanceUntilIdle()
@@ -262,7 +282,7 @@ class LocalGatewayViewModelTest {
 
             vm.dispatch(LocalGatewayIntent.Stop)
             advanceUntilIdle()
-            assertFalse(host.kept)
+            assertEquals(false, host.kept)
             assertFalse(vm.state.value.offersStop)
             assertTrue(vm.state.value.offersStart)
             assertEquals("the entry and its agents stay", listOf(savedBefore), gateways.saved.value)
@@ -280,6 +300,19 @@ class LocalGatewayViewModelTest {
             advanceUntilIdle()
             assertTrue(vm.state.value.offersStop)
             assertFalse(vm.state.value.offersStart)
+        }
+
+    @Test
+    fun `without an answer from Porthole the gateway keeps its last known state`() =
+        runTest {
+            gateways.saved.value = listOf(savedBefore)
+            host.kept = true
+            val vm = viewModel()
+            advanceUntilIdle()
+            host.kept = null
+            vm.dispatch(LocalGatewayIntent.Refresh)
+            advanceUntilIdle()
+            assertFalse("a start would end the chats running on it", vm.state.value.offersStart)
         }
 
     @Test
@@ -335,7 +368,7 @@ class LocalGatewayViewModelTest {
     /** Porthole that answers each step from its queue, then with success. */
     private class FakeHost : LocalGatewayHost {
         var installed = true
-        var kept = false
+        var kept: Boolean? = false
         var adminToken: String? = null
         val access = ArrayDeque<LocalHostResult>()
         val install = ArrayDeque<LocalHostResult>()
@@ -352,14 +385,16 @@ class LocalGatewayViewModelTest {
 
         override suspend fun startGateway(adminToken: String): LocalHostResult {
             this.adminToken = adminToken
-            return start.removeFirstOrNull() ?: LocalHostResult.Done
+            val result = start.removeFirstOrNull() ?: LocalHostResult.Done
+            if (result == LocalHostResult.Done) kept = true
+            return result
         }
 
         var ignoresStop = false
 
         override suspend fun stopGateway(): Boolean {
             if (!ignoresStop) kept = false
-            return !kept
+            return kept == false
         }
     }
 
