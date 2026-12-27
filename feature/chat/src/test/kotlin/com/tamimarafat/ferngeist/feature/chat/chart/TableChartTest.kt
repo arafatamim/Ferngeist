@@ -183,6 +183,15 @@ class TableChartTest {
         assertEquals(ChartKind.LINE, chart?.kind)
     }
 
+    @Test
+    fun readChart_lineWithAGap_isNotDrawn_butMayStartLate() {
+        val gap = read("| Day | N |", "| Mon | 10 |", "| Tue | — |", "| Wed | 30 |", "| Thu | 40 |")
+        val late = read("| Day | N |", "| Mon | — |", "| Tue | 20 |", "| Wed | 30 |", "| Thu | 40 |")
+
+        assertNull(gap)
+        assertEquals(listOf(null, 20.0, 30.0, 40.0), late?.measures?.single()?.values)
+    }
+
     private fun kindOver(
         labels: String,
         request: ChartRequest? = null,

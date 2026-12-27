@@ -66,6 +66,7 @@ import com.tamimarafat.ferngeist.core.git.syntax.SyntaxLanguageResolver
 import com.tamimarafat.ferngeist.core.git.syntax.rememberHighlightedCode
 import com.tamimarafat.ferngeist.core.git.syntax.styledCode
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ParagraphAttachments
+import com.tamimarafat.ferngeist.feature.chat.chart.ChartBlock
 import com.tamimarafat.ferngeist.feature.chat.chart.readChart
 import com.tamimarafat.ferngeist.feature.chat.chart.tableBars
 import com.tamimarafat.ferngeist.feature.chat.genui.GenUiBlock
@@ -225,13 +226,16 @@ private fun MarkdownBlock(
         is BlockNode.TableBlock -> {
             // Tables render whole: a half-revealed grid reflows every column as cells fill.
             val alpha = rememberAtomicRevealAlpha(reveal)
-            val barred = host?.fences?.isComplete(block) == true
-            TableBlock(
-                block = block,
-                styles = styles,
-                bars = remember(block, barred) { if (barred) block.readChart()?.tableBars() else null },
+            val complete = host?.fences?.isComplete(block) == true
+            val chart = remember(block, complete) { if (complete) block.readChart() else null }
+            val bars = remember(chart) { chart?.tableBars() }
+            Column(
                 modifier = modifier.graphicsLayer { this.alpha = alpha.value },
-            )
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TableBlock(block = block, styles = styles, bars = bars)
+                if (chart != null && bars == null) ChartBlock(chart)
+            }
         }
 
         // List items are rendered by their ListBlock, which owns the marker column.

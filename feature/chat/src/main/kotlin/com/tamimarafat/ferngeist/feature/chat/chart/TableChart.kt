@@ -1,5 +1,7 @@
 package com.tamimarafat.ferngeist.feature.chat.chart
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
 import com.adamglin.compose.markdown.core.model.BlockNode
 import com.tamimarafat.ferngeist.feature.chat.markdown.toAnnotatedString
 import kotlin.math.abs
@@ -21,6 +23,16 @@ internal data class Measure(
     val unit: String?,
     val values: List<Double?>,
     val texts: List<String>,
+)
+
+internal val Measure.title: String
+    get() = if (unit == null) name else "$name ($unit)"
+
+/** A measure on show, in the colour it keeps while others come and go. */
+@Immutable
+internal data class ColoredMeasure(
+    val measure: Measure,
+    val color: Color,
 )
 
 /**
@@ -148,7 +160,9 @@ private fun Measure.isDrawable(
     asked: Boolean,
 ): Boolean {
     val numbers = values.filterNotNull()
-    val fitsKind = kind == ChartKind.LINE || numbers.none { it < 0 }
+    // A line drawn across a missing value would invent one.
+    val unbroken = values.dropWhile { it == null }.dropLastWhile { it == null }.none { it == null }
+    val fitsKind = if (kind == ChartKind.LINE) unbroken else numbers.none { it < 0 }
     return fitsKind && (asked || showsShape(numbers))
 }
 

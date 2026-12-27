@@ -114,7 +114,7 @@ Columns with negative values can be drawn as a line but not as bars.
 
 ### Several measures
 
-*   Up to 4 measures share one chart when they have the same unit and the largest value of each is within 10 times of the others. Legend chips switch each one on or off, as today.
+*   Up to 4 measures share one chart when they have the same unit and the largest value of each is within 10 times of the others. Chips switch each one on or off, and the last one stays on.
 *   Otherwise the same chips pick one measure at a time, starting with the first.
 
 All limits here are provisional and change only with evidence from the validation batch.
@@ -148,8 +148,8 @@ All limits here are provisional and change only with evidence from the validatio
 ### Chart below the table
 
 *   The chart sits directly below its table, in the same block, so the two read as one item.
-*   It has a title only when a fence gives one, and that goes above the chart.
-*   The chosen measures survive scrolling away. They are saved with the table's header and label text, so they are never restored onto a different table. `ChartBlock` already does this for the legend.
+*   It has a title only when a fence gives one, and that goes above the chart. A line with one measure names it.
+*   The chosen measures survive scrolling away. They are saved with the table's header and label text, so they are never restored onto a different table.
 
 ### Both
 
@@ -158,9 +158,10 @@ All limits here are provisional and change only with evidence from the validatio
 
 ## Drawing
 
+*   A measure keeps its colour while others are switched on and off. The fourth is grey, not the theme's error colour, which would read as a failure.
 *   **Lines** use Vico as today: fixed height, tap for a marker, horizontal scroll when labels need it, no zoom.
 *   **Bars below the table** are plain Compose rows: the label above its bars, each followed by the cell's text as written. Vico's columns are vertical, which is what makes long names scroll sideways today. Rows wrap long labels and never scroll horizontally.
-*   Bars start at zero. A missing value shows a dash and no bar.
+*   Bars start at zero. A missing value shows a dash and no bar. A line may start late or end early, but a measure with a gap in the middle is not drawn as a line, which would invent a value.
 *   For screen readers, each bar row reads as its label and values. A line chart has a description, and the table above it is its full text form.
 
 ## The hint
@@ -183,7 +184,7 @@ New package `feature/chat/.../chart/`, moved out of `genui/` because it no longe
 | `ChartFence.kt` (new) | Recognises the fence, reads its info string and body |
 | `ChartBlock.kt` | The chart under a table: title, chips and saved measures |
 | `ChartBars.kt` | Horizontal bars below a table |
-| `ChartVico.kt` | Lines only |
+| `ChartLines.kt` | Lines, drawn with Vico |
 
 *   `markdown/TableLayout.kt`: makes room for the bars and places them.
 *   `markdown/MarkdownBlocks.kt`: the `TableBlock` and `FencedCodeBlock` branches call into `chart/` when `host.fences` is set.
@@ -238,5 +239,4 @@ Steps 1 to 5 land before the branch is released, so the old fence never ships.
 
 ## Open questions
 
-1.  Does Vico leave a gap at a missing value in a line, or join the neighbours? If it joins them, a line with missing values should stay a table.
-2.  Are 12 bar rows with 4 measures readable on a phone, or should grouped bars have a lower limit? Decide from the previews.
+1.  Are 12 bar rows with 4 measures readable on a phone, or should grouped bars have a lower limit? Decide from the previews.
