@@ -15,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import com.openui.compose.LocalOpenUITextStyle
 import com.openui.compose.OpenUIView
 import com.openui.lang.OpenUIError
 import com.tamimarafat.ferngeist.feature.chat.genui.replies.LocalReplyDraft
@@ -31,8 +30,8 @@ private const val GENUI_LOG_TAG = "FerngeistGenUi"
 /**
  * Renders a `openui` fence as native Composables instead of syntax-highlighted source.
  *
- * The whole fence text is passed on each chunk, so the card grows with the stream rather than
- * appearing when the fence closes (`spec/language.md` §4). A block draws whole, like a table: only
+ * The whole fence text is passed on each chunk, so a component appears once its
+ * statement parses, before the fence closes (`spec/language.md` §4). A block draws whole, like a table: only
  * its arrival fades, never a prefix of it. A fence the turn ended without closing is final too, so a
  * truncated reply reports what it could not draw instead of claiming to build forever.
  */
@@ -59,9 +58,6 @@ internal fun GenUiBlock(
     CompositionLocalProvider(
         LocalReplyDraft provides onReply,
         LocalGenUiFileOpener provides onOpenFile,
-        // Scalars inside `children` take the body style, as they did when the tree was drawn here.
-        LocalOpenUITextStyle provides
-            MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
     ) {
         Column(
             modifier =
@@ -76,7 +72,7 @@ internal fun GenUiBlock(
                 modifier = Modifier.fillMaxWidth(),
                 onError = { errors = it },
             )
-            // An error means a component, a Card child or an optional prop was dropped; the rest draws.
+            // An error means a component or an optional prop was dropped; the rest draws.
             val reasons = errors.filter { it.severity == null }.map { it.code.wire }.distinct()
             if (finished && reasons.isNotEmpty()) GenUiHint(reasons.joinToString(", "))
         }

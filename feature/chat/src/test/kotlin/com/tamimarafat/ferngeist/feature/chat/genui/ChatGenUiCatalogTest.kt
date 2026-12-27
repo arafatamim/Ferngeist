@@ -13,20 +13,13 @@ class ChatGenUiCatalogTest {
 
     @Test
     fun `the catalogue declares the components in prompt order`() {
-        assertEquals(listOf("Card", "Text", "ArchMap", "SuggestedReplies"), library.componentNames)
+        assertEquals(listOf("ArchMap", "SuggestedReplies"), library.componentNames)
     }
 
     @Test
     fun `every component keeps its positional prop order`() {
-        assertEquals(listOf("title", "children"), checkNotNull(library.component("Card")).props)
-        assertEquals(listOf("text", "variant"), checkNotNull(library.component("Text")).props)
         assertEquals(listOf("title", "nodes", "edges"), checkNotNull(library.component("ArchMap")).props)
         assertEquals(listOf("options"), checkNotNull(library.component("SuggestedReplies")).props)
-    }
-
-    @Test
-    fun `the fallback entry is the card`() {
-        assertEquals("Card", library.root)
     }
 
     @Test

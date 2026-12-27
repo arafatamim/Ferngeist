@@ -65,39 +65,18 @@ class GenUiBlockFinishTest {
     }
 
     @Test
-    fun cardWrappedMap_drawsThroughTheChildrenSlot() {
-        compose.setContent {
-            MaterialTheme {
-                ProvideMarkdownTheme(documentMarkdownTypography()) {
-                    GenUiBlock(source = CARD_MAP, closed = true, reveal = null, streaming = false)
-                }
-            }
-        }
-
-        compose.onNodeWithText("first").assertExists()
-    }
-
-    @Test
     fun fenceOverTheByteCap_drawsNothing() {
         // Multi-byte characters: under the cap in characters, over it in bytes.
-        val source = CARD_MAP.replace("Modules", "é".repeat(MAX_GENUI_SOURCE_BYTES / 2))
-        compose.setContent {
-            MaterialTheme {
-                ProvideMarkdownTheme(documentMarkdownTypography()) {
-                    GenUiBlock(source = source, closed = true, reveal = null, streaming = false)
-                }
-            }
-        }
+        render("$MAP\npad = \"${"é".repeat(MAX_GENUI_SOURCE_BYTES / 2)}\"")
 
-        compose.onAllNodesWithText("first").assertCountEquals(0)
+        compose.onAllNodesWithText("feature/chat").assertCountEquals(0)
     }
 
     @Test
-    fun cardWithOneMalformedMap_stillDrawsTheValidMap() {
-        render(MIXED_CARD)
+    fun mapWithOneMalformedNode_drawsNothing() {
+        render(MALFORMED_MAP)
 
-        compose.onAllNodesWithText("bad").assertCountEquals(0)
-        compose.onNodeWithText("good").assertExists()
+        compose.onAllNodesWithText("good").assertCountEquals(0)
     }
 
     @Test
@@ -164,13 +143,12 @@ class GenUiBlockFinishTest {
     }
 
     private companion object {
-        /** The turn died after `Card(`, so no closing delimiter can make this a drawable card. */
-        const val TRUNCATED = "root = Card("
+        /** The turn died after `ArchMap(`, so no closing delimiter can make this a drawable map. */
+        const val TRUNCATED = "root = ArchMap("
 
-        const val MIXED_CARD =
-            "root = Card(\"Mixed\", [" +
-                "ArchMap(\"Bad\", [{id: \"a\", label: \"bad\", note: 3}]), " +
-                "ArchMap(\"Good\", [{id: \"a\", label: \"good\", note: \"why\"}])])"
+        const val MALFORMED_MAP =
+            "root = ArchMap(\"Mixed\", [{id: \"a\", label: \"good\", note: \"why\"}, " +
+                "{id: \"b\", label: \"bad\", note: 3}])"
 
         const val MAP =
             "root = ArchMap(\"Checkout change\", [" +
@@ -185,9 +163,6 @@ class GenUiBlockFinishTest {
         const val CHUNK_MAP =
             "```openui\nroot = ArchMap(\"L\", [{id: \"a\", label: \"first\", note: \"why\"}, " +
                 "{id: \"b\", label: \"second\", note: \"why\"}])"
-
-        const val CARD_MAP =
-            "root = Card(\"Modules\", [ArchMap(\"Checkout\", [{id: \"a\", label: \"first\", note: \"why\"}])])"
 
         fun documentOf(text: String) =
             MarkdownRenderedDocument(

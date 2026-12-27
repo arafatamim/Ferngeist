@@ -1,25 +1,12 @@
 package com.tamimarafat.ferngeist.feature.chat.genui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.openui.annotations.OpenUIComponent
-import com.openui.compose.OpenUIChildren
 import com.openui.lang.OpenUIValue
 import com.tamimarafat.ferngeist.feature.chat.genui.map.ArchMapBlock
 import com.tamimarafat.ferngeist.feature.chat.genui.replies.ReplyChips
-import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownTheme
-import androidx.compose.material3.Text as MaterialText
 
 /*
  * The components a `openui` fence may draw. Function names are the OpenUI wire names; parameters in
@@ -31,58 +18,6 @@ import androidx.compose.material3.Text as MaterialText
  * The hint taught the agent this exact catalogue before the switch, so the names and prop order are
  * a wire contract: renaming one breaks every transcript that used it.
  */
-
-/** A titled container. */
-@OpenUIComponent
-@Composable
-internal fun Card(
-    title: String,
-    children: OpenUIChildren,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .background(
-                    color = MarkdownTheme.colors.surfaceMuted.copy(alpha = 0.55f),
-                    shape = RoundedCornerShape(14.dp),
-                ).border(
-                    width = 1.dp,
-                    color = MarkdownTheme.colors.borderMuted.copy(alpha = 0.75f),
-                    shape = RoundedCornerShape(14.dp),
-                ).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        MaterialText(
-            text = title,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        children()
-    }
-}
-
-/** A run of text. */
-@OpenUIComponent
-@Composable
-internal fun Text(
-    text: String,
-    modifier: Modifier = Modifier,
-    variant: String? = null,
-) {
-    MaterialText(
-        text = text,
-        modifier = modifier,
-        style =
-            if (variant == "heading") {
-                MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-            } else {
-                MaterialTheme.typography.bodyLarge
-            },
-        color = MaterialTheme.colorScheme.onSurface,
-    )
-}
 
 /** An architecture map of modules and the relations between them. */
 @OpenUIComponent

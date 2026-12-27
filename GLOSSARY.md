@@ -6,7 +6,7 @@
 Unless called a **Chart fence**, an `openui` fenced block in assistant text; the interpreter validates it against the **Catalogue**, whose components draw the result. Only the chat transcript draws it; a file preview or tool call's details show it as a code block.
 
 **Catalogue**:
-`ChatGenUiLibrary`, the list of components generated from the `@OpenUIComponent` declarations in `GenUiComponents.kt`: the components and props the interpreter validates a **Fence** against. Every declared component can be a fence's entry. A component draws whole or not at all: nested lists reach the app's parsers as raw values because the generated decoder silently drops malformed items, and the parser refuses the component; a valid sibling in the same `Card` still draws.
+`ChatGenUiLibrary`, the list of components generated from the `@OpenUIComponent` declarations in `GenUiComponents.kt`: the components and props the interpreter validates a **Fence** against. Every declared component can be a fence's entry. A component draws whole or not at all: nested lists reach the app's parsers as raw values because the generated decoder silently drops malformed items, and the parser refuses the component.
 
 **Architecture map**:
 The Ferngeist-owned OpenUI component with `title`, `nodes` and `edges`; `ArchMapData` owns its limits and path check, `ArchMapLayout` turns node ids into deterministic layers, and a tap opens the node's why and, when a path survives, its code through `LocalGenUiFileOpener`. A refusal logs `archmap_invalid: <reason>` under `FerngeistArchMap`.

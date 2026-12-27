@@ -103,7 +103,7 @@ class MarkdownRevealTest {
 
     @Test
     fun `a genui fence costs one step because the renderer draws a tree, not the source`() {
-        val blocks = parse("```openui\nroot = Card(\"Orders\")\n```\n")
+        val blocks = parse("```openui\nroot = SuggestedReplies([\"Orders\"])\n```\n")
 
         assertEquals(1, blocks.sumOf { it.revealLength() })
     }

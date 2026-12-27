@@ -39,7 +39,7 @@ graph is a later version with its own design, not a hidden extra in this one.
 4.  Cut every field not needed for the stated job: no `kind`, `changed`, group/layer field,
     coordinates, URLs or arbitrary evidence. Layers are computed, not authored.
 5.  The map is one component call, so it draws whole, like a chart, and only when the whole
-    call parses. It is not a `Card` child in the hint, and invalid or over-limit input draws
+    call parses. Invalid or over-limit input draws
     nothing; the message text still stands.
 6.  Limits are enforced by `ArchMapData`, the same split as `ChartData`: the catalogue
     checks top-level prop kinds, the Kotlin parser enforces everything nested
@@ -163,7 +163,7 @@ props in this order; `ChatGenUiLibrary` lists its generated handle:
 `nodes` and `edges` arrive as raw `List<OpenUIValue>`, so the parser sees every malformed
 item instead of the generated decoder silently dropping it; the nested required keys and
 lengths are `ArchMapData`'s job, exactly as `ChartData` owns the chart's series rules. The
-parser refuses the map; a valid sibling in the same `Card` still draws.
+parser refuses the map.
 
 Direction: `from` → `to` means "from calls/depends on to"; the renderer shows
 `→ target (label)` under the source chip. A map with no edges is legal (one touched module
@@ -272,7 +272,7 @@ log once, draw nothing on failure, otherwise draw.
     `GenUiBlock.kt:41-47`). The chart adds none of its own; the map does not either.
 *   Streaming: `ArchMap` is one statement, so `root` appears only when the whole call parses;
     before that `GenUiBlock` shows "Building a view..." (`GenUiBlock.kt:49-53`). There is no
-    partial node reveal. That matches the chart's arrival, not `Card`'s child-by-child growth.
+    partial node reveal. The map arrives whole.
 
 ### 5. Tap, sheet and opening a file
 
@@ -324,7 +324,7 @@ with something else, the note carries one clause; the reply text carries the res
 *   The interpreter's catalogue sees `nodes` and `edges` as arrays of raw values
     (`List<OpenUIValue>`); the nested object shape is `ArchMapData`'s, because the generated
     decoder would silently drop a malformed object from a typed list instead of rejecting
-    the map. The parser refuses the map; a valid sibling in the same `Card` still draws.
+    the map. The parser refuses the map.
 *   Konsist: `features.dependsOn(model, common, git, gateway, acp)` allows this
     (`ArchitectureTest.kt:15-28`); no new module, no layer raise.
 *   `feature/chat`'s flat pile is untouched: the change lands in `genui/map/`. The renderer

@@ -11,11 +11,10 @@ An agent ends a reply with an `openui` fence holding one `SuggestedReplies`:
 root = SuggestedReplies(["Show the diff", "Run the tests"])
 ```
 
-It may also sit inside a `Card`. The catalogue is `ChatGenUiLibrary`, which lists the
+The catalogue is `ChatGenUiLibrary`, which lists the
 components declared in `GenUiComponents.kt`; `options` is the only prop. It arrives
 as a raw `List<OpenUIValue>` because the generated decoder would silently drop malformed items,
-so `parseReplies` in `ReplyData` sees every item and refuses the component; a valid sibling in
-the same `Card` still draws.
+so `parseReplies` in `ReplyData` sees every item and refuses the component.
 
 Chips draw only when this fence is the last block of the turn's final message: the message's last
 display block, in the closing reply of the turn. A fence followed by more text, another segment
@@ -28,8 +27,7 @@ the one handed the turn's segments), `AssistantMessageContent` combines that wit
 last display block, and `fencePlacement` adds the last block of that run and whether the message
 still grows. The result is one `FencePlacement` on `MarkdownHost.fences`; Markdown rendering
 carries it unread to the fence, which gets the reply callback only if it is that block.
-`ReplyChips` itself stays placement-blind. A `SuggestedReplies` nested in a `Card` inherits the
-fence's placement: a final `Card` draws its chips, a non-final one draws nothing.
+`ReplyChips` itself stays placement-blind.
 
 ## Limits
 
