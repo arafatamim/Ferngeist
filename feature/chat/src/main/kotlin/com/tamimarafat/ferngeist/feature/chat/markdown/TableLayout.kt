@@ -10,6 +10,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.adamglin.compose.markdown.core.model.TableAlignment
+import com.tamimarafat.ferngeist.feature.chat.chart.TableBars
+import kotlin.math.roundToInt
 
 // Vendored: SubcomposeLayout measure/place arithmetic, kept close to upstream so it stays diffable.
 
@@ -20,6 +22,9 @@ import com.adamglin.compose.markdown.core.model.TableAlignment
  *
  * A table that fits fills [availableWidth] exactly, as it always has. [minColumnWidth] is the floor
  * a column may be squeezed to; when the columns cannot hold it, the table overflows instead.
+ *
+ * [bars] adds a [bar] beside each number of one column, stretched to its share of the space there.
+ * Columns then shrink further before the table overflows.
  */
 @Composable
 internal fun TableLayout(
@@ -29,7 +34,9 @@ internal fun TableLayout(
     availableWidth: Dp,
     minColumnWidth: Dp,
     divider: @Composable () -> Unit,
+    bar: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    bars: TableBars? = null,
     columnSpacing: Dp = 8.dp,
     rowSpacing: Dp = 6.dp,
     cell: @Composable (rowIndex: Int, columnIndex: Int, alignment: TableAlignment) -> Unit,
@@ -44,18 +51,22 @@ internal fun TableLayout(
             }
         val preferredCells = measurePreferredCells(rowCount, columnCount, resolvedAlignments, cell)
         val preferredWidths = IntArray(columnCount) { columnIndex -> maxWidthOfColumn(preferredCells, columnIndex) }
-        val metrics = tableMetrics(preferredWidths, availableWidth, minColumnWidth, totalColumnSpacing)
+        val metrics =
+            if (bars == null) {
+                tableMetrics(preferredWidths, availableWidth, minColumnWidth, totalColumnSpacing)
+            } else {
+                barredMetrics(bars, preferredWidths, availableWidth, minColumnWidth, totalColumnSpacing)
+            }
         val cells = measureTableCells(preferredCells, metrics.columnWidths, resolvedAlignments, cell)
         val layoutWidth = metrics.tableWidth.coerceIn(constraints.minWidth, constraints.maxWidth)
         val headerDivider = measureHeaderDivider(rowCount, divider, layoutWidth)
-        val rowHeights = IntArray(rowCount) { rowIndex -> maxHeightOfRow(cells, rowIndex) }
         val table =
             MeasuredTable(
                 cells = cells,
                 columnWidths = metrics.columnWidths,
-                rowHeights = rowHeights,
                 alignments = resolvedAlignments,
                 headerDivider = headerDivider,
+                bars = bars?.let { measureBars(it, preferredWidths, metrics, bar) },
                 spacing = TableSpacing(column = columnSpacingPx, row = rowSpacingPx),
             )
         val layoutHeight = tableHeight(table)
@@ -63,7 +74,7 @@ internal fun TableLayout(
             width = layoutWidth,
             height = layoutHeight.coerceIn(constraints.minHeight, constraints.maxHeight),
         ) {
-            placeTable(table)
+            placeTable(table, barGap.roundToPx())
         }
     }
 }
@@ -72,10 +83,19 @@ internal fun TableLayout(
 private class MeasuredTable(
     val cells: Array<Array<Placeable>>,
     val columnWidths: IntArray,
-    val rowHeights: IntArray,
     val alignments: Array<TableAlignment>,
     val headerDivider: Placeable?,
+    val bars: MeasuredBars?,
     val spacing: TableSpacing,
+) {
+    val rowHeights = IntArray(cells.size) { rowIndex -> maxHeightOfRow(cells, rowIndex) }
+}
+
+/** One column's bars by table row, drawn after a number that ends at [numberWidth]. */
+private class MeasuredBars(
+    val column: Int,
+    val numberWidth: Int,
+    val byRow: Map<Int, Placeable>,
 )
 
 /** Column widths plus the table's own width, which can exceed the space available for it. */
@@ -110,6 +130,48 @@ private fun Density.tableMetrics(
         )
     return TableMetrics(columnWidths, maxOf(availablePx, columnWidths.sum() + totalColumnSpacing))
 }
+
+/** The widths the table takes without bars, plus room for a [bars] column's bars after its numbers. */
+private fun Density.barredMetrics(
+    bars: TableBars,
+    preferredWidths: IntArray,
+    availableWidth: Dp,
+    minColumnWidth: Dp,
+    totalColumnSpacing: Int,
+): TableMetrics {
+    val floor = minColumnWidth * BARRED_COLUMN_SHARE
+    val numbers = tableMetrics(preferredWidths, availableWidth - barRoom, floor, totalColumnSpacing)
+    val widths = numbers.columnWidths.copyOf().also { it[bars.column] += barRoom.roundToPx() }
+    return TableMetrics(widths, numbers.tableWidth + barRoom.roundToPx())
+}
+
+private fun SubcomposeMeasureScope.measureBars(
+    bars: TableBars,
+    preferredWidths: IntArray,
+    metrics: TableMetrics,
+    bar: @Composable () -> Unit,
+): MeasuredBars {
+    val columnWidth = metrics.columnWidths[bars.column]
+    val numberWidth = minOf(preferredWidths[bars.column], columnWidth - barRoom.roundToPx())
+    val longest = columnWidth - numberWidth - barGap.roundToPx()
+    val byRow =
+        bars.fractions.entries.associate { (bodyRow, fraction) ->
+            // The header is the table's first row.
+            val row = bodyRow + 1
+            val width = (longest * fraction).roundToInt().coerceAtLeast(1)
+            row to subcompose("bar_$row", bar).first().measure(Constraints.fixed(width, barHeight.roundToPx()))
+        }
+    return MeasuredBars(bars.column, numberWidth, byRow)
+}
+
+private val barGap = 8.dp
+
+/** The least a bar column adds to its numbers: the gap and the longest bar. */
+private val barRoom = barGap + 64.dp
+private val barHeight = 10.dp
+
+/** How far a column may shrink below its usual floor to make room for bars. */
+private const val BARRED_COLUMN_SHARE = 0.7f
 
 /** Gaps between columns and between rows, in pixels. */
 private class TableSpacing(
@@ -191,7 +253,10 @@ private fun tableHeight(table: MeasuredTable): Int {
     return layoutHeight
 }
 
-private fun Placeable.PlacementScope.placeTable(table: MeasuredTable) {
+private fun Placeable.PlacementScope.placeTable(
+    table: MeasuredTable,
+    barGapPx: Int,
+) {
     val columnOffsets = IntArray(table.columnWidths.size)
     var x = 0
     for (columnIndex in columnOffsets.indices) {
@@ -203,16 +268,23 @@ private fun Placeable.PlacementScope.placeTable(table: MeasuredTable) {
     for (rowIndex in table.rowHeights.indices) {
         for (columnIndex in table.columnWidths.indices) {
             val placeable = table.cells[rowIndex][columnIndex]
+            val bars = table.bars?.takeIf { it.column == columnIndex }
             placeable.placeRelative(
                 x =
                     columnOffsets[columnIndex] +
                         tableCellHorizontalOffset(
-                            alignment = table.alignments[columnIndex],
-                            columnWidth = table.columnWidths[columnIndex],
+                            alignment = if (bars == null) table.alignments[columnIndex] else TableAlignment.Right,
+                            columnWidth = bars?.numberWidth ?: table.columnWidths[columnIndex],
                             childWidth = placeable.width,
                         ),
                 y = y,
             )
+            bars?.byRow?.get(rowIndex)?.let { bar ->
+                bar.placeRelative(
+                    x = columnOffsets[columnIndex] + bars.numberWidth + barGapPx,
+                    y = y + (placeable.height - bar.height) / 2,
+                )
+            }
         }
         y += table.rowHeights[rowIndex]
         if (rowIndex == 0 && table.headerDivider != null) {

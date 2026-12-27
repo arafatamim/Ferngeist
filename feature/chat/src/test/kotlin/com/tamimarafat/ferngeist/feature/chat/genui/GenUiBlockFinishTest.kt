@@ -47,7 +47,7 @@ class GenUiBlockFinishTest {
             quote = null,
             reply = null,
             chips = null,
-            fences = FencePlacement(growing = true, replyFence = null),
+            fences = FencePlacement(growing = true, replyFence = null, openFrom = 0),
         )
 
     @Test

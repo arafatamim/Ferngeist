@@ -66,6 +66,8 @@ import com.tamimarafat.ferngeist.core.git.syntax.SyntaxLanguageResolver
 import com.tamimarafat.ferngeist.core.git.syntax.rememberHighlightedCode
 import com.tamimarafat.ferngeist.core.git.syntax.styledCode
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ParagraphAttachments
+import com.tamimarafat.ferngeist.feature.chat.chart.readChart
+import com.tamimarafat.ferngeist.feature.chat.chart.tableBars
 import com.tamimarafat.ferngeist.feature.chat.genui.GenUiBlock
 import com.tamimarafat.ferngeist.feature.chat.genui.isGenUiFence
 import com.tamimarafat.ferngeist.feature.chat.markdown.image.MarkdownImage
@@ -223,9 +225,11 @@ private fun MarkdownBlock(
         is BlockNode.TableBlock -> {
             // Tables render whole: a half-revealed grid reflows every column as cells fill.
             val alpha = rememberAtomicRevealAlpha(reveal)
+            val barred = host?.fences?.isComplete(block) == true
             TableBlock(
                 block = block,
                 styles = styles,
+                bars = remember(block, barred) { if (barred) block.readChart()?.tableBars() else null },
                 modifier = modifier.graphicsLayer { this.alpha = alpha.value },
             )
         }

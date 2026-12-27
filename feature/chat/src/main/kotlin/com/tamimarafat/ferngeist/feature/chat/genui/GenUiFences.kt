@@ -20,19 +20,33 @@ internal fun isOversizeFence(source: String): Boolean =
 /**
  * How the `openui` fences of one prose run draw; without one, a fence is source. [growing] is true
  * while the message still streams, so an unterminated fence is not final yet. [replyFence] is the
- * one block that may offer suggested replies.
+ * one block that may offer suggested replies. [openFrom] is where the block still being written
+ * starts, or null once the message is finished.
  */
 internal data class FencePlacement(
     val growing: Boolean,
     val replyFence: BlockId?,
-)
+    val openFrom: Int?,
+) {
+    /** Whether [table] has all its rows. */
+    fun isComplete(table: BlockNode.TableBlock): Boolean = openFrom == null || table.range.start < openFrom
+}
 
 /** Suggested replies only end a finished reply, so its last top-level block alone may offer them. */
 internal fun fencePlacement(
     blocks: List<BlockNode>,
     growing: Boolean,
     endsReply: Boolean,
-) = FencePlacement(growing, blocks.lastOrNull()?.id.takeIf { endsReply && !growing })
+) = FencePlacement(
+    growing = growing,
+    replyFence = blocks.lastOrNull()?.id.takeIf { endsReply && !growing },
+    openFrom =
+        blocks
+            .lastOrNull()
+            ?.range
+            ?.start
+            .takeIf { growing },
+)
 
 /**
  * A genui fence is the one block that costs a step rather than its source length: the renderer

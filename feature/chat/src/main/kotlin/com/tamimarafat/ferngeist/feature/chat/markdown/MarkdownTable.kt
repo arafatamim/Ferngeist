@@ -7,14 +7,17 @@
 
 package com.tamimarafat.ferngeist.feature.chat.markdown
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -26,12 +29,14 @@ import androidx.compose.ui.unit.dp
 import com.adamglin.compose.markdown.core.model.BlockNode
 import com.adamglin.compose.markdown.core.model.TableAlignment
 import com.tamimarafat.ferngeist.core.common.ui.edgeFadeMask
+import com.tamimarafat.ferngeist.feature.chat.chart.TableBars
 
 @Composable
 internal fun TableBlock(
     block: BlockNode.TableBlock,
     styles: MarkdownBlockStyles,
     modifier: Modifier = Modifier,
+    bars: TableBars? = null,
 ) {
     val rows = remember(block) { listOf(block.header) + block.rows }
     val columnCount = block.header.cells.size
@@ -77,6 +82,7 @@ internal fun TableBlock(
             alignments = block.alignments,
             availableWidth = (maxWidth - framePadding * 2).coerceAtLeast(0.dp),
             minColumnWidth = minColumnWidth,
+            bars = bars,
             modifier =
                 Modifier
                     .edgeFadeMask(scrollState = scrollState, orientation = Orientation.Horizontal)
@@ -89,6 +95,7 @@ internal fun TableBlock(
             divider = {
                 MarkdownDivider(color = borderColor)
             },
+            bar = { Box(Modifier.background(MaterialTheme.colorScheme.primary, RoundedCornerShape(3.dp))) },
         ) { rowIndex, columnIndex, alignment ->
             val model = cellModels[rowIndex][columnIndex]
             val baseStyle = if (rowIndex == 0) headerStyle else bodyStyle
