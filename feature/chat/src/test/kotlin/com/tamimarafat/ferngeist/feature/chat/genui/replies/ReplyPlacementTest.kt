@@ -114,6 +114,13 @@ class ReplyPlacementTest {
     }
 
     @Test
+    fun withoutAComposer_drawsNothing() {
+        render(FINAL_REPLY, host = host.copy(reply = null))
+
+        compose.onAllNodesWithText("Show the diff").assertCountEquals(0)
+    }
+
+    @Test
     fun toolCallDetails_showTheFenceAsSource() {
         compose.setContent {
             MaterialTheme {
@@ -121,7 +128,7 @@ class ReplyPlacementTest {
             }
         }
 
-        compose.onNodeWithText("SuggestedReplies", substring = true).assertExists()
+        compose.onNodeWithText("- Show the diff", substring = true).assertExists()
     }
 
     @Test
@@ -132,12 +139,13 @@ class ReplyPlacementTest {
             }
         }
 
-        compose.onNodeWithText("SuggestedReplies", substring = true).assertExists()
+        compose.onNodeWithText("- Show the diff", substring = true).assertExists()
     }
 
     private fun render(
         text: String,
         streaming: Boolean = false,
+        host: MarkdownHost = this.host,
     ) {
         val document = documentOf(text)
         val fences = fencePlacement(document.blocks, growing = streaming, endsReply = true)
@@ -210,30 +218,30 @@ class ReplyPlacementTest {
         const val FINAL_REPLY =
             """Done.
 
-```openui
-root = SuggestedReplies(["Show the diff"])
+```replies
+- Show the diff
 ```
 """
 
         const val TRAILING_TEXT_REPLY =
             """Done.
 
-```openui
-root = SuggestedReplies(["Show the diff"])
+```replies
+- Show the diff
 ```
 
 One more thought.
 """
 
         const val TWO_FENCES_REPLY =
-            """```openui
-root = SuggestedReplies(["First option"])
+            """```replies
+- First option
 ```
 
 Between them.
 
-```openui
-root = SuggestedReplies(["Last option"])
+```replies
+- Last option
 ```
 """
 

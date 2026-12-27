@@ -23,7 +23,7 @@ class ChartFenceTest {
     @Test
     fun otherFences_areNotChartFences() {
         assertTrue(fence("chart", TABLE).isChartFence)
-        listOf("", "charts", "chart.js", "kotlin", "openui").forEach { assertFalse(it, fence(it, TABLE).isChartFence) }
+        listOf("", "charts", "chart.js", "kotlin", "replies").forEach { assertFalse(it, fence(it, TABLE).isChartFence) }
     }
 
     @Test

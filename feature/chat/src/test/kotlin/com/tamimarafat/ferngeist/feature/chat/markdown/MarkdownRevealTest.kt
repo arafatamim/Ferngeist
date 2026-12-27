@@ -3,7 +3,7 @@ package com.tamimarafat.ferngeist.feature.chat.markdown
 import com.adamglin.compose.markdown.core.api.MarkdownEngine
 import com.adamglin.compose.markdown.core.dialect.MarkdownDialect
 import com.adamglin.compose.markdown.core.model.BlockNode
-import com.tamimarafat.ferngeist.feature.chat.genui.isGenUiFence
+import com.tamimarafat.ferngeist.feature.chat.genui.replies.isRepliesFence
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -102,8 +102,8 @@ class MarkdownRevealTest {
     }
 
     @Test
-    fun `a genui fence costs one step because the renderer draws a tree, not the source`() {
-        val blocks = parse("```openui\nroot = SuggestedReplies([\"Orders\"])\n```\n")
+    fun `a replies fence costs one step because its chips are drawn whole`() {
+        val blocks = parse("```replies\n- Show the diff\n```\n")
 
         assertEquals(1, blocks.sumOf { it.revealLength() })
     }
@@ -123,18 +123,16 @@ class MarkdownRevealTest {
     }
 
     @Test
-    fun `both openui fence tags are recognised in any case and a normal fence is not`() {
+    fun `a replies fence is recognised in any case and other fences are not`() {
         val fences =
             parse(
-                "```openui\nCard(\"a\")\n```\n\n" +
-                    "```OPENUI\nCard(\"b\")\n```\n\n" +
-                    "```openui-lang\nCard(\"c\")\n```\n\n" +
-                    "```  OpenUI-Lang  \nCard(\"d\")\n```\n\n" +
+                "```replies\n- a\n```\n\n" +
+                    "```  Replies  \n- b\n```\n\n" +
+                    "```reply\n- c\n```\n\n" +
                     "```kotlin\nval a = 1\n```\n",
             ).filterIsInstance<BlockNode.FencedCodeBlock>()
-        assertEquals(5, fences.size)
-        assertTrue("both tags, in any case and with padding", fences.dropLast(1).all { it.isGenUiFence })
-        assertFalse("a normal code fence stays markdown", fences.last().isGenUiFence)
+
+        assertEquals(listOf(true, true, false, false), fences.map { it.isRepliesFence })
     }
 
     @Test

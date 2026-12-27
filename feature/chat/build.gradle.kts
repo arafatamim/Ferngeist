@@ -4,7 +4,6 @@ plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.openui)
     alias(libs.plugins.hilt)
     alias(libs.plugins.kotlin.serialization)
 }

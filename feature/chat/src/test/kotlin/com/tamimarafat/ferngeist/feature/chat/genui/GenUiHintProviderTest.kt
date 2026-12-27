@@ -1,6 +1,13 @@
 package com.tamimarafat.ferngeist.feature.chat.genui
 
+import com.adamglin.compose.markdown.core.model.BlockNode
 import com.tamimarafat.ferngeist.core.model.SessionHint
+import com.tamimarafat.ferngeist.feature.chat.IncrementalMarkdown
+import com.tamimarafat.ferngeist.feature.chat.chart.isChartFence
+import com.tamimarafat.ferngeist.feature.chat.chart.readChartFence
+import com.tamimarafat.ferngeist.feature.chat.genui.replies.ReplyParse
+import com.tamimarafat.ferngeist.feature.chat.genui.replies.isRepliesFence
+import com.tamimarafat.ferngeist.feature.chat.genui.replies.parseReplies
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,6 +21,19 @@ class GenUiHintProviderTest {
         assertTrue(hint.isNotBlank())
         assertEquals("", SessionHint.strip(SessionHint.wrap(hint)))
         assertEquals("hello", SessionHint.strip("${SessionHint.wrap(hint)}\nhello"))
+    }
+
+    /** An example the app cannot draw would teach every agent a fence that shows nothing. */
+    @Test
+    fun the_example_fences_are_ones_the_app_draws() {
+        val fences =
+            IncrementalMarkdown()
+                .apply { update(GenUiHintProvider().hint) }
+                .document.blocks
+                .filterIsInstance<BlockNode.FencedCodeBlock>()
+
+        assertTrue(fences.single { it.isChartFence }.readChartFence() != null)
+        assertTrue(parseReplies(fences.single { it.isRepliesFence }.literal) is ReplyParse.Valid)
     }
 
     @Test
@@ -40,7 +60,6 @@ class GenUiHintProviderTest {
             listOf(
                 "MAX_REPLY_OPTIONS",
                 "MAX_REPLY_CHARS",
-                "MAX_GENUI_SOURCE_KB",
             )
     }
 }

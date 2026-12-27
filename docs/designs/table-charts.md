@@ -16,7 +16,7 @@ Agents already answer number questions with markdown tables. Ferngeist reads tho
 | A plain markdown table | The table, with bars or a chart when the reader is confident |
 | A `chart` fence around a table | The same, with the kind and title the agent chose |
 
-Both draw natively in Compose, in the chat transcript only. The OpenUI `Chart` component, its parser and its hint section are removed. OpenUI stays for what markdown cannot express, such as suggested replies.
+Both draw natively in Compose, in the chat transcript only. The OpenUI `Chart` component, its parser and its hint section are removed. Suggested replies have since moved to a plain fence too (`suggested-replies.md`), so OpenUI is gone from the app.
 
 ## Why change
 
@@ -134,7 +134,7 @@ All limits here are provisional and change only with evidence from the validatio
 *   The body is parsed with the transcript's own markdown dialect.
 *   If the body is exactly one table, the table is drawn under the title, with its bars or chart when it can be charted. Otherwise it stays a code block, which also covers other tools' `chart` fences.
 *   While the fence is still streaming, its table grows as a normal table, and nothing is drawn before the table's first two lines have arrived. The chart appears when the fence closes. If the turn ends without closing it, the rows that arrived are used.
-*   Outside the transcript it is a code block, the same as `openui` fences.
+*   Outside the transcript it is a code block, the same as `replies` fences.
 
 ## Placement
 
@@ -187,7 +187,7 @@ New package `feature/chat/.../chart/`, moved out of `genui/` because it no longe
 
 *   `markdown/TableLayout.kt`: makes room for the bars and places them.
 *   `markdown/MarkdownBlocks.kt`: the `TableBlock` and `FencedCodeBlock` branches call into `chart/` when `host.fences` is set.
-*   `genui/GenUiFences.kt`: `FencePlacement` gains the open block's position; `revealCost` treats a `chart` fence like an `openui` one.
+*   `genui/FencePlacement.kt`: `FencePlacement` gains the open block's position; `revealCost` treats a `chart` fence like a `replies` one.
 *   **Deleted:** the OpenUI `Chart` declaration and its catalogue entry, `parseChart` and its failure reasons, `ChartPlot`'s label matching (labels are now shared), the Values sheet, and strings nothing uses any more, in every locale.
 *   `GLOSSARY.md`: redefine **Chart**, and add **Chart fence**.
 

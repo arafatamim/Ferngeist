@@ -31,7 +31,6 @@ class GenUiHintProvider
                 mapOf(
                     "MAX_REPLY_OPTIONS" to MAX_REPLY_OPTIONS,
                     "MAX_REPLY_CHARS" to MAX_REPLY_CHARS,
-                    "MAX_GENUI_SOURCE_KB" to MAX_GENUI_SOURCE_BYTES / 1024,
                 )
         }
     }

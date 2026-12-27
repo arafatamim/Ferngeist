@@ -67,8 +67,8 @@ import com.tamimarafat.ferngeist.core.git.syntax.rememberHighlightedCode
 import com.tamimarafat.ferngeist.core.git.syntax.styledCode
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ParagraphAttachments
 import com.tamimarafat.ferngeist.feature.chat.chart.isChartFence
-import com.tamimarafat.ferngeist.feature.chat.genui.GenUiBlock
-import com.tamimarafat.ferngeist.feature.chat.genui.isGenUiFence
+import com.tamimarafat.ferngeist.feature.chat.genui.replies.ReplyChips
+import com.tamimarafat.ferngeist.feature.chat.genui.replies.isRepliesFence
 import com.tamimarafat.ferngeist.feature.chat.markdown.image.MarkdownImage
 import com.tamimarafat.ferngeist.feature.chat.selection.QuoteSelectionContainer
 
@@ -185,17 +185,15 @@ private fun MarkdownBlock(
             )
 
         is BlockNode.FencedCodeBlock -> {
-            // Components belong to the transcript's prose; anywhere else the fence is source.
+            // Chips and charts belong to the transcript's prose; anywhere else the fence is source.
             val fences = host?.fences
-            if (fences != null && block.isGenUiFence) {
-                GenUiBlock(
-                    source = block.literal,
-                    closed = block.isClosed,
-                    reveal = reveal,
-                    streaming = fences.growing,
-                    onReply = host.reply.takeIf { block.id == fences.replyFence },
-                    modifier = modifier,
-                )
+            if (fences != null && block.isRepliesFence) {
+                // Anywhere but the end of a finished reply, or without a composer, it draws nothing.
+                val onReply = host.reply.takeIf { block.id == fences.replyFence }
+                if (onReply != null) {
+                    val alpha = rememberAtomicRevealAlpha(reveal)
+                    ReplyChips(block.literal, onReply, modifier.graphicsLayer { this.alpha = alpha.value })
+                }
             } else if (fences != null && block.isChartFence) {
                 ChartFenceBlock(block, styles, growing = fences.growing, modifier = modifier, reveal = reveal)
             } else {

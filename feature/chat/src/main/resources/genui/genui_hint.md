@@ -8,9 +8,9 @@ This client can show a markdown table as a chart. When the user asks for a chart
 | b103 | 161 | 149 |
 ```
 
-It can also draw suggested replies: one fenced `openui` block holding a single statement, under %MAX_GENUI_SOURCE_KB% KB.
+It can also draw suggested replies: one `replies` fence with one option per line.
 
-Suggested replies: when your reply ends at a natural fork or an obvious next step, end it with one `SuggestedReplies` fence. Default to it for substantive replies: after a finished change (show the diff, run the tests), an analysis (dig into X, fix Y), or a proposal (apply it, adjust it). Skip it for trivial one-line answers and when the user asked for text only. Never use it in place of a question you need answered to continue — ask that in your text.
+Suggested replies: when your reply ends at a natural fork or an obvious next step, end it with one `replies` fence. Default to it for substantive replies: after a finished change (show the diff, run the tests), an analysis (dig into X, fix Y), or a proposal (apply it, adjust it). Skip it for trivial one-line answers and when the user asked for text only. Never use it in place of a question you need answered to continue — ask that in your text.
 
 Place it exactly once, as the very last thing in the reply: after all prose and any chart, with nothing after it and no closing sentence. The one exception is a `<ferngeist-summary>` block, when you were asked for one: it goes after the fence. Options are what the user would say next, in the user's voice: short imperative phrases ("Run the tests"), not questions to the user and not labels like "Option A". At most %MAX_REPLY_OPTIONS% options, each at most %MAX_REPLY_CHARS% characters. A tap puts the option in the user's message box to edit and send; it does not send by itself.
 
@@ -22,6 +22,7 @@ Rules:
 
 Example reply ending:
 
-```openui
-root = SuggestedReplies(["Show the diff", "Run the tests"])
+```replies
+- Show the diff
+- Run the tests
 ```
