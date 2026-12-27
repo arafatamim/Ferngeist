@@ -1,7 +1,7 @@
 # Proactive inline charts
 
 *   **Author:** Tamim Arafat
-*   **Status:** Superseded in part by `table-charts.md` (proposed): charts move from the OpenUI `Chart` component to markdown tables. The session hint design still applies.
+*   **Status:** Superseded in part by `table-charts.md`: charts moved from the OpenUI `Chart` component to markdown tables. The session hint design still applies.
 *   **Date:** 2026-12-03
 
 --------------------------------------------------------------------------------

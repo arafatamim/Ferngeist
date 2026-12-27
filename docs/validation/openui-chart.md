@@ -1,5 +1,9 @@
 # OpenUI chart: Stage 0 validation
 
+> **Historical.** The OpenUI `Chart` component and `ChartTranscriptScoreTest` measured here were removed
+> before release. Charts now come from markdown tables and the `chart` fence; see the Validation
+> section of `docs/designs/table-charts.md`. The prompt set can still be reused.
+
 Measures whether agents write a `Chart` fence when told the component exists, and compares that with
 charts derived from markdown tables they already write. Design: `docs/designs/proactive-inline-charts.md`
 (Stage 0 protocol). The gate is advisory: the numbers are reference lines and the author decides.

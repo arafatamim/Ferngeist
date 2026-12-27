@@ -2,6 +2,7 @@ package com.tamimarafat.ferngeist.feature.chat.genui
 
 import com.adamglin.compose.markdown.core.model.BlockId
 import com.adamglin.compose.markdown.core.model.BlockNode
+import com.tamimarafat.ferngeist.feature.chat.chart.isChartFence
 
 /** The fence tags the spec uses: `openui` in its fixtures, `openui-lang` in `language.md`. */
 private val genUiFences = setOf("openui", "openui-lang")
@@ -18,7 +19,7 @@ internal fun isOversizeFence(source: String): Boolean =
     source.length > MAX_GENUI_SOURCE_BYTES || source.encodeToByteArray().size > MAX_GENUI_SOURCE_BYTES
 
 /**
- * How the `openui` fences of one prose run draw; without one, a fence is source. [growing] is true
+ * How the `openui` and `chart` fences of one prose run draw; without one, a fence is source. [growing] is true
  * while the message still streams, so an unterminated fence is not final yet. [replyFence] is the
  * one block that may offer suggested replies. [openFrom] is where the block still being written
  * starts, or null once the message is finished.
@@ -49,8 +50,8 @@ internal fun fencePlacement(
 )
 
 /**
- * A genui fence is the one block that costs a step rather than its source length: the renderer
- * draws a component tree, not the characters, so counting the source would walk the cursor over
- * text nothing draws and delay whatever follows it. Every other fence reveals its literal source.
+ * A genui or chart fence costs a step rather than its source length: it is drawn whole, not
+ * character by character, so counting the source would walk the cursor over text nothing draws and
+ * delay whatever follows it. Every other fence reveals its literal source.
  */
-internal fun BlockNode.FencedCodeBlock.revealCost(): Int = if (isGenUiFence) 1 else literal.length
+internal fun BlockNode.FencedCodeBlock.revealCost(): Int = if (isGenUiFence || isChartFence) 1 else literal.length

@@ -87,7 +87,7 @@ ignore them, the component is decoration and should be cut.
 ## Scoring
 
 The opt-in scorer (`ArchMapTranscriptScoreTest`) is Stage 3 work and is not shipped with Stages
-1-2. When it lands it will follow `ChartTranscriptScoreTest`:
+1-2. When it lands it will work like `TableChartReportTest`:
 
 ```bash
 ./gradlew :feature:chat:testDebugUnitTest --tests '*ArchMapTranscriptScoreTest' -Dmap.transcripts=<dir>

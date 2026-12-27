@@ -176,6 +176,29 @@ private const val BUILDS = """
 | b105 | 159 | 138 |
 """
 
+private const val FENCED_LINE = """
+```chart line "p95 latency by build"
+| Build | p95 (ms) |
+|---|---:|
+| b101 | 182 |
+| b102 | 175 |
+| b103 | 161 |
+| b104 | 168 |
+```
+"""
+
+private const val FENCED_BARS = """
+```chart bar "Five largest Kotlin files in feature/chat"
+| File | Lines |
+| - | - |
+| ChatComposer.kt | 1076 |
+| MessageBubble.kt | 939 |
+| ChatViewModelOfflineQueueTest.kt | 876 |
+| ChatViewModel.kt | 835 |
+| SessionSwitcherSheet.kt | 783 |
+```
+"""
+
 @Composable
 private fun PreviewReply(markdown: String) {
     val blocks = remember(markdown) { IncrementalMarkdown().apply { update(markdown) }.document.blocks }
@@ -213,3 +236,11 @@ internal fun LinesPreview() = PreviewReply(BUILDS)
 @Preview(widthDp = 380, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 internal fun LinesDarkPreview() = PreviewReply(BUILDS)
+
+@Preview(widthDp = 380)
+@Composable
+internal fun FencedLinePreview() = PreviewReply(FENCED_LINE)
+
+@Preview(widthDp = 380)
+@Composable
+internal fun FencedBarsPreview() = PreviewReply(FENCED_BARS)

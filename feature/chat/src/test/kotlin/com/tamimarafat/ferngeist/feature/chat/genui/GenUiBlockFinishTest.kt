@@ -8,7 +8,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -31,7 +30,7 @@ import org.robolectric.annotation.GraphicsMode
  * A fence whose closing delimiter never arrives is still final once the turn ends: it must report
  * what it could not draw, never claim to be building forever. While the message streams, it stays
  * open even with no reveal (a reopened reply keeps its settled run). A malformed value drops its
- * own chart or reply block, and a map node's file opens through the fence's callback.
+ * own map or reply block, and a map node's file opens through the fence's callback.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w360dp-h800dp")
@@ -66,22 +65,22 @@ class GenUiBlockFinishTest {
     }
 
     @Test
-    fun cardWrappedChart_drawsThroughTheChildrenSlot() {
+    fun cardWrappedMap_drawsThroughTheChildrenSlot() {
         compose.setContent {
             MaterialTheme {
                 ProvideMarkdownTheme(documentMarkdownTypography()) {
-                    GenUiBlock(source = CARD_CHART, closed = true, reveal = null, streaming = false)
+                    GenUiBlock(source = CARD_MAP, closed = true, reveal = null, streaming = false)
                 }
             }
         }
 
-        compose.onAllNodesWithContentDescription("Hide main series").assertCountEquals(1)
+        compose.onNodeWithText("first").assertExists()
     }
 
     @Test
     fun fenceOverTheByteCap_drawsNothing() {
         // Multi-byte characters: under the cap in characters, over it in bytes.
-        val source = CARD_CHART.replace("Benchmark runs", "é".repeat(MAX_GENUI_SOURCE_BYTES / 2))
+        val source = CARD_MAP.replace("Modules", "é".repeat(MAX_GENUI_SOURCE_BYTES / 2))
         compose.setContent {
             MaterialTheme {
                 ProvideMarkdownTheme(documentMarkdownTypography()) {
@@ -90,22 +89,15 @@ class GenUiBlockFinishTest {
             }
         }
 
-        compose.onAllNodesWithContentDescription("Hide main series").assertCountEquals(0)
+        compose.onAllNodesWithText("first").assertCountEquals(0)
     }
 
     @Test
-    fun chartWithAStringPoint_drawsNothing() {
-        render(MALFORMED_CHART)
-
-        compose.onAllNodesWithContentDescription("Hide a series").assertCountEquals(0)
-    }
-
-    @Test
-    fun cardWithOneMalformedChart_stillDrawsTheValidChart() {
+    fun cardWithOneMalformedMap_stillDrawsTheValidMap() {
         render(MIXED_CARD)
 
-        compose.onAllNodesWithContentDescription("Hide bad series").assertCountEquals(0)
-        compose.onAllNodesWithContentDescription("Hide good series").assertCountEquals(1)
+        compose.onAllNodesWithText("bad").assertCountEquals(0)
+        compose.onNodeWithText("good").assertExists()
     }
 
     @Test
@@ -144,10 +136,10 @@ class GenUiBlockFinishTest {
 
         compose.onAllNodesWithText("parse-failed").assertCountEquals(0)
 
-        compose.runOnIdle { text = CHUNK_CHART }
+        compose.runOnIdle { text = CHUNK_MAP }
 
-        compose.onAllNodesWithContentDescription("Hide a series").assertCountEquals(1)
-        compose.onAllNodesWithContentDescription("Hide b series").assertCountEquals(1)
+        compose.onNodeWithText("first").assertExists()
+        compose.onNodeWithText("second").assertExists()
     }
 
     private fun render(
@@ -175,15 +167,10 @@ class GenUiBlockFinishTest {
         /** The turn died after `Card(`, so no closing delimiter can make this a drawable card. */
         const val TRUNCATED = "root = Card("
 
-        const val MALFORMED_CHART =
-            "root = Chart(\"line\", \"Latency\", [{name: \"a\", points: [" +
-                "{label: \"Mon\", value: 1}, {label: \"Tue\", value: \"2\"}, {label: \"Wed\", value: 3}]}])"
-
         const val MIXED_CARD =
             "root = Card(\"Mixed\", [" +
-                "Chart(\"line\", \"Bad\", [{name: \"bad\", points: [" +
-                "{label: \"Mon\", value: 1}, {label: \"Tue\", value: \"2\"}]}]), " +
-                "Chart(\"line\", \"Good\", [{name: \"good\", points: [{label: \"Mon\", value: 1}]}])])"
+                "ArchMap(\"Bad\", [{id: \"a\", label: \"bad\", note: 3}]), " +
+                "ArchMap(\"Good\", [{id: \"a\", label: \"good\", note: \"why\"}])])"
 
         const val MAP =
             "root = ArchMap(\"Checkout change\", [" +
@@ -193,15 +180,14 @@ class GenUiBlockFinishTest {
 
         const val REPLIES_WITH_NUMBER = """root = SuggestedReplies(["Show the diff", 3])"""
 
-        const val CHUNK_NO_ROOT = "```openui\nroot = Chart(\"line\""
-        const val CHUNK_STILL_NO_ROOT = "```openui\nroot = Chart(\"line\", \"L\""
-        const val CHUNK_CHART =
-            "```openui\nroot = Chart(\"line\", \"L\", [{name: \"a\", points: [{label: \"M\", value: 1}]}, " +
-                "{name: \"b\", points: [{label: \"M\", value: 2}]}])"
+        const val CHUNK_NO_ROOT = "```openui\nroot = ArchMap("
+        const val CHUNK_STILL_NO_ROOT = "```openui\nroot = ArchMap(\"L\""
+        const val CHUNK_MAP =
+            "```openui\nroot = ArchMap(\"L\", [{id: \"a\", label: \"first\", note: \"why\"}, " +
+                "{id: \"b\", label: \"second\", note: \"why\"}])"
 
-        const val CARD_CHART =
-            "root = Card(\"Benchmark runs\", [Chart(\"bar\", \"Throughput\", " +
-                "[{name: \"main\", points: [{label: \"b101\", value: 1}]}], \"req/s\")])"
+        const val CARD_MAP =
+            "root = Card(\"Modules\", [ArchMap(\"Checkout\", [{id: \"a\", label: \"first\", note: \"why\"}])])"
 
         fun documentOf(text: String) =
             MarkdownRenderedDocument(

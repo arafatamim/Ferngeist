@@ -37,7 +37,6 @@ import com.patrykandpatrick.vico.compose.common.ProvideVicoTheme
 import com.patrykandpatrick.vico.compose.common.component.rememberShapeComponent
 import com.patrykandpatrick.vico.compose.common.component.rememberTextComponent
 import com.patrykandpatrick.vico.compose.m3.common.rememberM3VicoTheme
-import com.tamimarafat.ferngeist.feature.chat.genui.formatNumber
 
 /** Fixed plot height: the transcript allocates this once per chart, however many lines it has. */
 private val chartHeight = 220.dp
@@ -109,6 +108,12 @@ internal fun ChartLines(
 }
 
 private val numberFormatter = CartesianValueFormatter { _, value, _ -> value.formatNumber() }
+
+/** `1200.0` reads as a count, not a measurement; anything with a fraction keeps it. */
+private fun Double.formatNumber(): String {
+    val whole = toLong().toDouble() == this
+    return if (whole) toLong().toString() else toString()
+}
 
 private fun labelFormatter(labels: List<String>): CartesianValueFormatter =
     CartesianValueFormatter { _, value, _ ->

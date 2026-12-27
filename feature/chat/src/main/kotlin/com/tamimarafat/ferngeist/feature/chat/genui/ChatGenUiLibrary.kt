@@ -18,7 +18,6 @@ internal object ChatGenUiLibrary {
                 listOf(
                     CardComponent,
                     TextComponent,
-                    ChartComponent,
                     ArchMapComponent,
                     SuggestedRepliesComponent,
                 ),

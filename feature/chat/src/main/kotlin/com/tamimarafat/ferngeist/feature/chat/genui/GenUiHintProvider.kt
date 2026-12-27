@@ -1,8 +1,6 @@
 package com.tamimarafat.ferngeist.feature.chat.genui
 
 import com.tamimarafat.ferngeist.core.model.SessionHintProvider
-import com.tamimarafat.ferngeist.feature.chat.genui.chart.MAX_CHART_POINTS
-import com.tamimarafat.ferngeist.feature.chat.genui.chart.MAX_CHART_SERIES
 import com.tamimarafat.ferngeist.feature.chat.genui.map.MAX_MAP_EDGES
 import com.tamimarafat.ferngeist.feature.chat.genui.map.MAX_MAP_EDGE_LABEL_CHARS
 import com.tamimarafat.ferngeist.feature.chat.genui.map.MAX_MAP_ID_CHARS
@@ -39,8 +37,6 @@ class GenUiHintProvider
 
             val LIMITS =
                 mapOf(
-                    "MAX_CHART_SERIES" to MAX_CHART_SERIES,
-                    "MAX_CHART_POINTS" to MAX_CHART_POINTS,
                     "MAX_REPLY_OPTIONS" to MAX_REPLY_OPTIONS,
                     "MAX_REPLY_CHARS" to MAX_REPLY_CHARS,
                     "MAX_MAP_NODES" to MAX_MAP_NODES,

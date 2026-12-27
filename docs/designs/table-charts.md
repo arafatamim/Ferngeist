@@ -1,7 +1,7 @@
 # Charts from tables
 
 *   **Author:** Tamim Arafat
-*   **Status:** Proposed
+*   **Status:** Implemented; the maintainer's device check is still open
 *   **Date:** 2026-12-27
 *   **Replaces:** the `Chart` component in `proactive-inline-charts.md`. The session hint and suggested replies stay as designed.
 
@@ -133,8 +133,8 @@ All limits here are provisional and change only with evidence from the validatio
 
 *   The info string is `chart`, then an optional `line` or `bar`, then an optional title in double quotes. An unknown kind is ignored and the reader picks one.
 *   The body is parsed with the transcript's own markdown dialect.
-*   If the body is exactly one table, the table is drawn, with the chart below it when it can be charted. Otherwise it stays a code block, which also covers other tools' `chart` fences.
-*   While the fence is still streaming, its table grows as a normal table. The chart appears below it when the fence closes. If the turn ends without closing it, the rows that arrived are used.
+*   If the body is exactly one table, the table is drawn under the title, with its bars or chart when it can be charted. Otherwise it stays a code block, which also covers other tools' `chart` fences.
+*   While the fence is still streaming, its table grows as a normal table, and nothing is drawn before the table's first two lines have arrived. The chart appears when the fence closes. If the turn ends without closing it, the rows that arrived are used.
 *   Outside the transcript it is a code block, the same as `openui` fences.
 
 ## Placement
@@ -148,7 +148,7 @@ All limits here are provisional and change only with evidence from the validatio
 ### Chart below the table
 
 *   The chart sits directly below its table, in the same block, so the two read as one item.
-*   It has a title only when a fence gives one, and that goes above the chart. A line with one measure names it.
+*   A line or bars with one measure name it. A fence's title goes above the table, so it is in the same place whether the bars are inside the table or below it.
 *   The chosen measures survive scrolling away. They are saved with the table's header and label text, so they are never restored onto a different table.
 
 ### Both
@@ -166,9 +166,9 @@ All limits here are provisional and change only with evidence from the validatio
 
 ## The hint
 
-The chart section of `genui_hint.md` becomes roughly this, and the rules that mention charts are adjusted to match:
+The chart section of `genui_hint.md` is this, and the rules that mention charts are adjusted to match. It ships as it was tested (see Validation):
 
-> This client can show a markdown table as a chart. When the user asks for a chart, or the shape of the numbers is the point, put the table in a `chart` fence instead of writing it as a plain table; the client shows both, so do not repeat it. Use a short label in the first column, plain numbers in the others, and put the unit in the header.
+> This client can show a markdown table as a chart. When the user asks for a chart, or the shape of the numbers is the point, put the table in a `chart` fence instead of writing it as a plain table; the client shows both, so do not repeat it. After `chart`, write `line` or `bar` and a title in double quotes. Use a short label in the first column, plain numbers in the others, and put the unit in the header.
 
 One example follows it. The hint no longer needs the chart limits. A plain table needs no hint at all.
 
@@ -182,7 +182,7 @@ New package `feature/chat/.../chart/`, moved out of `genui/` because it no longe
 | `LabelSpacing.kt` | Decides whether labels are even steps |
 | `TableChart.kt` | `readChart`: columns, rows, kind, grouping, the `ChartData` it returns, and `tableBars` for bars inside the table |
 | `ChartFence.kt` (new) | Recognises the fence, reads its info string and body |
-| `ChartBlock.kt` | The chart under a table: title, chips and saved measures |
+| `ChartBlock.kt` | The chart under a table: chips and saved measures |
 | `ChartBars.kt` | Horizontal bars below a table |
 | `ChartLines.kt` | Lines, drawn with Vico |
 
@@ -216,6 +216,20 @@ No change to ACP, the gateway, the database or the saved chat format.
 | Useful tables that were refused | Reported, with the reason |
 | `chart` fence used when the prompt asks for a chart | At least 80% |
 | `chart` fence used on single-value and text-only prompts | 0 |
+
+### Fence results
+
+On 2026-12-27, 45 sessions of OpenCode with `opencode-go/hy4-flash`, five prompts per row run three times each, in a checkout from before any chart work:
+
+| Case | Runs | Used the fence |
+| - | - | - |
+| Asked for a chart, with the hint | 15 | 15, all valid, all accepted by `readChart`, with correct numbers |
+| Ordinary and text-only questions, with the hint | 15 | 0 |
+| Asked for a chart, no hint | 15 | 0. 10 saved an image file, 8 drew text bars, 11 wrote a table |
+
+Both targets are met for this one model. Claude and Codex have not been run.
+
+### Method
 
 Run the first three on existing local transcripts, which costs no model calls, then on a small new batch from Claude, Codex and OpenCode without the hint. The last two need a batch with the hint. Keep transcripts outside `/tmp`; the earlier batch was lost there.
 

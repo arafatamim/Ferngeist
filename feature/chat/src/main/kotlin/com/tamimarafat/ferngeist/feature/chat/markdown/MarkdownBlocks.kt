@@ -66,9 +66,7 @@ import com.tamimarafat.ferngeist.core.git.syntax.SyntaxLanguageResolver
 import com.tamimarafat.ferngeist.core.git.syntax.rememberHighlightedCode
 import com.tamimarafat.ferngeist.core.git.syntax.styledCode
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ParagraphAttachments
-import com.tamimarafat.ferngeist.feature.chat.chart.ChartBlock
-import com.tamimarafat.ferngeist.feature.chat.chart.readChart
-import com.tamimarafat.ferngeist.feature.chat.chart.tableBars
+import com.tamimarafat.ferngeist.feature.chat.chart.isChartFence
 import com.tamimarafat.ferngeist.feature.chat.genui.GenUiBlock
 import com.tamimarafat.ferngeist.feature.chat.genui.isGenUiFence
 import com.tamimarafat.ferngeist.feature.chat.markdown.image.MarkdownImage
@@ -199,6 +197,8 @@ private fun MarkdownBlock(
                     onOpenFile = host.artifacts?.openFile,
                     modifier = modifier,
                 )
+            } else if (fences != null && block.isChartFence) {
+                ChartFenceBlock(block, styles, growing = fences.growing, modifier = modifier, reveal = reveal)
             } else {
                 CodeBlock(
                     literal = block.literal,
@@ -226,16 +226,12 @@ private fun MarkdownBlock(
         is BlockNode.TableBlock -> {
             // Tables render whole: a half-revealed grid reflows every column as cells fill.
             val alpha = rememberAtomicRevealAlpha(reveal)
-            val complete = host?.fences?.isComplete(block) == true
-            val chart = remember(block, complete) { if (complete) block.readChart() else null }
-            val bars = remember(chart) { chart?.tableBars() }
-            Column(
+            ChartedTable(
+                table = block,
+                styles = styles,
+                complete = host?.fences?.isComplete(block) == true,
                 modifier = modifier.graphicsLayer { this.alpha = alpha.value },
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                TableBlock(block = block, styles = styles, bars = bars)
-                if (chart != null && bars == null) ChartBlock(chart)
-            }
+            )
         }
 
         // List items are rendered by their ListBlock, which owns the marker column.
@@ -413,7 +409,7 @@ private fun QuoteBlock(
 }
 
 @Composable
-private fun CodeBlock(
+internal fun CodeBlock(
     literal: String,
     languageHint: String?,
     infoString: String?,

@@ -1,12 +1,14 @@
-This client can draw three interactive components inline with your reply: a chart, an architecture map, and suggested replies. Each is one fenced `openui` block holding a single statement, under %MAX_GENUI_SOURCE_KB% KB.
+This client can show a markdown table as a chart. When the user asks for a chart, or the shape of the numbers is the point, put the table in a `chart` fence instead of writing it as a plain table; the client shows both, so do not repeat it. After `chart`, write `line` or `bar` and a title in double quotes. Use a short label in the first column, plain numbers in the others, and put the unit in the header.
 
-When a chart conveys the answer better than text (comparing three or more numbers, or a trend over time), add a chart fence whose entry is `root = Chart(...)`, optionally wrapped in `root = Card(title, [...])`:
-
-```openui
-root = Chart("line", "p95 latency by build", [{name: "main", points: [{label: "b101", value: 182}, {label: "b102", value: 175}, {label: "b103", value: 161}]}], "ms")
+```chart line "p95 latency by build"
+| Build | main (ms) | branch (ms) |
+| - | - | - |
+| b101 | 182 | 171 |
+| b102 | 175 | 160 |
+| b103 | 161 | 149 |
 ```
 
-`Chart(kind, title, series, unit)`: kind is "line" or "bar"; series is a list of `{name, points}`; each point is `{label, value}` with a string label and a plain number value; unit is optional. At most %MAX_CHART_SERIES% series and %MAX_CHART_POINTS% points per series. All series should use the same point labels in the same order.
+It can also draw two interactive components inline with your reply: an architecture map and suggested replies. Each is one fenced `openui` block holding a single statement, under %MAX_GENUI_SOURCE_KB% KB.
 
 Architecture map: when the answer explains which modules a change touches or how they relate, add one fence whose entry is `root = ArchMap(title, nodes, edges)`. A node is `{id, label, note, path}`: `id` is a short key edges use, `label` names it, `note` says why it matters, and `path` is an optional repo-relative file you have seen. An edge is `{from, to, label}` using node ids. Use only paths you have seen, and state the key relations in the text too. Not for a trivial one-file answer or a text-only request.
 
@@ -22,7 +24,7 @@ Place it exactly once, as the very last thing in the reply: after all prose and 
 
 Rules:
 - Chart only data you have verified, and say in the text which values are estimates.
-- Your text must stand on its own: state the key numbers in the text as well, because the chart may not be shown.
+- Your text must stand on its own: state the key points in the text as well.
 - Prefer plain text for simple answers, a single value, or when the user asks for text only.
 - Never use a chart for choices, approvals, or file diffs; use the normal flow for those.
 

@@ -550,7 +550,7 @@ the outline reads poorly, consider the drawn version as its own design. If the m
 users ignore them, the component is decoration and should be cut.
 
 Scoring tool: `ArchMapTranscriptScoreTest`, same shape and command pattern as
-`ChartTranscriptScoreTest`:
+`TableChartReportTest`:
 `./gradlew :feature:chat:testDebugUnitTest --tests '*ArchMapTranscriptScoreTest' -Dmap.transcripts=<dir>`.
 It uses the app's markdown routing, interpreter and `ArchMapData`; path existence is checked
 against the checkout the transcripts came from; a hand-made sample lives under

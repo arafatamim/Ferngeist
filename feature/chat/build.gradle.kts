@@ -38,7 +38,7 @@ android {
         unitTests {
             isReturnDefaultValues = true
             isIncludeAndroidResources = true
-            // Opt-in Stage 0 scoring (ChartTranscriptScoreTest): the test JVM does not see Gradle's -D
+            // Opt-in review of saved replies (TableChartReportTest): the test JVM does not see Gradle's -D
             // flags, and the transcripts are an input so a new run is not skipped as up to date.
             providers.systemProperty("chart.transcripts").orNull?.let { transcripts ->
                 all { test ->

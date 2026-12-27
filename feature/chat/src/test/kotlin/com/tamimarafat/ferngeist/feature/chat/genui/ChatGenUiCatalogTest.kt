@@ -1,7 +1,6 @@
 package com.tamimarafat.ferngeist.feature.chat.genui
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -14,38 +13,28 @@ class ChatGenUiCatalogTest {
 
     @Test
     fun `the catalogue declares the components in prompt order`() {
-        assertEquals(listOf("Card", "Text", "Chart", "ArchMap", "SuggestedReplies"), library.componentNames)
+        assertEquals(listOf("Card", "Text", "ArchMap", "SuggestedReplies"), library.componentNames)
     }
 
     @Test
     fun `every component keeps its positional prop order`() {
         assertEquals(listOf("title", "children"), checkNotNull(library.component("Card")).props)
         assertEquals(listOf("text", "variant"), checkNotNull(library.component("Text")).props)
-        assertEquals(listOf("kind", "title", "series", "unit"), checkNotNull(library.component("Chart")).props)
         assertEquals(listOf("title", "nodes", "edges"), checkNotNull(library.component("ArchMap")).props)
         assertEquals(listOf("options"), checkNotNull(library.component("SuggestedReplies")).props)
     }
 
     @Test
-    fun `the fallback entry is the card the hint wraps charts in`() {
+    fun `the fallback entry is the card`() {
         assertEquals("Card", library.root)
-    }
-
-    @Test
-    fun `the chart kinds keep the wire values the hint teaches`() {
-        val spec = library.specJson
-
-        assertTrue("the spec must offer line", "\"line\"" in spec)
-        assertTrue("the spec must offer bar", "\"bar\"" in spec)
     }
 
     @Test
     fun `the hint names every component it teaches`() {
         val hint = GenUiHintProvider().hint
 
-        listOf("Card", "Chart", "ArchMap", "SuggestedReplies").forEach { name ->
+        listOf("ArchMap", "SuggestedReplies").forEach { name ->
             assertTrue("the hint does not name $name", "$name(" in hint)
         }
-        assertNotNull(library.component("Text"))
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.tamimarafat.ferngeist.feature.chat.IncrementalMarkdown
 import com.tamimarafat.ferngeist.feature.chat.genui.fencePlacement
@@ -25,7 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The chart a reply draws below a table, and the measures the reader chose for it. */
+/** The chart a reply draws below a table or for a `chart` fence, and the measures the reader chose for it. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w360dp-h800dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -34,6 +35,8 @@ class ChartBlockTest {
     val compose = createComposeRule()
 
     private var markdown = SAME_UNIT
+    private var transcript = true
+    private var growing by mutableStateOf(false)
     private var registry by mutableStateOf<SaveableStateRegistry?>(SaveableStateRegistry(null) { true })
 
     @Test
@@ -79,6 +82,51 @@ class ChartBlockTest {
         chip("main (ms)").assertIsSelected()
     }
 
+    @Test
+    fun chartFence_drawsItsTitleTableAndRequestedLine() {
+        show("```chart line \"p95 by build\"\n$THREE_BUILDS```\n")
+
+        compose.onNodeWithText("p95 by build").assertExists()
+        compose.onNodeWithText("b101").assertExists()
+        compose.onNodeWithContentDescription("Chart: p95 (ms)").assertExists()
+    }
+
+    @Test
+    fun chartFence_stillStreaming_showsOnlyTheTable_untilTheTurnEnds() {
+        growing = true
+        show("```chart line\n$THREE_BUILDS")
+        compose.onNodeWithText("b101").assertExists()
+        compose.onNodeWithContentDescription("Chart: p95 (ms)").assertDoesNotExist()
+
+        compose.runOnIdle { growing = false }
+
+        compose.onNodeWithContentDescription("Chart: p95 (ms)").assertExists()
+    }
+
+    @Test
+    fun chartFence_beforeItsTableParses_showsNoSource() {
+        growing = true
+        show("```chart line\n| Build | p95 (ms) |\n")
+
+        compose.onNodeWithText("Build", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun chartFence_withoutATable_staysACodeBlock() {
+        show("```chart\n{\"type\": \"bar\"}\n```\n")
+
+        compose.onNodeWithText("\"type\"", substring = true).assertExists()
+    }
+
+    @Test
+    fun chartFence_outsideTheTranscript_staysACodeBlock() {
+        transcript = false
+        show("```chart line\n$THREE_BUILDS```\n")
+
+        compose.onNodeWithText("| b101 | 182 |", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Chart: p95 (ms)").assertDoesNotExist()
+    }
+
     private fun chip(name: String) = compose.onNode(hasText(name) and isSelectable())
 
     private fun show(table: String) {
@@ -87,7 +135,7 @@ class ChartBlockTest {
             registry?.let {
                 CompositionLocalProvider(LocalSaveableStateRegistry provides it) {
                     val blocks = IncrementalMarkdown().apply { update(markdown) }.document.blocks
-                    val fences = fencePlacement(blocks, growing = false, endsReply = true)
+                    val fences = fencePlacement(blocks, growing = growing, endsReply = true).takeIf { transcript }
                     MaterialTheme { MarkdownBlocks(blocks = blocks, host = HOST.copy(fences = fences)) }
                 }
             }
@@ -114,6 +162,8 @@ class ChartBlockTest {
         const val DIFFERENT_UNITS =
             "| Codec | Time (ms) | Size (MB) |\n|---|---|---|\n" +
                 "| zstd | 38 | 12 |\n| gzip | 95 | 14 |\n| brotli | 410 | 11 |\n| lz4 | 12 | 19 |\n"
+        const val THREE_BUILDS =
+            "| Build | p95 (ms) |\n|---|---|\n| b101 | 182 |\n| b102 | 175 |\n| b103 | 161 |\n"
         const val BUILDS =
             "| Build | main (ms) | branch (ms) |\n|---|---|---|\n" +
                 "| b101 | 182 | 171 |\n| b102 | 175 | 160 |\n| b103 | 161 | 149 |\n| b104 | 168 | 141 |\n"

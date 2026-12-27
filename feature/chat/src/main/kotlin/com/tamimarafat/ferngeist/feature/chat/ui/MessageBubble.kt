@@ -738,7 +738,7 @@ private inline fun ColumnScope.AssistantProseBlock(
         reveal.isOpen = isTail && isStreaming
     }
     // Prose only: reasoning rows render through ToolCallGroup, outside this. It is also the one
-    // place `openui` fences draw as components.
+    // place `openui` and `chart` fences draw as more than source.
     val fences = fencePlacement(document?.blocks.orEmpty(), growing = isStreaming, endsReply = endsReply)
     val proseHost = remember(host, fences) { host.copy(fences = fences) }
     RenderedMarkdown(

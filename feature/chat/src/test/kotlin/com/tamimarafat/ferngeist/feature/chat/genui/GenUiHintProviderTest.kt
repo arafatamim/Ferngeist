@@ -38,8 +38,6 @@ class GenUiHintProviderTest {
 
         val LIMIT_CONSTANTS =
             listOf(
-                "MAX_CHART_SERIES",
-                "MAX_CHART_POINTS",
                 "MAX_REPLY_OPTIONS",
                 "MAX_REPLY_CHARS",
                 "MAX_MAP_NODES",
