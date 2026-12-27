@@ -194,7 +194,7 @@ private fun areComparable(measures: List<Measure>): Boolean {
         peaks.max() <= peaks.min() * MAX_PEAK_RATIO
 }
 
-// Provisional limits from docs/designs/table-charts.md; changed only with evidence from real tables.
+// Provisional limits; changed only with evidence from real tables.
 private const val MIN_VALUES = 3
 private const val MIN_ROWS_BELOW = 4
 private const val MAX_BAR_ROWS = 12

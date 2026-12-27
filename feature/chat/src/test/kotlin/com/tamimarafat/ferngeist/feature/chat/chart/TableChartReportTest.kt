@@ -9,7 +9,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Review tool (`docs/designs/table-charts.md`), not a regression test: it runs only with
+ * Review tool, not a regression test: it runs only with
  * `-Dchart.transcripts=<dir>`, reads every `*.md` reply under it and writes each distinct table or
  * `chart` fence with [readChart]'s decision to `build/reports/table-charts.md`, for a person to judge.
  * It also writes the hint as sent, for new runs, to `build/reports/genui-hint.txt`.
