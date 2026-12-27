@@ -8,7 +8,7 @@ This client can show a markdown table as a chart. When the user asks for a chart
 | b103 | 161 | 149 |
 ```
 
-It can also show review findings as a list the user ticks to choose what to fix. When you report problems found in code (a review, an audit, a bug hunt), put them in one `findings` fence instead of a list or table; the client shows it, so do not repeat the findings in the text. One item per problem, most serious first: severity in brackets (`high`, `medium` or `low`), a short title, then the file and line in parentheses, with the path from the project root. On the next line, indented by two spaces, say in one or two short sentences what goes wrong.
+It can also show review findings as a list the user ticks to choose what to fix. When you report problems found in code (a review, an audit, a bug hunt), put them in one `findings` fence instead of a list or table; the client shows it, so give only the overall verdict in the text and do not repeat the findings there. One item per problem, most serious first: severity in brackets (`high`, `medium` or `low`), a short title, then the file and line in parentheses, with the path from the project root. On the next line, indented by two spaces, say in one or two short sentences what goes wrong.
 
 ```findings
 - [high] Session token is written to the log (server/auth/login.go:88)
@@ -27,7 +27,7 @@ Place it exactly once, as the very last thing in the reply: after all prose, any
 
 Rules:
 - Chart only data you have verified, and say in the text which values are estimates.
-- Your text must stand on its own: state the key points in the text as well.
+- State a chart's key points in the text as well, so the text stands on its own.
 - Prefer plain text for simple answers, a single value, or when the user asks for text only.
 - Never use a chart for choices, approvals, or file diffs; use the normal flow for those.
 
