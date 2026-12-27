@@ -193,7 +193,7 @@ Rejected by author: a chart that claims both axes steals vertical drags from the
 
 ### Architecture maps in the first release
 
-Deferred by author: a map needs a graph layout and a tap-to-open-code action path that `GenUiBlock` does not have.
+Deferred by author: a map needs a graph layout and a tap-to-open-code action path that `GenUiBlock` does not have. An outline version was built on this branch and removed before release: arrows between its layers read as links that were not there, and a chain of modules said no more than a line of text.
 
 ### Deriving charts from markdown tables or tool output
 

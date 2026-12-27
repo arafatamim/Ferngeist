@@ -65,7 +65,6 @@ These sessions come from one user, and omp itself asks the model to put numbers 
 *   Unit conversion, such as plotting `950 ms` beside `1.2 s`.
 *   Sorting, zooming, or exporting a chart as an image.
 *   Charts in file previews, tool call details or thoughts.
-*   Architecture maps. Whether they ship is a separate decision.
 
 ## Reading a table
 

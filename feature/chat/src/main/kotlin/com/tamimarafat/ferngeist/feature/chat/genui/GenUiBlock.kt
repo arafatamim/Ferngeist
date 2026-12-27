@@ -12,7 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import com.openui.compose.OpenUIView
@@ -21,9 +20,6 @@ import com.tamimarafat.ferngeist.feature.chat.genui.replies.LocalReplyDraft
 import com.tamimarafat.ferngeist.feature.chat.markdown.BlockReveal
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownTheme
 import com.tamimarafat.ferngeist.feature.chat.markdown.rememberAtomicRevealAlpha
-
-/** The app's one file opener; null where the surface has no gateway workspace to read from. */
-internal val LocalGenUiFileOpener = staticCompositionLocalOf<((List<String>, Int?) -> Unit)?> { null }
 
 private const val GENUI_LOG_TAG = "FerngeistGenUi"
 
@@ -43,7 +39,6 @@ internal fun GenUiBlock(
     streaming: Boolean,
     modifier: Modifier = Modifier,
     onReply: ((String) -> Unit)? = null,
-    onOpenFile: ((List<String>, Int?) -> Unit)? = null,
 ) {
     // The message's flag, not the run's reveal: a reopened reply keeps a settled run with no
     // reveal while new text streams in, so the reveal cannot answer "is the turn over".
@@ -55,10 +50,7 @@ internal fun GenUiBlock(
         SideEffect(Unit) { Log.i(GENUI_LOG_TAG, "genui_oversize") }
         return
     }
-    CompositionLocalProvider(
-        LocalReplyDraft provides onReply,
-        LocalGenUiFileOpener provides onOpenFile,
-    ) {
+    CompositionLocalProvider(LocalReplyDraft provides onReply) {
         Column(
             modifier =
                 modifier

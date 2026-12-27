@@ -40,14 +40,6 @@ class GenUiHintProviderTest {
             listOf(
                 "MAX_REPLY_OPTIONS",
                 "MAX_REPLY_CHARS",
-                "MAX_MAP_NODES",
-                "MAX_MAP_EDGES",
-                "MAX_MAP_TITLE_CHARS",
-                "MAX_MAP_ID_CHARS",
-                "MAX_MAP_LABEL_CHARS",
-                "MAX_MAP_NOTE_CHARS",
-                "MAX_MAP_EDGE_LABEL_CHARS",
-                "MAX_MAP_PATH_CHARS",
                 "MAX_GENUI_SOURCE_KB",
             )
     }

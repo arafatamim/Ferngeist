@@ -13,10 +13,9 @@ import com.openui.compose.OpenUILibrary
 internal object ChatGenUiLibrary {
     val library: OpenUILibrary by lazy {
         OpenUILibrary(
-            root = ArchMapComponent,
+            root = SuggestedRepliesComponent,
             components =
                 listOf(
-                    ArchMapComponent,
                     SuggestedRepliesComponent,
                 ),
         )

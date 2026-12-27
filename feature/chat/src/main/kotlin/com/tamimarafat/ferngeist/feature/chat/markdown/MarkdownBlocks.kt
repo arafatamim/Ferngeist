@@ -194,7 +194,6 @@ private fun MarkdownBlock(
                     reveal = reveal,
                     streaming = fences.growing,
                     onReply = host.reply.takeIf { block.id == fences.replyFence },
-                    onOpenFile = host.artifacts?.openFile,
                     modifier = modifier,
                 )
             } else if (fences != null && block.isChartFence) {

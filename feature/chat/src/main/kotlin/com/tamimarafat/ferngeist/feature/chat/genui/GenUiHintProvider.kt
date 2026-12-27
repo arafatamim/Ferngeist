@@ -1,14 +1,6 @@
 package com.tamimarafat.ferngeist.feature.chat.genui
 
 import com.tamimarafat.ferngeist.core.model.SessionHintProvider
-import com.tamimarafat.ferngeist.feature.chat.genui.map.MAX_MAP_EDGES
-import com.tamimarafat.ferngeist.feature.chat.genui.map.MAX_MAP_EDGE_LABEL_CHARS
-import com.tamimarafat.ferngeist.feature.chat.genui.map.MAX_MAP_ID_CHARS
-import com.tamimarafat.ferngeist.feature.chat.genui.map.MAX_MAP_LABEL_CHARS
-import com.tamimarafat.ferngeist.feature.chat.genui.map.MAX_MAP_NODES
-import com.tamimarafat.ferngeist.feature.chat.genui.map.MAX_MAP_NOTE_CHARS
-import com.tamimarafat.ferngeist.feature.chat.genui.map.MAX_MAP_PATH_CHARS
-import com.tamimarafat.ferngeist.feature.chat.genui.map.MAX_MAP_TITLE_CHARS
 import com.tamimarafat.ferngeist.feature.chat.genui.replies.MAX_REPLY_CHARS
 import com.tamimarafat.ferngeist.feature.chat.genui.replies.MAX_REPLY_OPTIONS
 import javax.inject.Inject
@@ -39,14 +31,6 @@ class GenUiHintProvider
                 mapOf(
                     "MAX_REPLY_OPTIONS" to MAX_REPLY_OPTIONS,
                     "MAX_REPLY_CHARS" to MAX_REPLY_CHARS,
-                    "MAX_MAP_NODES" to MAX_MAP_NODES,
-                    "MAX_MAP_EDGES" to MAX_MAP_EDGES,
-                    "MAX_MAP_TITLE_CHARS" to MAX_MAP_TITLE_CHARS,
-                    "MAX_MAP_ID_CHARS" to MAX_MAP_ID_CHARS,
-                    "MAX_MAP_LABEL_CHARS" to MAX_MAP_LABEL_CHARS,
-                    "MAX_MAP_NOTE_CHARS" to MAX_MAP_NOTE_CHARS,
-                    "MAX_MAP_EDGE_LABEL_CHARS" to MAX_MAP_EDGE_LABEL_CHARS,
-                    "MAX_MAP_PATH_CHARS" to MAX_MAP_PATH_CHARS,
                     "MAX_GENUI_SOURCE_KB" to MAX_GENUI_SOURCE_BYTES / 1024,
                 )
         }

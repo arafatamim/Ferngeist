@@ -323,7 +323,4 @@
     <string name="embedded_blob_too_large">Вложение превышает лимит кеша в 100 МБ.</string>
     <string name="chart_canvas_description">Диаграмма: %1$s</string>
     <string name="suggested_reply_description">Добавить %1$s в сообщение</string>
-    <string name="arch_map_uses">Использует</string>
-    <string name="arch_map_used_by">Используется в</string>
-    <string name="arch_map_open_file">Открыть файл</string>
 </resources>

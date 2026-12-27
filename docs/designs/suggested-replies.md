@@ -62,7 +62,7 @@ No `@ToAssistant` action, no new ACP intent, no direct `ChatIntent.SendMessage`.
 ## Outside the transcript
 
 A file preview and a tool call's details are not replies. There, and anywhere else outside the
-transcript's prose, an `openui` or `chart` fence stays a code block: no chips, chart or map
+transcript's prose, an `openui` or `chart` fence stays a code block: no chips or chart
 (`MarkdownHost.fences` is null).
 
 ## No persistence
@@ -72,7 +72,7 @@ only the composer draft, which the user owns.
 
 ## Hint
 
-`genui_hint.md` describes the `chart` fence, the map and suggested replies, and is renamed from `chart_hint.md`; its limits
+`genui_hint.md` describes the `chart` fence and suggested replies, and is renamed from `chart_hint.md`; its limits
 are `%CONSTANT%` placeholders that `GenUiHintProvider` fills from the enforced limits, so the
 hint cannot drift, and `GenUiHintProvider().hint` is the final text. `GenUiHintLimitsTest` is
 gone. The replies part sells the component: default to it for substantive replies that end at a

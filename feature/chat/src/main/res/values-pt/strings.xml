@@ -300,7 +300,4 @@
     <string name="embedded_blob_too_large">O anexo excede o limite de cache de 100 MB.</string>
     <string name="chart_canvas_description">Gráfico: %1$s</string>
     <string name="suggested_reply_description">Adicionar %1$s à sua mensagem</string>
-    <string name="arch_map_uses">Usa</string>
-    <string name="arch_map_used_by">Usado por</string>
-    <string name="arch_map_open_file">Abrir arquivo</string>
 </resources>

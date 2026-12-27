@@ -13,12 +13,11 @@ class ChatGenUiCatalogTest {
 
     @Test
     fun `the catalogue declares the components in prompt order`() {
-        assertEquals(listOf("ArchMap", "SuggestedReplies"), library.componentNames)
+        assertEquals(listOf("SuggestedReplies"), library.componentNames)
     }
 
     @Test
     fun `every component keeps its positional prop order`() {
-        assertEquals(listOf("title", "nodes", "edges"), checkNotNull(library.component("ArchMap")).props)
         assertEquals(listOf("options"), checkNotNull(library.component("SuggestedReplies")).props)
     }
 
@@ -26,7 +25,7 @@ class ChatGenUiCatalogTest {
     fun `the hint names every component it teaches`() {
         val hint = GenUiHintProvider().hint
 
-        listOf("ArchMap", "SuggestedReplies").forEach { name ->
+        library.componentNames.forEach { name ->
             assertTrue("the hint does not name $name", "$name(" in hint)
         }
     }

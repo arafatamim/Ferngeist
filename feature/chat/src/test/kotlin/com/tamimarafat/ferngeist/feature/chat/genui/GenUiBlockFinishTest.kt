@@ -6,11 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import com.adamglin.compose.markdown.core.api.MarkdownEngine
 import com.adamglin.compose.markdown.core.dialect.MarkdownDialect
 import com.tamimarafat.ferngeist.feature.chat.MarkdownRenderedDocument
@@ -18,7 +16,6 @@ import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.markdown.ProvideMarkdownTheme
 import com.tamimarafat.ferngeist.feature.chat.markdown.documentMarkdownTypography
 import com.tamimarafat.ferngeist.feature.chat.ui.RenderedMarkdown
-import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,7 +27,7 @@ import org.robolectric.annotation.GraphicsMode
  * A fence whose closing delimiter never arrives is still final once the turn ends: it must report
  * what it could not draw, never claim to be building forever. While the message streams, it stays
  * open even with no reveal (a reopened reply keeps its settled run). A malformed value drops its
- * own map or reply block, and a map node's file opens through the fence's callback.
+ * own reply block.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w360dp-h800dp")
@@ -67,40 +64,20 @@ class GenUiBlockFinishTest {
     @Test
     fun fenceOverTheByteCap_drawsNothing() {
         // Multi-byte characters: under the cap in characters, over it in bytes.
-        render("$MAP\npad = \"${"é".repeat(MAX_GENUI_SOURCE_BYTES / 2)}\"")
-
-        compose.onAllNodesWithText("feature/chat").assertCountEquals(0)
-    }
-
-    @Test
-    fun mapWithOneMalformedNode_drawsNothing() {
-        render(MALFORMED_MAP)
-
-        compose.onAllNodesWithText("good").assertCountEquals(0)
-    }
-
-    @Test
-    fun archMap_drawsLabelsAndOpensTheNodesFile() {
-        val opened = mutableListOf<Pair<List<String>, Int?>>()
-        render(MAP, onOpenFile = { paths, line -> opened += paths to line })
-
-        compose.onNodeWithText("app").assertIsDisplayed()
-        compose.onNodeWithText("feature/chat").assertIsDisplayed()
-        compose.onNodeWithText("app").performClick()
-        compose.onNodeWithText("Open file").performClick()
-
-        assertEquals(listOf(listOf("app/build.gradle.kts") to null), opened)
-    }
-
-    @Test
-    fun suggestedRepliesWithANonStringOption_drawsNoChips() {
-        render(REPLIES_WITH_NUMBER, onReply = {})
+        render("$REPLIES\npad = \"${"é".repeat(MAX_GENUI_SOURCE_BYTES / 2)}\"")
 
         compose.onAllNodesWithText("Show the diff").assertCountEquals(0)
     }
 
     @Test
-    fun streamingMidFence_reportsNoError_andDrawsWhenItParses() {
+    fun suggestedRepliesWithANonStringOption_drawsNoChips() {
+        render(REPLIES_WITH_NUMBER)
+
+        compose.onAllNodesWithText("Show the diff").assertCountEquals(0)
+    }
+
+    @Test
+    fun streamingMidFence_reportsNoError() {
         var text by mutableStateOf(CHUNK_NO_ROOT)
         compose.setContent {
             MaterialTheme {
@@ -114,18 +91,9 @@ class GenUiBlockFinishTest {
         compose.runOnIdle { text = CHUNK_STILL_NO_ROOT }
 
         compose.onAllNodesWithText("parse-failed").assertCountEquals(0)
-
-        compose.runOnIdle { text = CHUNK_MAP }
-
-        compose.onNodeWithText("first").assertExists()
-        compose.onNodeWithText("second").assertExists()
     }
 
-    private fun render(
-        source: String,
-        onReply: ((String) -> Unit)? = null,
-        onOpenFile: ((List<String>, Int?) -> Unit)? = null,
-    ) {
+    private fun render(source: String) {
         compose.setContent {
             MaterialTheme {
                 ProvideMarkdownTheme(documentMarkdownTypography()) {
@@ -134,8 +102,7 @@ class GenUiBlockFinishTest {
                         closed = true,
                         reveal = null,
                         streaming = false,
-                        onReply = onReply,
-                        onOpenFile = onOpenFile,
+                        onReply = {},
                     )
                 }
             }
@@ -143,26 +110,14 @@ class GenUiBlockFinishTest {
     }
 
     private companion object {
-        /** The turn died after `ArchMap(`, so no closing delimiter can make this a drawable map. */
-        const val TRUNCATED = "root = ArchMap("
+        /** The turn died after `SuggestedReplies(`, so no closing delimiter can make this drawable. */
+        const val TRUNCATED = "root = SuggestedReplies("
 
-        const val MALFORMED_MAP =
-            "root = ArchMap(\"Mixed\", [{id: \"a\", label: \"good\", note: \"why\"}, " +
-                "{id: \"b\", label: \"bad\", note: 3}])"
-
-        const val MAP =
-            "root = ArchMap(\"Checkout change\", [" +
-                "{id: \"app\", label: \"app\", note: \"hosts the checkout\", path: \"app/build.gradle.kts\"}, " +
-                "{id: \"chat\", label: \"feature/chat\", note: \"owns the sheet\"}], " +
-                "[{from: \"app\", to: \"chat\", label: \"hosts\"}])"
-
+        const val REPLIES = """root = SuggestedReplies(["Show the diff"])"""
         const val REPLIES_WITH_NUMBER = """root = SuggestedReplies(["Show the diff", 3])"""
 
-        const val CHUNK_NO_ROOT = "```openui\nroot = ArchMap("
-        const val CHUNK_STILL_NO_ROOT = "```openui\nroot = ArchMap(\"L\""
-        const val CHUNK_MAP =
-            "```openui\nroot = ArchMap(\"L\", [{id: \"a\", label: \"first\", note: \"why\"}, " +
-                "{id: \"b\", label: \"second\", note: \"why\"}])"
+        const val CHUNK_NO_ROOT = "```openui\nroot = SuggestedReplies("
+        const val CHUNK_STILL_NO_ROOT = "```openui\nroot = SuggestedReplies([\"Show the diff\""
 
         fun documentOf(text: String) =
             MarkdownRenderedDocument(
