@@ -66,9 +66,7 @@ import com.tamimarafat.ferngeist.core.git.syntax.SyntaxLanguageResolver
 import com.tamimarafat.ferngeist.core.git.syntax.rememberHighlightedCode
 import com.tamimarafat.ferngeist.core.git.syntax.styledCode
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ParagraphAttachments
-import com.tamimarafat.ferngeist.feature.chat.chart.isChartFence
-import com.tamimarafat.ferngeist.feature.chat.genui.replies.ReplyChips
-import com.tamimarafat.ferngeist.feature.chat.genui.replies.isRepliesFence
+import com.tamimarafat.ferngeist.feature.chat.genui.FencedBlock
 import com.tamimarafat.ferngeist.feature.chat.markdown.image.MarkdownImage
 import com.tamimarafat.ferngeist.feature.chat.selection.QuoteSelectionContainer
 
@@ -184,30 +182,7 @@ private fun MarkdownBlock(
                 reveal = reveal,
             )
 
-        is BlockNode.FencedCodeBlock -> {
-            // Chips and charts belong to the transcript's prose; anywhere else the fence is source.
-            val fences = host?.fences
-            if (fences != null && block.isRepliesFence) {
-                // Anywhere but the end of a finished reply, or without a composer, it draws nothing.
-                val onReply = host.reply.takeIf { block.id == fences.replyFence }
-                if (onReply != null) {
-                    val alpha = rememberAtomicRevealAlpha(reveal)
-                    ReplyChips(block.literal, onReply, modifier.graphicsLayer { this.alpha = alpha.value })
-                }
-            } else if (fences != null && block.isChartFence) {
-                ChartFenceBlock(block, styles, growing = fences.growing, modifier = modifier, reveal = reveal)
-            } else {
-                CodeBlock(
-                    literal = block.literal,
-                    languageHint = block.languageHint,
-                    infoString = block.infoString,
-                    isClosed = block.isClosed,
-                    styles = styles,
-                    modifier = modifier,
-                    reveal = reveal,
-                )
-            }
-        }
+        is BlockNode.FencedCodeBlock -> FencedBlock(block, styles, host, reveal, modifier)
 
         is BlockNode.Heading -> MarkdownHeading(block, styles, reveal, host?.chips, modifier)
 

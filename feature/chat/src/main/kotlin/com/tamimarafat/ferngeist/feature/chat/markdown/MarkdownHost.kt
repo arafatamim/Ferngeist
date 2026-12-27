@@ -10,9 +10,9 @@ import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
  * The chat's services a rendered message draws on, built once per chat screen and handed down as
  * one value. Each is null where the surface has none: no [artifacts] without a gateway workspace,
  * no [quote] where selected text cannot become a draft, no [reply] where there is no composer to
- * take a suggested reply. [chips] is set per reply, from the files its turn touched, and is null
- * everywhere else. [fences] is set on the transcript's prose alone; everywhere else a `replies`
- * or `chart` fence stays source.
+ * take a suggested reply or the findings to fix. [chips] is set per reply, from the files its turn touched, and is null
+ * everywhere else. [fences] is set on the transcript's prose alone; everywhere else a `replies`,
+ * `chart` or `findings` fence stays source.
  */
 @Immutable
 internal data class MarkdownHost(

@@ -64,7 +64,7 @@ No new ACP intent, no direct `ChatIntent.SendMessage`.
 ## Outside the transcript
 
 A file preview and a tool call's details are not replies. There, and anywhere else outside the
-transcript's prose, a `replies` or `chart` fence stays a code block: no chips or chart
+transcript's prose, a `replies`, `chart` or `findings` fence stays a code block
 (`MarkdownHost.fences` is null).
 
 ## No persistence

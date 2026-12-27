@@ -276,4 +276,21 @@
     <string name="embedded_blob_too_large">সংযুক্তিটি ১০০ MB ক্যাশ সীমা ছাড়িয়েছে।</string>
     <string name="chart_canvas_description">চার্ট: %1$s</string>
     <string name="suggested_reply_description">আপনার বার্তায় %1$s যোগ করুন</string>
+    <plurals name="findings_count">
+        <item quantity="one">%1$dটি সমস্যা</item>
+        <item quantity="other">%1$dটি সমস্যা</item>
+    </plurals>
+    <string name="findings_selected">%2$dটির মধ্যে %1$dটি নির্বাচিত</string>
+    <string name="findings_select_all">সব নির্বাচন করুন</string>
+    <string name="findings_clear">মুছুন</string>
+    <string name="findings_high">উচ্চ</string>
+    <string name="findings_medium">মাঝারি</string>
+    <string name="findings_low">নিম্ন</string>
+    <string name="findings_more">আরও</string>
+    <string name="findings_less">কম</string>
+    <string name="findings_fix_none">কী ঠিক করবেন বেছে নিন</string>
+    <string name="findings_fix_one">এটি ঠিক করুন</string>
+    <string name="findings_fix_many">এই %1$dটি ঠিক করুন</string>
+    <string name="findings_fix_one_message">এই সমস্যাটি ঠিক করো:</string>
+    <string name="findings_fix_many_message">এই সমস্যাগুলো ঠিক করো:</string>
 </resources>

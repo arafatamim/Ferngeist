@@ -5,6 +5,8 @@ import com.tamimarafat.ferngeist.core.model.SessionHint
 import com.tamimarafat.ferngeist.feature.chat.IncrementalMarkdown
 import com.tamimarafat.ferngeist.feature.chat.chart.isChartFence
 import com.tamimarafat.ferngeist.feature.chat.chart.readChartFence
+import com.tamimarafat.ferngeist.feature.chat.genui.findings.isFindingsFence
+import com.tamimarafat.ferngeist.feature.chat.genui.findings.readFindings
 import com.tamimarafat.ferngeist.feature.chat.genui.replies.ReplyParse
 import com.tamimarafat.ferngeist.feature.chat.genui.replies.isRepliesFence
 import com.tamimarafat.ferngeist.feature.chat.genui.replies.parseReplies
@@ -33,6 +35,7 @@ class GenUiHintProviderTest {
                 .filterIsInstance<BlockNode.FencedCodeBlock>()
 
         assertTrue(fences.single { it.isChartFence }.readChartFence() != null)
+        assertTrue(readFindings(fences.single { it.isFindingsFence }.literal) != null)
         assertTrue(parseReplies(fences.single { it.isRepliesFence }.literal) is ReplyParse.Valid)
     }
 

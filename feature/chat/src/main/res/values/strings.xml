@@ -343,6 +343,23 @@
     <string name="artifact_no_viewer">No app can open this file</string>
     <string name="chart_canvas_description">Chart: %1$s</string>
     <string name="suggested_reply_description">Add %1$s to your message</string>
+    <plurals name="findings_count">
+        <item quantity="one">%1$d finding</item>
+        <item quantity="other">%1$d findings</item>
+    </plurals>
+    <string name="findings_selected">%1$d of %2$d selected</string>
+    <string name="findings_select_all">Select all</string>
+    <string name="findings_clear">Clear</string>
+    <string name="findings_high">High</string>
+    <string name="findings_medium">Medium</string>
+    <string name="findings_low">Low</string>
+    <string name="findings_more">More</string>
+    <string name="findings_less">Less</string>
+    <string name="findings_fix_none">Select what to fix</string>
+    <string name="findings_fix_one">Fix this one</string>
+    <string name="findings_fix_many">Fix these %1$d</string>
+    <string name="findings_fix_one_message">Fix this finding:</string>
+    <string name="findings_fix_many_message">Fix these findings:</string>
     <string name="artifact_saved">Saved %1$s</string>
     <string name="artifact_save_failed">Couldn\'t save %1$s</string>
 </resources>

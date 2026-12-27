@@ -300,4 +300,22 @@
     <string name="embedded_blob_too_large">El adjunto supera el límite de caché de 100 MB.</string>
     <string name="chart_canvas_description">Gráfico: %1$s</string>
     <string name="suggested_reply_description">Añadir %1$s a tu mensaje</string>
+    <plurals name="findings_count">
+        <item quantity="one">%1$d problema</item>
+        <item quantity="other">%1$d problemas</item>
+        <item quantity="many">%1$d problemas</item>
+    </plurals>
+    <string name="findings_selected">%1$d de %2$d seleccionados</string>
+    <string name="findings_select_all">Seleccionar todo</string>
+    <string name="findings_clear">Borrar selección</string>
+    <string name="findings_high">Alta</string>
+    <string name="findings_medium">Media</string>
+    <string name="findings_low">Baja</string>
+    <string name="findings_more">Más</string>
+    <string name="findings_less">Menos</string>
+    <string name="findings_fix_none">Elige qué corregir</string>
+    <string name="findings_fix_one">Corregir este</string>
+    <string name="findings_fix_many">Corregir estos %1$d</string>
+    <string name="findings_fix_one_message">Corrige este problema:</string>
+    <string name="findings_fix_many_message">Corrige estos problemas:</string>
 </resources>

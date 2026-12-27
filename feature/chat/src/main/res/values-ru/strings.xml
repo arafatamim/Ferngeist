@@ -323,4 +323,22 @@
     <string name="embedded_blob_too_large">Вложение превышает лимит кеша в 100 МБ.</string>
     <string name="chart_canvas_description">Диаграмма: %1$s</string>
     <string name="suggested_reply_description">Добавить %1$s в сообщение</string>
+    <plurals name="findings_count">
+        <item quantity="one">%1$d проблема</item>
+        <item quantity="few">%1$d проблемы</item>
+        <item quantity="many">%1$d проблем</item>
+    </plurals>
+    <string name="findings_selected">Выбрано %1$d из %2$d</string>
+    <string name="findings_select_all">Выбрать все</string>
+    <string name="findings_clear">Снять выбор</string>
+    <string name="findings_high">Высокая</string>
+    <string name="findings_medium">Средняя</string>
+    <string name="findings_low">Низкая</string>
+    <string name="findings_more">Ещё</string>
+    <string name="findings_less">Свернуть</string>
+    <string name="findings_fix_none">Выберите, что исправить</string>
+    <string name="findings_fix_one">Исправить эту</string>
+    <string name="findings_fix_many">Исправить выбранные: %1$d</string>
+    <string name="findings_fix_one_message">Исправь эту проблему:</string>
+    <string name="findings_fix_many_message">Исправь эти проблемы:</string>
 </resources>
