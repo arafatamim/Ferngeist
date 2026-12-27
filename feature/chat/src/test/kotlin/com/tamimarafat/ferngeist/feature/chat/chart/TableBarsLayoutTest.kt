@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import com.tamimarafat.ferngeist.feature.chat.IncrementalMarkdown
 import com.tamimarafat.ferngeist.feature.chat.genui.fencePlacement
@@ -70,6 +71,25 @@ class TableBarsLayoutTest {
         val header = "Findings that the last full run reported in every module"
 
         assertEquals(3, barWidths(TABLE.replace("Findings", header)).size)
+    }
+
+    @Test
+    fun numberTooLongForItsColumn_staysClearOfItsBar() {
+        val number = "1234567890".repeat(4)
+        val rows = listOf(number, "2$number", "3$number").joinToString("\n") { "| m${it.first()} | $it |" }
+        assertEquals(3, barWidths("| Module | Findings |\n|---|---|\n$rows").size)
+
+        val textEnd =
+            compose
+                .onAllNodesWithText(number)
+                .fetchSemanticsNodes()
+                .single { it.layoutInfo.isPlaced }
+                .boundsInRoot.right
+        val pixels = compose.onRoot().captureToImage().toPixelMap()
+        val bar = BAR.toArgb()
+        val barStart =
+            (0 until pixels.width).first { x -> (0 until pixels.height).any { y -> pixels[x, y].toArgb() == bar } }
+        assertTrue("the number ends at $textEnd, past the bar at $barStart", textEnd <= barStart)
     }
 
     /** The pixel width of each bar, top to bottom. */

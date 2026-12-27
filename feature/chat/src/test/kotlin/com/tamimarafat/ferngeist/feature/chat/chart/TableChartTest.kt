@@ -137,6 +137,7 @@ class TableChartTest {
         assertEquals(true, shared("main (ms) | branch (ms)", "10", "300"))
         assertEquals(false, shared("main (ms) | branch (ms)", "10", "301"))
         assertEquals(false, shared("time (ms) | size (MB)", "10", "20"))
+        assertEquals(false, shared("distance (m) | mass (kg)", "10", "20"))
     }
 
     @Test
@@ -174,6 +175,8 @@ class TableChartTest {
         assertEquals(ChartKind.BAR, kindOver("1 2 3 4", ChartRequest(ChartKind.BAR)))
         assertEquals(ChartKind.LINE, kindOver("alpha beta gamma", ChartRequest(ChartKind.LINE)))
         assertEquals(ChartKind.BAR, kindOver("10 100 1000 10000", ChartRequest(ChartKind.LINE)))
+        assertEquals(ChartKind.BAR, kindOver("Jan Feb Apr", ChartRequest(ChartKind.LINE)))
+        assertEquals(ChartKind.LINE, kindOver("Jan Mar May", ChartRequest(ChartKind.LINE)))
     }
 
     @Test

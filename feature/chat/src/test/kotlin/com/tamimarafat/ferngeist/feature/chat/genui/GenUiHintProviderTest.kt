@@ -7,6 +7,8 @@ import com.tamimarafat.ferngeist.feature.chat.chart.isChartFence
 import com.tamimarafat.ferngeist.feature.chat.chart.readChartFence
 import com.tamimarafat.ferngeist.feature.chat.genui.findings.isFindingsFence
 import com.tamimarafat.ferngeist.feature.chat.genui.findings.readFindings
+import com.tamimarafat.ferngeist.feature.chat.genui.replies.MAX_REPLY_CHARS
+import com.tamimarafat.ferngeist.feature.chat.genui.replies.MAX_REPLY_OPTIONS
 import com.tamimarafat.ferngeist.feature.chat.genui.replies.ReplyParse
 import com.tamimarafat.ferngeist.feature.chat.genui.replies.isRepliesFence
 import com.tamimarafat.ferngeist.feature.chat.genui.replies.parseReplies
@@ -45,24 +47,13 @@ class GenUiHintProviderTest {
     }
 
     @Test
-    fun the_resource_states_every_limit_constant() {
-        val resource =
-            checkNotNull(javaClass.getResourceAsStream("/genui/genui_hint.md")) {
-                "/genui/genui_hint.md is missing from the module's resources"
-            }.bufferedReader().use { it.readText() }
+    fun the_hint_states_the_limits_the_app_enforces() {
+        val limits = "At most $MAX_REPLY_OPTIONS options, each at most $MAX_REPLY_CHARS characters"
 
-        LIMIT_CONSTANTS.forEach { name ->
-            assertTrue("the resource does not mention %$name%", "%$name%" in resource)
-        }
+        assertTrue(limits in GenUiHintProvider().hint)
     }
 
     private companion object {
         val PLACEHOLDER = Regex("%[A-Z_]+%")
-
-        val LIMIT_CONSTANTS =
-            listOf(
-                "MAX_REPLY_OPTIONS",
-                "MAX_REPLY_CHARS",
-            )
     }
 }

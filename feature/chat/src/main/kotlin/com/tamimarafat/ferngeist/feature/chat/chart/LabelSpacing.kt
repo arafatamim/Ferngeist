@@ -23,7 +23,8 @@ internal enum class LabelSpacing {
 
 internal fun labelSpacing(labels: List<String>): LabelSpacing =
     quantities(labels)?.let(::spacingOf)
-        ?: if (areCalendarNames(labels) || areReleases(labels)) LabelSpacing.EVEN else LabelSpacing.UNORDERED
+        ?: calendarSpacing(labels)
+        ?: if (areReleases(labels)) LabelSpacing.EVEN else LabelSpacing.UNORDERED
 
 private fun spacingOf(positions: List<Double>): LabelSpacing {
     val steps = positions.zipWithNext { a, b -> b - a }
@@ -72,19 +73,26 @@ private fun numberedSteps(labels: List<String>): List<Double>? {
         .takeIf { words.size == 1 && words.single() in sequenceWords }
 }
 
-/** Month or weekday names, one after the other. A year or week may wrap around. */
-private fun areCalendarNames(labels: List<String>): Boolean =
-    follow(labels, Month.entries.map { it.name }) || follow(labels, DayOfWeek.entries.map { it.name })
+/** The spacing of month or weekday names, or null for any others. */
+private fun calendarSpacing(labels: List<String>): LabelSpacing? =
+    spacingIn(labels, Month.entries.map { it.name }) ?: spacingIn(labels, DayOfWeek.entries.map { it.name })
 
-private fun follow(
+private fun spacingIn(
     labels: List<String>,
     names: List<String>,
-): Boolean {
+): LabelSpacing? {
     val positions =
         labels.map { label ->
             names.indexOfFirst { it.equals(label, ignoreCase = true) || it.take(SHORT_NAME).equals(label, true) }
         }
-    return -1 !in positions && positions.zipWithNext().all { (a, b) -> (a + 1) % names.size == b }
+    // A year or week may wrap around.
+    val steps = positions.zipWithNext { a, b -> (b - a).mod(names.size) }.distinct()
+    return when {
+        -1 in positions -> null
+        steps.size > 1 -> LabelSpacing.UNEVEN
+        steps.singleOrNull() == 1 -> LabelSpacing.EVEN
+        else -> LabelSpacing.UNORDERED
+    }
 }
 
 /** Dotted versions in ascending order. Releases are steps however far apart their numbers are. */

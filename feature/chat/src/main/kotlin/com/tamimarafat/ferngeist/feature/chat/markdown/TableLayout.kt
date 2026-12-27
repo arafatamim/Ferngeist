@@ -57,7 +57,17 @@ internal fun TableLayout(
             } else {
                 barredMetrics(bars, preferredWidths, availableWidth, minColumnWidth, totalColumnSpacing)
             }
-        val cells = measureTableCells(preferredCells, metrics.columnWidths, resolvedAlignments, cell)
+        val cells =
+            measureTableCells(preferredCells, resolvedAlignments, cell) { rowIndex, columnIndex ->
+                // Only the header may use the room its column keeps for bars.
+                if (rowIndex > 0 &&
+                    columnIndex == bars?.column
+                ) {
+                    metrics.numberWidth
+                } else {
+                    metrics.columnWidths[columnIndex]
+                }
+            }
         val layoutWidth = metrics.tableWidth.coerceIn(constraints.minWidth, constraints.maxWidth)
         val headerDivider = measureHeaderDivider(rowCount, divider, layoutWidth)
         val table =
@@ -66,7 +76,7 @@ internal fun TableLayout(
                 columnWidths = metrics.columnWidths,
                 alignments = resolvedAlignments,
                 headerDivider = headerDivider,
-                bars = bars?.let { measureBars(it, preferredWidths, metrics, bar) },
+                bars = bars?.let { measureBars(it, metrics, bar) },
                 spacing = TableSpacing(column = columnSpacingPx, row = rowSpacingPx),
             )
         val layoutHeight = tableHeight(table)
@@ -102,6 +112,8 @@ private class MeasuredBars(
 private class TableMetrics(
     val columnWidths: IntArray,
     val tableWidth: Int,
+    /** How much of a bar column its numbers may use; its bars start after them. */
+    val numberWidth: Int = 0,
 )
 
 /**
@@ -142,18 +154,17 @@ private fun Density.barredMetrics(
     val floor = minColumnWidth * BARRED_COLUMN_SHARE
     val numbers = tableMetrics(preferredWidths, availableWidth - barRoom, floor, totalColumnSpacing)
     val widths = numbers.columnWidths.copyOf().also { it[bars.column] += barRoom.roundToPx() }
-    return TableMetrics(widths, numbers.tableWidth + barRoom.roundToPx())
+    val numberWidth = minOf(preferredWidths[bars.column], numbers.columnWidths[bars.column])
+    return TableMetrics(widths, numbers.tableWidth + barRoom.roundToPx(), numberWidth)
 }
 
 private fun SubcomposeMeasureScope.measureBars(
     bars: TableBars,
-    preferredWidths: IntArray,
     metrics: TableMetrics,
     bar: @Composable () -> Unit,
 ): MeasuredBars {
     val columnWidth = metrics.columnWidths[bars.column]
-    val numberWidth = minOf(preferredWidths[bars.column], columnWidth - barRoom.roundToPx())
-    val longest = columnWidth - numberWidth - barGap.roundToPx()
+    val longest = columnWidth - metrics.numberWidth - barGap.roundToPx()
     val byRow =
         bars.fractions.entries.associate { (bodyRow, fraction) ->
             // The header is the table's first row.
@@ -161,7 +172,7 @@ private fun SubcomposeMeasureScope.measureBars(
             val width = (longest * fraction).roundToInt().coerceAtLeast(1)
             row to subcompose("bar_$row", bar).first().measure(Constraints.fixed(width, barHeight.roundToPx()))
         }
-    return MeasuredBars(bars.column, numberWidth, byRow)
+    return MeasuredBars(bars.column, metrics.numberWidth, byRow)
 }
 
 private val barGap = 8.dp
@@ -197,19 +208,20 @@ private fun SubcomposeMeasureScope.measurePreferredCells(
 /** Cells that already fit their column keep their preferred measurement; the rest are re-measured to the column. */
 private fun SubcomposeMeasureScope.measureTableCells(
     preferredCells: Array<Array<Placeable>>,
-    columnWidths: IntArray,
     alignments: Array<TableAlignment>,
     cell: @Composable (rowIndex: Int, columnIndex: Int, alignment: TableAlignment) -> Unit,
+    widthOf: (rowIndex: Int, columnIndex: Int) -> Int,
 ): Array<Array<Placeable>> =
     Array(preferredCells.size) { rowIndex ->
-        Array(columnWidths.size) { columnIndex ->
+        Array(alignments.size) { columnIndex ->
             val preferred = preferredCells[rowIndex][columnIndex]
-            if (preferred.width <= columnWidths[columnIndex]) {
+            val width = widthOf(rowIndex, columnIndex)
+            if (preferred.width <= width) {
                 preferred
             } else {
                 subcompose("cell_${rowIndex}_$columnIndex") {
                     cell(rowIndex, columnIndex, alignments[columnIndex])
-                }.first().measure(Constraints(maxWidth = columnWidths[columnIndex]))
+                }.first().measure(Constraints(maxWidth = width))
             }
         }
     }

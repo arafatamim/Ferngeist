@@ -116,6 +116,13 @@ class MarkdownRevealTest {
     }
 
     @Test
+    fun `a findings fence costs one step because its list is drawn whole`() {
+        val blocks = parse("```findings\n- [low] Unused (a.kt:3)\n```\n")
+
+        assertEquals(1, blocks.sumOf { it.revealLength() })
+    }
+
+    @Test
     fun `an ordinary fence still costs its source length`() {
         val fence = parse("```kotlin\nval a = 1\n```\n").filterIsInstance<BlockNode.FencedCodeBlock>().single()
 

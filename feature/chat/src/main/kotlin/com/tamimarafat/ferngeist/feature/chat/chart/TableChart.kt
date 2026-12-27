@@ -208,6 +208,6 @@ private val indexHeaders = setOf("#", "no", "id", "line", "pr", "issue", "port")
 private val totalLabels = setOf("total", "sum", "average", "avg", "mean", "overall")
 private val headerUnit = Regex("""(.*\S)\s*\(([^()]+)\)""")
 private val knownUnits =
-    "% $ € £ ¥ ₹ ns µs μs us ms s sec min h d days B KB kB MB GB TB KiB MiB GiB bytes px dp fps Hz MHz GHz"
+    "% $ € £ ¥ ₹ ns µs μs us ms s sec min h d days B KB kB MB GB TB KiB MiB GiB bytes mm cm m km g kg W °C px dp fps Hz MHz GHz"
         .split(' ')
         .toSet()

@@ -145,11 +145,12 @@ private fun FindingsList(
 
 /**
  * Saved with the findings it belongs to: rememberSaveable restores by position alone, so ticks made
- * on one list would otherwise land on whatever list holds the slot after a reload.
+ * on one list would otherwise land on whatever list holds the slot after a reload. The key is text,
+ * as an enum's own hash changes with the process.
  */
 @Composable
 private fun rememberTicked(findings: List<Finding>) =
-    findings.hashCode().let { key ->
+    findings.toString().hashCode().let { key ->
         val saver =
             listSaver<Set<Int>, Int>(
                 save = { ticked -> listOf(key) + ticked },

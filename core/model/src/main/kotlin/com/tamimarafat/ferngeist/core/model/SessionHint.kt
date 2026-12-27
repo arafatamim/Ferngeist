@@ -12,12 +12,10 @@ object SessionHint {
     /** [body] wrapped in the instruction tags, ready to prepend to the first prompt. */
     fun wrap(body: String): String = "$MARKER\n${body.trimEnd()}\n$END_MARKER"
 
-    /** [text] with a complete tagged span removed; text without both tags is returned unchanged. */
+    /** [text] without the complete tagged span it opens with. Tags anywhere else are the user's own words. */
     fun strip(text: String): String {
-        val start = text.indexOf(MARKER)
-        val end = if (start < 0) -1 else text.indexOf(END_MARKER, start + MARKER.length)
-        if (end < 0) return text
-        return (text.substring(0, start) + text.substring(end + END_MARKER.length)).trim()
+        val end = if (text.trimStart().startsWith(MARKER)) text.indexOf(END_MARKER) else -1
+        return if (end < 0) text else text.substring(end + END_MARKER.length).trim()
     }
 
     /**

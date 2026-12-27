@@ -83,6 +83,21 @@ class ChartBlockTest {
     }
 
     @Test
+    fun chosenMeasure_isNotRestoredOnATableWithTheSameWordsInOtherPlaces() {
+        val rows = listOf("D", "E", "F", "G").mapIndexed { row, label -> "| $label | 1$row | 2$row |" }
+        show(
+            "| T | A (ms) | B (MB) | C (s) |\n|---|---|---|---|\n" +
+                rows.mapIndexed { row, cells -> "$cells 3$row |\n" }.joinToString(""),
+        )
+        chip("C (s)").performClick()
+
+        val moved = listOf("| C (s) | 15 | 25 |") + rows
+        recreate("| T | A (ms) | B (MB) |\n|---|---|---|\n" + moved.joinToString("") { "$it\n" })
+
+        chip("A (ms)").assertIsSelected()
+    }
+
+    @Test
     fun chartFence_drawsItsTitleTableAndRequestedLine() {
         show("```chart line \"p95 by build\"\n$THREE_BUILDS```\n")
 

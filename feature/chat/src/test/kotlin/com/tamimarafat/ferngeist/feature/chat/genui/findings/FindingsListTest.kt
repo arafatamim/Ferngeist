@@ -2,6 +2,11 @@ package com.tamimarafat.ferngeist.feature.chat.genui.findings
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -14,6 +19,7 @@ import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownBlocks
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.ui.LocalWorkspaceRoot
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,6 +34,9 @@ import org.robolectric.annotation.GraphicsMode
 class FindingsListTest {
     private val drafts = mutableListOf<String>()
     private val opened = mutableListOf<Pair<List<String>, Int?>>()
+
+    private var markdown = FENCE
+    private var registry by mutableStateOf<SaveableStateRegistry?>(SaveableStateRegistry(null) { true })
 
     @get:Rule
     val compose = createComposeRule()
@@ -76,6 +85,37 @@ class FindingsListTest {
     }
 
     @Test
+    fun more_opensTheRestOfALongDetail() {
+        val detail = "A sentence that goes on about what breaks. ".repeat(8).trim()
+        render("```findings\n- [low] Unused\n  $detail\n```\n")
+
+        fun height() =
+            compose
+                .onNodeWithText(detail, useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .size.height
+        val collapsed = height()
+
+        compose.onNodeWithText("More").performClick()
+        assertTrue(height() > collapsed)
+
+        compose.onNodeWithText("Less").performClick()
+        assertEquals(collapsed, height())
+    }
+
+    @Test
+    fun ticks_areRestoredOnTheirOwnListOnly() {
+        render(FENCE)
+        compose.onNodeWithText("Second").performClick()
+
+        recreate(FENCE)
+        compose.onNodeWithText("1 of 3 selected").assertExists()
+
+        recreate(FENCE.replace("Third", "Other"))
+        compose.onNodeWithText("3 findings").assertExists()
+    }
+
+    @Test
     fun unreadableFence_staysACodeBlock() {
         render("```findings\n- [low] Unused\nAnd a note.\n```\n")
 
@@ -86,7 +126,7 @@ class FindingsListTest {
         markdown: String,
         growing: Boolean = false,
     ) {
-        val blocks = IncrementalMarkdown().apply { update(markdown) }.document.blocks
+        this.markdown = markdown
         val access =
             ArtifactAccess(
                 open = {},
@@ -103,12 +143,24 @@ class FindingsListTest {
                 quote = null,
                 reply = { drafts += it },
                 chips = null,
-                fences = fencePlacement(blocks, growing = growing, endsReply = true),
             )
         compose.setContent {
-            CompositionLocalProvider(LocalWorkspaceRoot provides "/work") {
-                MaterialTheme { MarkdownBlocks(blocks = blocks, host = host) }
+            registry?.let {
+                CompositionLocalProvider(LocalWorkspaceRoot provides "/work", LocalSaveableStateRegistry provides it) {
+                    val blocks = IncrementalMarkdown().apply { update(this@FindingsListTest.markdown) }.document.blocks
+                    val fences = fencePlacement(blocks, growing = growing, endsReply = true)
+                    MaterialTheme { MarkdownBlocks(blocks = blocks, host = host.copy(fences = fences)) }
+                }
             }
+        }
+    }
+
+    /** Disposes the content and rebuilds it, showing [markdown], from what it saved. */
+    private fun recreate(markdown: String) {
+        val saved = compose.runOnIdle { checkNotNull(registry).performSave().also { registry = null } }
+        compose.runOnIdle {
+            this.markdown = markdown
+            registry = SaveableStateRegistry(saved) { true }
         }
     }
 

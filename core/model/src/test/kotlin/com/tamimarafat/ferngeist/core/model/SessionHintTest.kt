@@ -11,10 +11,12 @@ class SessionHintTest {
     }
 
     @Test
-    fun text_around_the_span_is_preserved() {
+    fun only_a_span_that_opens_the_text_is_removed() {
         val hint = SessionHint.wrap("charts are available")
+        val quoted = "Explain $hint please"
 
-        assertEquals("before\n\nafter", SessionHint.strip("before\n$hint\nafter"))
+        assertEquals("after", SessionHint.strip("$hint\nafter"))
+        assertEquals("the user wrote these tags", quoted, SessionHint.strip(quoted))
     }
 
     @Test

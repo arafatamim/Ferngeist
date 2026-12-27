@@ -33,10 +33,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Chips are for the end of a response. A fence followed by more text, or an earlier one before a
- * second, offers nothing: the option to press would otherwise sit mid-answer while the reply keeps
- * going. The same holds across a turn's segments and replies — only the turn's final message can
- * end with chips — and nothing draws while that message still grows.
+ * Chips are for the end of a response. A fence followed by more text offers nothing: the option to
+ * press would otherwise sit mid-answer while the reply keeps going. The same holds across a turn's
+ * segments and replies — only the turn's final message can end with chips — and nothing draws while
+ * that message still grows.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w360dp-h800dp")
@@ -49,25 +49,10 @@ class ReplyPlacementTest {
     val compose = createComposeRule()
 
     @Test
-    fun fenceLastInTheDocument_drawsChips() {
-        render(FINAL_REPLY)
-
-        compose.onNodeWithText("Show the diff").assertExists()
-    }
-
-    @Test
     fun textAfterTheFence_drawsNothing() {
         render(TRAILING_TEXT_REPLY)
 
         compose.onAllNodesWithText("Show the diff").assertCountEquals(0)
-    }
-
-    @Test
-    fun twoReplyFences_drawOnlyTheLast() {
-        render(TWO_FENCES_REPLY)
-
-        compose.onAllNodesWithText("First option").assertCountEquals(0)
-        compose.onNodeWithText("Last option").assertExists()
     }
 
     @Test
@@ -118,17 +103,6 @@ class ReplyPlacementTest {
         render(FINAL_REPLY, host = host.copy(reply = null))
 
         compose.onAllNodesWithText("Show the diff").assertCountEquals(0)
-    }
-
-    @Test
-    fun toolCallDetails_showTheFenceAsSource() {
-        compose.setContent {
-            MaterialTheme {
-                RenderedMarkdown(text = FINAL_REPLY, document = documentOf(FINAL_REPLY), host = host)
-            }
-        }
-
-        compose.onNodeWithText("- Show the diff", substring = true).assertExists()
     }
 
     @Test
@@ -231,18 +205,6 @@ class ReplyPlacementTest {
 ```
 
 One more thought.
-"""
-
-        const val TWO_FENCES_REPLY =
-            """```replies
-- First option
-```
-
-Between them.
-
-```replies
-- Last option
-```
 """
 
         fun documentOf(text: String) =

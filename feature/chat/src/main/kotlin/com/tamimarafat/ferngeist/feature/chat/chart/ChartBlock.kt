@@ -22,7 +22,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,18 +43,18 @@ internal fun ChartBlock(
     chart: ChartData,
     modifier: Modifier = Modifier,
 ) {
-    var mask by rememberMeasureMask(chart)
+    var shown by rememberShown(chart)
     val colors = with(MaterialTheme.colorScheme) { listOf(primary, tertiary, secondary, onSurfaceVariant) }
     val all =
         remember(chart, colors) {
             chart.measures.mapIndexed { index, measure -> ColoredMeasure(measure, colors[index % colors.size]) }
         }
-    val drawn = remember(all, mask) { all.filterIndexed { index, _ -> mask.shows(index) } }
+    val drawn = remember(all, shown) { all.filterIndexed { index, _ -> index in shown } }
     // The table above holds the same text, so selecting across both would copy it twice.
     DisableSelection {
         Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (all.size > 1) {
-                MeasureChips(all = all, mask = mask, onSelect = { mask = chart.select(mask, it) })
+                MeasureChips(all = all, shown = shown, onSelect = { shown = chart.select(shown, it) })
             } else {
                 Text(text = all.single().measure.title, style = MaterialTheme.typography.labelMedium)
             }
@@ -78,7 +78,7 @@ internal fun ChartBlock(
 @Composable
 private fun MeasureChips(
     all: List<ColoredMeasure>,
-    mask: Int,
+    shown: Set<Int>,
     onSelect: (Int) -> Unit,
 ) {
     Row(
@@ -87,7 +87,7 @@ private fun MeasureChips(
     ) {
         all.forEachIndexed { index, (measure, color) ->
             FilterChip(
-                selected = mask.shows(index),
+                selected = index in shown,
                 onClick = { onSelect(index) },
                 label = { Text(measure.title) },
                 leadingIcon = { Box(Modifier.size(10.dp).background(color, CircleShape)) },
@@ -97,34 +97,35 @@ private fun MeasureChips(
 }
 
 /**
- * Which measures are on show, one bit each. It is saved with the table's own text because
+ * Which measures are on show, by index. They are saved with the chart they belong to because
  * rememberSaveable restores by position alone: a choice made for one table would otherwise land on
- * whatever table holds the slot after a reload.
+ * whatever table holds the slot after a reload. The key is text, as an enum's own hash changes with
+ * the process.
  */
 @Composable
-private fun rememberMeasureMask(chart: ChartData) =
-    (listOf(chart.shared.toString()) + chart.measures.map { it.title } + chart.labels).joinToString("|").let { key ->
+private fun rememberShown(chart: ChartData) =
+    chart.toString().hashCode().let { key ->
         val saver =
-            listSaver<Int, Any>(
-                save = { mask -> listOf(key, mask) },
-                restore = { saved -> (saved[1] as Int).takeIf { saved[0] == key } ?: chart.initialMask },
+            listSaver<Set<Int>, Int>(
+                save = { shown -> listOf(key) + shown },
+                restore = { saved -> if (saved.first() == key) saved.drop(1).toSet() else chart.initiallyShown },
             )
-        rememberSaveable(key, stateSaver = saver) { mutableIntStateOf(chart.initialMask) }
+        rememberSaveable(key, stateSaver = saver) { mutableStateOf(chart.initiallyShown) }
     }
 
-private val ChartData.initialMask: Int
-    get() = if (shared) (1 shl measures.size) - 1 else 1
-
-private fun Int.shows(index: Int): Boolean = this and (1 shl index) != 0
+private val ChartData.initiallyShown: Set<Int>
+    get() = if (shared) measures.indices.toSet() else setOf(0)
 
 /** Measures on one axis switch on and off, though never the last one; others replace each other. */
 private fun ChartData.select(
-    mask: Int,
+    shown: Set<Int>,
     index: Int,
-): Int {
-    val bit = 1 shl index
-    return if (shared) (mask xor bit).takeIf { it != 0 } ?: mask else bit
-}
+): Set<Int> =
+    when {
+        !shared -> setOf(index)
+        index in shown -> (shown - index).ifEmpty { shown }
+        else -> shown + index
+    }
 
 private const val FINDINGS = """
 Lint findings by module:

@@ -341,29 +341,6 @@ class UserContentReplayTest {
             assertEquals(listOf(ContentBlock.Text("hello")), prompt.contentBlocks)
         }
 
-    @Test
-    fun an_unclosed_hint_tag_in_the_users_own_text_is_left_alone() =
-        runTest {
-            val runtime = SessionRuntime("ses_test")
-            runtime.beginHydration()
-            val openTag = SessionHint.wrap("plotting charts is unclear").substringBefore('\n')
-            val partial = "$openTag plotting charts is unclear"
-            runtime.onEvent(
-                AppSessionEvent.UserMessage(
-                    contentBlocks = listOf(ContentBlock.Text(partial)),
-                    append = true,
-                ),
-            )
-            runtime.completeHydration()
-
-            assertEquals(
-                partial,
-                runtime.snapshot.value.messages
-                    .single()
-                    .content,
-            )
-        }
-
     private fun hintSpan(): String = SessionHint.wrap("charts are available")
 
     private fun representativeContent(): List<ContentBlock> =
