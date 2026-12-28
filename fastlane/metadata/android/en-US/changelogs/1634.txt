@@ -1,0 +1,9 @@
+Preview of 1.9.0. Please tell us what breaks!
+
+• Charts: ask for one, or see bars in tables of numbers
+• Suggested replies: tap one to edit and send it
+• Code reviews: tick the findings you want fixed
+• Beta: run the gateway on this phone with Porthole (arm64 only)
+• Fixed running tools shown as failed when the connection drops
+
+The chart, reply and findings formats may still change.
