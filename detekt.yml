@@ -63,7 +63,7 @@ complexity:
     allowedWithLengthLessThan: 5
 
 Compose:
-  # Theme tokens plus transcript/workspace context the markdown renderer reads at depth.
+  # Theme tokens and transcript/workspace context the markdown renderer reads at depth.
   CompositionLocalAllowlist:
     allowedCompositionLocals:
       - LocalGitSemanticColors

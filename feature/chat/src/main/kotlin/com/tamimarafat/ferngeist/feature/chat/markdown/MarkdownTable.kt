@@ -7,17 +7,24 @@
 
 package com.tamimarafat.ferngeist.feature.chat.markdown
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -26,12 +33,20 @@ import androidx.compose.ui.unit.dp
 import com.adamglin.compose.markdown.core.model.BlockNode
 import com.adamglin.compose.markdown.core.model.TableAlignment
 import com.tamimarafat.ferngeist.core.common.ui.edgeFadeMask
+import com.tamimarafat.ferngeist.feature.chat.chart.ChartBlock
+import com.tamimarafat.ferngeist.feature.chat.chart.ChartRequest
+import com.tamimarafat.ferngeist.feature.chat.chart.TableBars
+import com.tamimarafat.ferngeist.feature.chat.chart.mayBecomeTable
+import com.tamimarafat.ferngeist.feature.chat.chart.readChart
+import com.tamimarafat.ferngeist.feature.chat.chart.readChartFence
+import com.tamimarafat.ferngeist.feature.chat.chart.tableBars
 
 @Composable
 internal fun TableBlock(
     block: BlockNode.TableBlock,
     styles: MarkdownBlockStyles,
     modifier: Modifier = Modifier,
+    bars: TableBars? = null,
 ) {
     val rows = remember(block) { listOf(block.header) + block.rows }
     val columnCount = block.header.cells.size
@@ -77,6 +92,7 @@ internal fun TableBlock(
             alignments = block.alignments,
             availableWidth = (maxWidth - framePadding * 2).coerceAtLeast(0.dp),
             minColumnWidth = minColumnWidth,
+            bars = bars,
             modifier =
                 Modifier
                     .edgeFadeMask(scrollState = scrollState, orientation = Orientation.Horizontal)
@@ -89,6 +105,7 @@ internal fun TableBlock(
             divider = {
                 MarkdownDivider(color = borderColor)
             },
+            bar = { Box(Modifier.background(MaterialTheme.colorScheme.primary, RoundedCornerShape(3.dp))) },
         ) { rowIndex, columnIndex, alignment ->
             val model = cellModels[rowIndex][columnIndex]
             val baseStyle = if (rowIndex == 0) headerStyle else bodyStyle
@@ -128,3 +145,64 @@ private fun TableAlignment.toTextAlign(): TextAlign =
         TableAlignment.Right -> TextAlign.End
         TableAlignment.Default, TableAlignment.Left -> TextAlign.Start
     }
+
+/**
+ * A table and, once [complete], its numbers drawn as bars inside it or as a chart below it. [title]
+ * and [request] come from a `chart` fence.
+ */
+@Composable
+internal fun ChartedTable(
+    table: BlockNode.TableBlock,
+    styles: MarkdownBlockStyles,
+    complete: Boolean,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    request: ChartRequest? = null,
+) {
+    val chart = remember(table, complete, request) { if (complete) table.readChart(request) else null }
+    val bars = remember(chart) { chart?.tableBars() }
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (title != null) {
+            BasicText(
+                text = title,
+                style = MarkdownTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+            )
+        }
+        TableBlock(block = table, styles = styles, bars = bars)
+        if (chart != null && bars == null) ChartBlock(chart)
+    }
+}
+
+/** A `chart` fence draws as its table; one that holds anything else stays a code block. */
+@Composable
+internal fun ChartFenceBlock(
+    block: BlockNode.FencedCodeBlock,
+    styles: MarkdownBlockStyles,
+    growing: Boolean,
+    modifier: Modifier = Modifier,
+    reveal: BlockReveal? = null,
+) {
+    val alpha = rememberAtomicRevealAlpha(reveal)
+    val whole = modifier.graphicsLayer { this.alpha = alpha.value }
+    val fence = remember(block) { block.readChartFence() }
+    val open = growing && !block.isClosed
+    if (fence != null) {
+        ChartedTable(
+            table = fence.table,
+            styles = styles,
+            complete = !open,
+            modifier = whole,
+            title = fence.title,
+            request = fence.request,
+        )
+    } else if (!open || !block.mayBecomeTable) {
+        CodeBlock(
+            literal = block.literal,
+            languageHint = block.languageHint,
+            infoString = block.infoString,
+            isClosed = block.isClosed,
+            styles = styles,
+            modifier = whole,
+        )
+    }
+}

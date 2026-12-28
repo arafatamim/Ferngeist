@@ -292,5 +292,30 @@
     <string name="artifact_no_viewer">Nenhum app pode abrir este arquivo</string>
     <string name="artifact_saved">%1$s salvo</string>
     <string name="artifact_save_failed">Não foi possível salvar %1$s</string>
+    <string name="chat_effort_desc">Esforço de raciocínio</string>
+    <string name="chat_attach_photos_desc">Anexar fotos</string>
+    <string name="chat_attach_camera_desc">Tirar uma foto</string>
+    <string name="chat_camera_unavailable">Não foi possível abrir a câmera.</string>
+    <string name="embedded_blob_unavailable">Anexo indisponível.</string>
+    <string name="embedded_blob_too_large">O anexo excede o limite de cache de 100 MB.</string>
+    <string name="chart_canvas_description">Gráfico: %1$s</string>
+    <string name="suggested_reply_description">Adicionar %1$s à sua mensagem</string>
+    <plurals name="findings_count">
+        <item quantity="one">%1$d problema</item>
+        <item quantity="other">%1$d problemas</item>
+        <item quantity="many">%1$d problemas</item>
+    </plurals>
+    <string name="findings_selected">%1$d de %2$d selecionados</string>
+    <string name="findings_select_all">Selecionar tudo</string>
+    <string name="findings_clear">Limpar seleção</string>
+    <string name="findings_high">Alta</string>
+    <string name="findings_medium">Média</string>
+    <string name="findings_low">Baixa</string>
+    <string name="findings_more">Mais</string>
+    <string name="findings_less">Menos</string>
+    <string name="findings_fix_none">Escolha o que corrigir</string>
+    <string name="findings_fix_one">Corrigir este</string>
+    <string name="findings_fix_many">Corrigir estes %1$d</string>
+    <string name="findings_fix_one_message">Corrija este problema:</string>
+    <string name="findings_fix_many_message">Corrija estes problemas:</string>
 </resources>
-

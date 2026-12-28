@@ -61,6 +61,7 @@ class TurnFoldFollowTest {
                                     images = null,
                                     audio = null,
                                     quote = null,
+                                    reply = null,
                                     chips = null,
                                 ),
                             rails = null,

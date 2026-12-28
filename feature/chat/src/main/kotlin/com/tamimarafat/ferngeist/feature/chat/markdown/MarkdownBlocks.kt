@@ -66,6 +66,7 @@ import com.tamimarafat.ferngeist.core.git.syntax.SyntaxLanguageResolver
 import com.tamimarafat.ferngeist.core.git.syntax.rememberHighlightedCode
 import com.tamimarafat.ferngeist.core.git.syntax.styledCode
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ParagraphAttachments
+import com.tamimarafat.ferngeist.feature.chat.genui.FencedBlock
 import com.tamimarafat.ferngeist.feature.chat.markdown.image.MarkdownImage
 import com.tamimarafat.ferngeist.feature.chat.selection.QuoteSelectionContainer
 
@@ -133,11 +134,7 @@ internal fun MarkdownBlocksLazy(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(blocks, key = { it.id.raw }) { block ->
-                    MarkdownBlock(
-                        block = block,
-                        styles = styles,
-                        host = null,
-                    )
+                    MarkdownBlock(block = block, styles = styles, host = null)
                 }
                 if (footer != null) {
                     item { footer() }
@@ -185,16 +182,7 @@ private fun MarkdownBlock(
                 reveal = reveal,
             )
 
-        is BlockNode.FencedCodeBlock ->
-            CodeBlock(
-                literal = block.literal,
-                languageHint = block.languageHint,
-                infoString = block.infoString,
-                isClosed = block.isClosed,
-                styles = styles,
-                modifier = modifier,
-                reveal = reveal,
-            )
+        is BlockNode.FencedCodeBlock -> FencedBlock(block, styles, host, reveal, modifier)
 
         is BlockNode.Heading -> MarkdownHeading(block, styles, reveal, host?.chips, modifier)
 
@@ -210,9 +198,10 @@ private fun MarkdownBlock(
         is BlockNode.TableBlock -> {
             // Tables render whole: a half-revealed grid reflows every column as cells fill.
             val alpha = rememberAtomicRevealAlpha(reveal)
-            TableBlock(
-                block = block,
+            ChartedTable(
+                table = block,
                 styles = styles,
+                complete = host?.fences?.isComplete(block) == true,
                 modifier = modifier.graphicsLayer { this.alpha = alpha.value },
             )
         }
@@ -392,7 +381,7 @@ private fun QuoteBlock(
 }
 
 @Composable
-private fun CodeBlock(
+internal fun CodeBlock(
     literal: String,
     languageHint: String?,
     infoString: String?,

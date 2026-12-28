@@ -268,5 +268,29 @@
     <string name="artifact_no_viewer">এই ফাইলটি খোলার মতো কোনো অ্যাপ নেই</string>
     <string name="artifact_saved">%1$s সংরক্ষিত হয়েছে</string>
     <string name="artifact_save_failed">%1$s সংরক্ষণ করা যায়নি</string>
+    <string name="chat_effort_desc">যুক্তির মাত্রা</string>
+    <string name="chat_attach_photos_desc">ছবি সংযুক্ত করুন</string>
+    <string name="chat_attach_camera_desc">ছবি তুলুন</string>
+    <string name="chat_camera_unavailable">ক্যামেরা খোলা যায়নি।</string>
+    <string name="embedded_blob_unavailable">সংযুক্তি পাওয়া যাচ্ছে না।</string>
+    <string name="embedded_blob_too_large">সংযুক্তিটি ১০০ MB ক্যাশ সীমা ছাড়িয়েছে।</string>
+    <string name="chart_canvas_description">চার্ট: %1$s</string>
+    <string name="suggested_reply_description">আপনার বার্তায় %1$s যোগ করুন</string>
+    <plurals name="findings_count">
+        <item quantity="one">%1$dটি সমস্যা</item>
+        <item quantity="other">%1$dটি সমস্যা</item>
+    </plurals>
+    <string name="findings_selected">%2$dটির মধ্যে %1$dটি নির্বাচিত</string>
+    <string name="findings_select_all">সব নির্বাচন করুন</string>
+    <string name="findings_clear">মুছুন</string>
+    <string name="findings_high">উচ্চ</string>
+    <string name="findings_medium">মাঝারি</string>
+    <string name="findings_low">নিম্ন</string>
+    <string name="findings_more">আরও</string>
+    <string name="findings_less">কম</string>
+    <string name="findings_fix_none">কী ঠিক করবেন বেছে নিন</string>
+    <string name="findings_fix_one">এটি ঠিক করুন</string>
+    <string name="findings_fix_many">এই %1$dটি ঠিক করুন</string>
+    <string name="findings_fix_one_message">এই সমস্যাটি ঠিক করো:</string>
+    <string name="findings_fix_many_message">এই সমস্যাগুলো ঠিক করো:</string>
 </resources>
-

@@ -37,6 +37,7 @@ private val previewHost =
         images = null,
         audio = null,
         quote = null,
+        reply = null,
         chips = null,
     )
 

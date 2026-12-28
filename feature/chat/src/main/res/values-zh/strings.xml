@@ -251,5 +251,28 @@
     <string name="artifact_no_viewer">没有可以打开此文件的应用</string>
     <string name="artifact_saved">已保存 %1$s</string>
     <string name="artifact_save_failed">无法保存 %1$s</string>
+    <string name="chat_effort_desc">推理力度</string>
+    <string name="chat_attach_photos_desc">附加照片</string>
+    <string name="chat_attach_camera_desc">拍照</string>
+    <string name="chat_camera_unavailable">无法打开相机。</string>
+    <string name="embedded_blob_unavailable">附件不可用。</string>
+    <string name="embedded_blob_too_large">附件超过 100 MB 缓存上限。</string>
+    <string name="chart_canvas_description">图表：%1$s</string>
+    <string name="suggested_reply_description">将 %1$s 添加到消息</string>
+    <plurals name="findings_count">
+        <item quantity="other">%1$d 个问题</item>
+    </plurals>
+    <string name="findings_selected">已选 %1$d/%2$d</string>
+    <string name="findings_select_all">全选</string>
+    <string name="findings_clear">清除</string>
+    <string name="findings_high">高</string>
+    <string name="findings_medium">中</string>
+    <string name="findings_low">低</string>
+    <string name="findings_more">展开</string>
+    <string name="findings_less">收起</string>
+    <string name="findings_fix_none">选择要修复的问题</string>
+    <string name="findings_fix_one">修复此项</string>
+    <string name="findings_fix_many">修复这 %1$d 项</string>
+    <string name="findings_fix_one_message">修复这个问题：</string>
+    <string name="findings_fix_many_message">修复这些问题：</string>
 </resources>
-

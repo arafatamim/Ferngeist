@@ -74,8 +74,8 @@ internal fun newHub(
                 maxHotConnections = maxHot,
                 maxGatewaySessionsPerDevice = maxGateway,
                 clock = clock,
+                ioDispatcher = dispatcher,
             ),
-        ioDispatcher = dispatcher,
     )
 
 /** A connected chat registration; like the facade, it hands the hub the chat's transport. */

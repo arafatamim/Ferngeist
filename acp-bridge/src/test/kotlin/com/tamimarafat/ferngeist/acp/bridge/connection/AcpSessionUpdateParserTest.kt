@@ -7,6 +7,8 @@ import com.agentclientprotocol.model.AvailableCommandInput
 import com.agentclientprotocol.model.ContentBlock
 import com.agentclientprotocol.model.EmbeddedResourceResource
 import com.agentclientprotocol.model.MessageId
+import com.agentclientprotocol.model.SessionId
+import com.agentclientprotocol.model.SessionInfo
 import com.agentclientprotocol.model.SessionUpdate
 import com.agentclientprotocol.model.ToolCallId
 import com.agentclientprotocol.model.ToolCallLocation
@@ -14,11 +16,13 @@ import com.agentclientprotocol.model.ToolKind
 import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent
 import com.tamimarafat.ferngeist.acp.bridge.session.text
 import com.tamimarafat.ferngeist.core.model.ChatResourceLink
+import com.tamimarafat.ferngeist.core.model.SessionHint
 import com.tamimarafat.ferngeist.core.model.content.chatFile
 import com.tamimarafat.ferngeist.core.model.content.chatImage
 import com.tamimarafat.ferngeist.core.model.content.chatResourceLink
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AcpSessionUpdateParserTest {
@@ -57,6 +61,17 @@ class AcpSessionUpdateParserTest {
         assertEquals(8192L, usage.contextWindowTokens)
         assertEquals(0.52, usage.costAmount ?: 0.0, 0.0001)
         assertEquals("USD", usage.costCurrency)
+    }
+
+    @Test
+    fun `a listed or pushed title that is the session hint is dropped`() {
+        val leaked = SessionHint.wrap("charts are available").take(30)
+
+        val listed = SessionInfo(SessionId("s1"), cwd = "/", title = leaked).toSessionSummary()
+        val pushed = invokeMapSessionUpdateToEvent(SessionUpdate.SessionInfoUpdate(title = leaked))
+
+        assertNull(listed.title)
+        assertNull((pushed as AppSessionEvent.SessionInfoUpdated).title)
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.tamimarafat.ferngeist.acp.bridge.catalog.project
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpSessionUpdateMapper
 import com.tamimarafat.ferngeist.core.model.GatewaySource
 import com.tamimarafat.ferngeist.core.model.LaunchableTarget
+import com.tamimarafat.ferngeist.core.model.SessionHint
 import com.tamimarafat.ferngeist.core.model.SessionSummary
 import com.tamimarafat.ferngeist.core.model.isInside
 import com.tamimarafat.ferngeist.core.model.projectName
@@ -97,7 +98,7 @@ internal fun GatewayProjectChat.toProjectChat(target: LaunchableTarget.GatewayAg
             summary =
                 SessionSummary(
                     id = sessionId,
-                    title = title,
+                    title = SessionHint.titleOrNull(title),
                     cwd = cwd,
                     updatedAt = AcpSessionUpdateMapper.parseIsoOrMillis(updatedAt),
                     serverId = target.id,

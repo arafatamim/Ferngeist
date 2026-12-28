@@ -40,6 +40,7 @@ import com.tamimarafat.ferngeist.feature.chat.ChatState
 import com.tamimarafat.ferngeist.feature.chat.ChatViewModel
 import com.tamimarafat.ferngeist.feature.chat.OnSwitchSession
 import com.tamimarafat.ferngeist.feature.chat.activity.ActiveElsewhereDialog
+import com.tamimarafat.ferngeist.feature.chat.selection.appendReplyDraft
 import com.tamimarafat.ferngeist.feature.chat.selection.quoteDraft
 import com.tamimarafat.ferngeist.feature.chat.ui.audio.rememberAudioPlaybackController
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.AttachmentPickers
@@ -166,6 +167,13 @@ fun ChatScreen(
             val draft = screenState.mutations.messageText
             draft.edit { replace(0, length, quoteDraft(toString(), selected)) }
             screenState.mutations.openComposer()
+        },
+        replyDraft = { reply ->
+            val draft = screenState.mutations.messageText
+            draft.edit { replace(0, length, appendReplyDraft(toString(), reply)) }
+            screenState.mutations.openComposer()
+            // The editor requests focus on composition; an already-open composer needs the trigger.
+            screenState.mutations.composerFocusTrigger.value++
         },
         modifier = modifier,
         showBackButton = showBackButton,

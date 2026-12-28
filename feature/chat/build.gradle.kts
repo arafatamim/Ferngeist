@@ -90,6 +90,9 @@ dependencies {
     // Diff
     implementation(libs.diff.kotlin)
 
+    // Charts: axes, category-label placement and horizontal scrolling come from the library.
+    implementation(libs.vico.compose.m3)
+
     // Commit author avatars; core/common supplies the network fetcher.
     implementation(libs.coil.compose)
 

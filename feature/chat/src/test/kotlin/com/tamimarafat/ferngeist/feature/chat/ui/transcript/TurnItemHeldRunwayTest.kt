@@ -47,7 +47,15 @@ class TurnItemHeldRunwayTest {
                         onToolCallClick = {},
                         onRetryMessage = null,
                         modifier = Modifier.onSizeChanged { heights += it.height },
-                        host = MarkdownHost(artifacts = null, images = null, audio = null, quote = null, chips = null),
+                        host =
+                            MarkdownHost(
+                                artifacts = null,
+                                images = null,
+                                audio = null,
+                                quote = null,
+                                reply = null,
+                                chips = null,
+                            ),
                         rails = null,
                     )
                 }

@@ -11,6 +11,7 @@ import com.tamimarafat.ferngeist.acp.bridge.connection.callbacks.PermissionFlow
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionBridge
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionRuntime
 import com.tamimarafat.ferngeist.acp.bridge.session.deviceRuntime
+import com.tamimarafat.ferngeist.core.model.SessionHintProvider
 import com.tamimarafat.ferngeist.core.model.SessionSummary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -48,6 +49,8 @@ class AcpConnection(
         session: AcpConnectionConfig.ResumeInfo,
     ) -> String,
     private val scope: CoroutineScope,
+    /** Passed to each [SessionBridge], which sends it once per chat; null sends no hint. */
+    hintProvider: SessionHintProvider? = null,
     /** The state each session attached here shows; the hub's, so it outlives this connection. */
     runtimeFor: suspend (sessionId: String) -> SessionRuntime = { deviceRuntime(it) },
 ) {
@@ -98,7 +101,9 @@ class AcpConnection(
             connection = this,
             permissionFlow = PermissionFlow(),
             elicitationFlow = ElicitationFlow(),
-            bridgeFactory = { sessionId -> SessionBridge(sessionId, this, runtimeFor(sessionId)) },
+            bridgeFactory = { sessionId ->
+                SessionBridge(sessionId, this, runtimeFor(sessionId), hintProvider = hintProvider)
+            },
             scope = scope,
         )
 
@@ -328,14 +333,7 @@ class AcpConnection(
             // all items into memory — safe because the server returns a bounded set.
             @OptIn(UnstableApi::class)
             withTimeout(LIST_SESSIONS_TIMEOUT_MS) {
-                client.listSessions(cwd = cwd).toList().map { sessionInfo ->
-                    SessionSummary(
-                        id = sessionInfo.sessionId.value,
-                        title = sessionInfo.title,
-                        cwd = sessionInfo.cwd,
-                        updatedAt = AcpSessionUpdateMapper.parseIsoOrMillis(sessionInfo.updatedAt),
-                    )
-                }
+                client.listSessions(cwd = cwd).toList().map { it.toSessionSummary() }
             }
         }.getOrElse { error -> throw listingFailure(error) }
     }

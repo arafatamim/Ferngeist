@@ -1,12 +1,19 @@
 package com.tamimarafat.ferngeist.acp.bridge.hub
 
 import app.cash.turbine.test
+import com.tamimarafat.ferngeist.acp.bridge.ConnectivityObserverStub
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpConnectionConfig
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpConnectionState
+import com.tamimarafat.ferngeist.acp.bridge.connection.AcpNetwork
+import com.tamimarafat.ferngeist.acp.bridge.connection.ScriptedTransport
+import com.tamimarafat.ferngeist.acp.bridge.connection.clientOver
 import com.tamimarafat.ferngeist.acp.bridge.connection.gateway.GatewaySessionResumeRejectedException
+import com.tamimarafat.ferngeist.acp.bridge.connection.installSdkClient
+import com.tamimarafat.ferngeist.acp.bridge.connection.testHttpClient
 import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionRuntime
 import com.tamimarafat.ferngeist.core.model.NEW_SESSION_ARG
+import com.tamimarafat.ferngeist.core.model.SessionHintProvider
 import com.tamimarafat.ferngeist.gateway.GatewayRequestException
 import com.tamimarafat.ferngeist.gateway.GatewaySessionSummary
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +37,37 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatConnectionHubTest {
+    @Test
+    fun `a chat on the hub's connection tells its agent what the app can draw`() =
+        runTest {
+            val hint =
+                object : SessionHintProvider {
+                    override val hint = "charts are available"
+                }
+            val hub =
+                ChatConnectionHub(
+                    network = AcpNetwork(testHttpClient, ConnectivityObserverStub(initialState = true)),
+                    gatewayRepository = FakeGatewayRepo(),
+                    scope = CoroutineScope(UnconfinedTestDispatcher()),
+                    hintProvider = hint,
+                )
+            val sessions = hub.acquireChatManager("srv").sessions
+            val transport =
+                ScriptedTransport(
+                    mapOf(
+                        "session/new" to listOf("""{"jsonrpc":"2.0","id":${'$'}ID,"result":{"sessionId":"s1"}}"""),
+                        "session/prompt" to
+                            listOf("""{"jsonrpc":"2.0","id":${'$'}ID,"result":{"stopReason":"end_turn"}}"""),
+                    ),
+                )
+            installSdkClient(sessions, clientOver(transport).also { it.protocol.start() })
+
+            checkNotNull(sessions.createSession("/w")).sendPrompt("hello")
+
+            val prompt = transport.sentParams[transport.sentMethods.indexOf("session/prompt")].toString()
+            assertTrue(prompt, "charts are available" in prompt)
+        }
+
     @Test
     fun `resolveSessionTitle is null while no transport is warm`() =
         runTest {

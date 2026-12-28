@@ -4,6 +4,7 @@ import com.tamimarafat.ferngeist.acp.bridge.hub.newHub
 import com.tamimarafat.ferngeist.acp.bridge.hub.registerChat
 import com.tamimarafat.ferngeist.core.model.LaunchableTarget
 import com.tamimarafat.ferngeist.core.model.ServerConfig
+import com.tamimarafat.ferngeist.core.model.SessionHint
 import com.tamimarafat.ferngeist.core.model.SessionSummary
 import com.tamimarafat.ferngeist.core.model.launchConsentKey
 import com.tamimarafat.ferngeist.gateway.projects.GatewayProjectRepo
@@ -23,12 +24,24 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProjectCatalogTest : ProjectCatalogFixture() {
+    @Test
+    fun `a project chat titled with the session hint has no title`() {
+        val leaked = chat("s1").copy(title = SessionHint.wrap("charts are available").take(30))
+
+        assertNull(
+            leaked
+                .toProjectChat(claude)
+                .second.summary.title,
+        )
+    }
+
     @Test
     fun `project refresh waits for consent before requesting projects`() =
         runTest {

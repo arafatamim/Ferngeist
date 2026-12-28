@@ -10,9 +10,13 @@ import com.tamimarafat.ferngeist.acp.bridge.connection.AcpConnection
 import com.tamimarafat.ferngeist.core.model.CachedBlob
 import com.tamimarafat.ferngeist.core.model.ChatFileData
 import com.tamimarafat.ferngeist.core.model.ChatImageData
+import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.PromptExtras
+import com.tamimarafat.ferngeist.core.model.SessionHint
+import com.tamimarafat.ferngeist.core.model.SessionHintProvider
 import com.tamimarafat.ferngeist.core.model.SteerOutcome
 import com.tamimarafat.ferngeist.core.model.blob.EmbeddedBlobStore
+import com.tamimarafat.ferngeist.core.model.content
 import com.tamimarafat.ferngeist.core.model.content.userContentBlocks
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -75,6 +79,8 @@ class SessionBridge(
     /** The chat's state, which outlives this bridge's connection when the hub owns it. */
     internal val runtime: SessionRuntime = deviceRuntime(sessionId),
     defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    /** Sent once, with the first prompt that is not a slash command; null sends no hint. */
+    private val hintProvider: SessionHintProvider? = null,
 ) : SessionPort {
     override val snapshot: StateFlow<SessionSnapshot> = runtime.snapshot
 
@@ -156,6 +162,11 @@ class SessionBridge(
         clientId: String?,
         extras: PromptExtras,
     ) {
+        // A slash command must reach the agent exactly as typed, so the hint waits for the first
+        // prose prompt. The optimistic message below is a user message: read this before it.
+        val hintDue =
+            !text.startsWith('/') &&
+                snapshot.value.messages.none { it.role == ChatMessage.Role.USER && !it.content.startsWith('/') }
         runtime.onLocalPromptStarted(
             text,
             images,
@@ -163,25 +174,29 @@ class SessionBridge(
             clientId = clientId,
             extras = extras,
         )
-        sendWithRollback(text, images, files, clientId, extras)
+        // The hint is agent context, not the user's optimistic bubble: only the wire carries it.
+        val hint = if (hintDue) hintProvider?.hint?.let { SessionHint.wrap(it) } else null
+        val blocks =
+            buildList {
+                hint?.let { add(ContentBlock.Text(it)) }
+                addAll(userContentBlocks(text, images, files, extras.audios, extras.resourceLinks))
+            }
+        sendWithRollback(blocks, clientId)
     }
 
     /**
-     * Sends the prompt through the connection manager; on any failure rolls back the
+     * Sends [blocks] through the connection manager; on any failure rolls back the
      * optimistic message and rethrows so the caller can surface the error.
      */
     @Suppress("TooGenericExceptionCaught")
     private suspend fun sendWithRollback(
-        text: String,
-        images: List<ChatImageData>,
-        files: List<ChatFileData>,
+        blocks: List<ContentBlock>,
         clientId: String?,
-        extras: PromptExtras,
     ) {
         try {
             connectionManager?.sessions?.sendSessionMessage(
                 sessionId = sessionId,
-                blocks = userContentBlocks(text, images, files, extras.audios, extras.resourceLinks),
+                blocks = blocks,
                 clientId = clientId,
             )
         } catch (e: CancellationException) {

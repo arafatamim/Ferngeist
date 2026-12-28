@@ -3,6 +3,7 @@ package com.tamimarafat.ferngeist.feature.chat.markdown
 import com.adamglin.compose.markdown.core.api.MarkdownEngine
 import com.adamglin.compose.markdown.core.dialect.MarkdownDialect
 import com.adamglin.compose.markdown.core.model.BlockNode
+import com.tamimarafat.ferngeist.feature.chat.genui.replies.isRepliesFence
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -101,6 +102,47 @@ class MarkdownRevealTest {
     }
 
     @Test
+    fun `a replies fence costs one step because its chips are drawn whole`() {
+        val blocks = parse("```replies\n- Show the diff\n```\n")
+
+        assertEquals(1, blocks.sumOf { it.revealLength() })
+    }
+
+    @Test
+    fun `a chart fence costs one step because its table is drawn whole`() {
+        val blocks = parse("```chart bar\n| a | b |\n| - | - |\n| x | 10 |\n```\n")
+
+        assertEquals(1, blocks.sumOf { it.revealLength() })
+    }
+
+    @Test
+    fun `a findings fence costs one step because its list is drawn whole`() {
+        val blocks = parse("```findings\n- [low] Unused (a.kt:3)\n```\n")
+
+        assertEquals(1, blocks.sumOf { it.revealLength() })
+    }
+
+    @Test
+    fun `an ordinary fence still costs its source length`() {
+        val fence = parse("```kotlin\nval a = 1\n```\n").filterIsInstance<BlockNode.FencedCodeBlock>().single()
+
+        assertEquals(fence.literal.length, fence.revealLength())
+    }
+
+    @Test
+    fun `a replies fence is recognised in any case and other fences are not`() {
+        val fences =
+            parse(
+                "```replies\n- a\n```\n\n" +
+                    "```  Replies  \n- b\n```\n\n" +
+                    "```reply\n- c\n```\n\n" +
+                    "```kotlin\nval a = 1\n```\n",
+            ).filterIsInstance<BlockNode.FencedCodeBlock>()
+
+        assertEquals(listOf(true, true, false, false), fences.map { it.isRepliesFence })
+    }
+
+    @Test
     fun `reveal length counts the characters the renderer draws, not markdown source`() {
         val blocks =
             MarkdownEngine(MarkdownDialect.GfmCompat)
@@ -143,4 +185,11 @@ class MarkdownRevealTest {
         assertEquals(1, lead.getLinkAnnotations(0, lead.length).size)
         assertEquals("Bold link".length + "one".length + "mid ".length + 1 + " end".length, paragraph.revealLength())
     }
+
+    private fun parse(text: String): List<BlockNode> =
+        MarkdownEngine(MarkdownDialect.GfmCompat)
+            .append(text)
+            .snapshot
+            .document
+            .blocks
 }

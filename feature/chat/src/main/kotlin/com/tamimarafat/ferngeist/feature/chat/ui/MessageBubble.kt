@@ -84,6 +84,7 @@ import com.tamimarafat.ferngeist.feature.chat.artifact.ui.LocalAttachmentSurface
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.LocalTurnPaths
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ResourceLinkCards
 import com.tamimarafat.ferngeist.feature.chat.displayBlocks
+import com.tamimarafat.ferngeist.feature.chat.genui.fencePlacement
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownBlocks
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.markdown.RunReveal
@@ -588,6 +589,10 @@ private fun AssistantMessageContent(
                             markdownDocuments = markdownDocuments,
                             isStreaming = message.isStreaming,
                             isTail = block === blocks.last(),
+                            // Only the closing reply can end the response: TurnReplies hands the
+                            // turn's segments to that reply alone, so an earlier one is followed
+                            // by more replies.
+                            endsReply = turnSegments != null && block === blocks.last(),
                             reveals = reveals,
                             host = proseHost,
                         ) { gateOpen = it }
@@ -715,6 +720,7 @@ private inline fun ColumnScope.AssistantProseBlock(
     markdownDocuments: ImmutableMap<String, MarkdownRenderedDocument>,
     isStreaming: Boolean,
     isTail: Boolean,
+    endsReply: Boolean,
     reveals: BubbleReveals,
     host: MarkdownHost,
     onSettle: (Boolean) -> Unit,
@@ -731,12 +737,15 @@ private inline fun ColumnScope.AssistantProseBlock(
         reveal.target = total
         reveal.isOpen = isTail && isStreaming
     }
-    // Prose only: reasoning rows render through ToolCallGroup, outside this.
+    // Prose only: reasoning rows render through ToolCallGroup, outside this. It is also the one
+    // place `replies` and `chart` fences draw as more than source.
+    val fences = fencePlacement(document?.blocks.orEmpty(), growing = isStreaming, endsReply = endsReply)
+    val proseHost = remember(host, fences) { host.copy(fences = fences) }
     RenderedMarkdown(
         text = block.text,
         document = document,
         reveal = reveal,
-        host = host,
+        host = proseHost,
     )
     Spacer(modifier = Modifier.height(8.dp))
     val settled by remember(reveal) { derivedStateOf { reveal.isSettled } }

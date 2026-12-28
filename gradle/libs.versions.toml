@@ -68,6 +68,8 @@ coil = "3.6.3"
 datastorePreferences = "1.3.0"
 composeMarkdown = "2.1.0"
 syntaxmp = "0.3.0"
+# Charts: axes, label placement and scrolling stay in the library, not hand-drawn.
+vico = "3.4.0"
 
 [libraries]
 compose-rules-detekt = { module = "io.nlopez.compose.rules:detekt", version.ref = "composeRules" }
@@ -151,6 +153,7 @@ compose-markdown-core = { group = "com.adamglin.compose.markdown", name = "markd
 compose-markdown-renderer = { group = "com.adamglin.compose.markdown", name = "markdown-compose", version.ref = "composeMarkdown" }
 syntaxmp-tokenizer = { module = "com.gallatinapps.syntaxmp:syntaxmp-tokenizer", version.ref = "syntaxmp" }
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastorePreferences" }
+vico-compose-m3 = { module = "com.patrykandpatrick.vico:compose-m3", version.ref = "vico" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
