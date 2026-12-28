@@ -22,38 +22,60 @@ internal object AcpSessionUpdateMapper {
     @OptIn(UnstableApi::class)
     fun mapSessionUpdateToEvent(update: SessionUpdate): AppSessionEvent? =
         when (update) {
-            is SessionUpdate.UserMessageChunk -> mapUserMessageChunk(update)
-            is SessionUpdate.AgentMessageChunk ->
-                AppSessionEvent.AgentMessage(
-                    contentBlock = normalizeContent(update.content),
-                    messageId = update.messageId?.value,
-                )
-            is SessionUpdate.AgentThoughtChunk ->
-                AppSessionEvent.AgentThought(contentBlock = normalizeContent(update.content))
-            is SessionUpdate.ToolCall -> mapToolCall(update)
-            is SessionUpdate.ToolCallUpdate -> mapToolCallUpdate(update)
-            is SessionUpdate.PlanUpdate, is SessionUpdate.PlanRemoved ->
-                mapPlanUpdate(
-                    update,
-                    removed = update is SessionUpdate.PlanRemoved,
-                )
-            is SessionUpdate.AvailableCommandsUpdate -> mapAvailableCommands(update)
-            is SessionUpdate.CurrentModeUpdate -> AppSessionEvent.ModeChanged(update.currentModeId.value)
-            is SessionUpdate.UsageUpdate -> mapUsageUpdate(update)
-            is SessionUpdate.ConfigOptionUpdate -> mapConfigOptionUpdate(update)
-            is SessionUpdate.SessionInfoUpdate -> mapSessionInfoUpdate(update)
-            is SessionUpdate.PlanUpdateV2 -> mapPlanUpdateV2(update)
-            else -> AppSessionEvent.Unknown(update.toString())
-        }
+            is SessionUpdate.UserMessageChunk -> {
+                mapUserMessageChunk(update)
+            }
 
-    @OptIn(UnstableApi::class)
-    private fun mapPlanUpdate(
-        update: SessionUpdate,
-        removed: Boolean,
-    ): AppSessionEvent =
-        AppSessionEvent.PlanUpdated(
-            entries = if (removed) emptyList() else (update as SessionUpdate.PlanUpdate).entries,
-        )
+            is SessionUpdate.AgentMessageChunk -> {
+                mapAgentMessageChunk(update)
+            }
+
+            is SessionUpdate.AgentThoughtChunk -> {
+                AppSessionEvent.AgentThought(
+                    contentBlock = normalizeContent(update.content),
+                )
+            }
+
+            is SessionUpdate.ToolCall -> {
+                mapToolCall(update)
+            }
+
+            is SessionUpdate.ToolCallUpdate -> {
+                mapToolCallUpdate(update)
+            }
+
+            is SessionUpdate.PlanUpdate, is SessionUpdate.PlanRemoved -> {
+                mapPlanUpdate(update)
+            }
+
+            is SessionUpdate.AvailableCommandsUpdate -> {
+                mapAvailableCommands(update)
+            }
+
+            is SessionUpdate.CurrentModeUpdate -> {
+                AppSessionEvent.ModeChanged(update.currentModeId.value)
+            }
+
+            is SessionUpdate.UsageUpdate -> {
+                mapUsageUpdate(update)
+            }
+
+            is SessionUpdate.ConfigOptionUpdate -> {
+                mapConfigOptionUpdate(update)
+            }
+
+            is SessionUpdate.SessionInfoUpdate -> {
+                mapSessionInfoUpdate(update)
+            }
+
+            is SessionUpdate.PlanUpdateV2 -> {
+                mapPlanUpdateV2(update)
+            }
+
+            else -> {
+                AppSessionEvent.Unknown(update.toString())
+            }
+        }
 
     @OptIn(UnstableApi::class)
     private fun mapSessionInfoUpdate(update: SessionUpdate.SessionInfoUpdate): AppSessionEvent =
@@ -234,6 +256,25 @@ internal object AcpSessionUpdateMapper {
             description = selectOpt.description,
         )
 }
+
+@OptIn(UnstableApi::class)
+private fun mapPlanUpdate(update: SessionUpdate): AppSessionEvent =
+    AppSessionEvent.PlanUpdated(
+        entries =
+            if (update is SessionUpdate.PlanRemoved) {
+                emptyList()
+            } else {
+                (update as SessionUpdate.PlanUpdate)
+                    .entries
+            },
+    )
+
+@OptIn(UnstableApi::class)
+private fun mapAgentMessageChunk(update: SessionUpdate.AgentMessageChunk): AppSessionEvent =
+    AppSessionEvent.AgentMessage(
+        contentBlock = normalizeContent(update.content),
+        messageId = update.messageId?.value,
+    )
 
 /** One row of the agent's `session/list`. */
 @OptIn(UnstableApi::class)

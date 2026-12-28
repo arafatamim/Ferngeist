@@ -153,7 +153,9 @@ class AgentLaunchSession internal constructor(
     ): AgentLaunchOutcome {
         val config =
             when (server) {
-                is LaunchableTarget.Manual -> server.toConnectionConfig()
+                is LaunchableTarget.Manual -> {
+                    server.toConnectionConfig()
+                }
 
                 is LaunchableTarget.GatewayAgent -> {
                     val context =
@@ -190,7 +192,7 @@ class AgentLaunchSession internal constructor(
                 )
             }
 
-            is AcpInitializeResult.AuthenticationRequired ->
+            is AcpInitializeResult.AuthenticationRequired -> {
                 AgentLaunchOutcome.AuthenticationRequired(
                     agentName = initialized.agentInfo.name,
                     capabilities = initialized.agentCapabilities.displayLabels(),
@@ -200,6 +202,7 @@ class AgentLaunchSession internal constructor(
                     errorMessage = initialized.authErrorMessage,
                     gatewayBacked = pendingGateway != null,
                 )
+            }
         }
     }
 
@@ -408,7 +411,9 @@ private fun AcpAuthMethodInfo.toAgentAuthMethod(): AgentAuthMethod =
 private fun toLaunchEvent(event: AcpManagerEvent): AgentLaunchEvent? =
     when (event) {
         is AcpManagerEvent.Initialized -> AgentLaunchEvent.Initialized(event.result.agentInfo.name)
+
         is AcpManagerEvent.Error -> AgentLaunchEvent.Failed(formatAcpErrorMessage(event.throwable, "Unknown error"))
+
         // The verification transport never resumes a session; nothing to do here.
         is AcpManagerEvent.SessionResumeRejected,
         is AcpManagerEvent.Connected,

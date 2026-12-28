@@ -20,6 +20,6 @@ internal object SessionDebug {
         message: () -> String,
     ) {
         if (!enabled) return
-        runCatching { Log.d(tag, "[$sessionId] ${message()}") }
+        val _ = runCatching { Log.d(tag, "[$sessionId] ${message()}") }
     }
 }

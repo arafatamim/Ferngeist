@@ -181,7 +181,7 @@ internal fun currencyFormat(
     code: String?,
 ): NumberFormat =
     NumberFormat.getCurrencyInstance(locale).apply {
-        code?.let { runCatching { currency = Currency.getInstance(it) } }
+        val _ = code?.let { runCatching { currency = Currency.getInstance(it) } }
         currency?.defaultFractionDigits?.takeIf { it >= 0 }?.let { digits ->
             maximumFractionDigits = digits
             minimumFractionDigits = digits

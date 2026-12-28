@@ -119,11 +119,15 @@ internal fun ellipsisDotFrame(
 /** A quick lift, then a soft landing: level at the peak and again at touchdown. */
 private fun hopLift(progress: Float): Float =
     when {
-        progress >= 1f -> 0f
+        progress >= 1f -> {
+            0f
+        }
+
         progress < HOP_PEAK_FRACTION -> {
             val rise = 1f - progress / HOP_PEAK_FRACTION
             1f - rise * rise
         }
+
         else -> {
             val fall = (progress - HOP_PEAK_FRACTION) / (1f - HOP_PEAK_FRACTION)
             (1f + cos(PI.toFloat() * fall)) / 2f

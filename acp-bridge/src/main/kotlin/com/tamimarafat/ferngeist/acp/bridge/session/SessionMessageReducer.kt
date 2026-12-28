@@ -1,10 +1,15 @@
 package com.tamimarafat.ferngeist.acp.bridge.session
 
 import com.agentclientprotocol.model.ContentBlock
-import com.agentclientprotocol.model.PlanEntry
 import com.agentclientprotocol.model.ToolCallContent
 import com.agentclientprotocol.model.ToolCallStatus
 import com.agentclientprotocol.model.ToolKind
+import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent.AgentMessage
+import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent.AgentThought
+import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent.PromptDelivered
+import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent.ToolPermissionRequested
+import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent.ToolPermissionResolved
+import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent.UserMessage
 import com.tamimarafat.ferngeist.core.model.AcpPermissionOption
 import com.tamimarafat.ferngeist.core.model.AssistantSegment
 import com.tamimarafat.ferngeist.core.model.CachedBlob
@@ -42,6 +47,14 @@ private data class TextChunk(
 
 private fun AppSessionEvent.UserMessage.content() = UserContent(contentBlocks, clientId, messageId)
 
+private fun List<ChatMessage>.appending(event: AppSessionEvent.UserMessage) =
+    appendUserText(this, event.content(), event.append, event.timestampMs)
+
+// No id: reasoning always continues the bubble. Agents give each thought its own id,
+// and splitting on it scatters one activity group across a bubble per thought.
+private fun AppSessionEvent.AgentThought.chunk() =
+    TextChunk(AssistantSegment.Kind.THOUGHT, contentBlock, messageId = null)
+
 /** Block type selects presentation; the original block remains the only payload. */
 private fun AppSessionEvent.AgentMessage.chunk() =
     TextChunk(
@@ -78,54 +91,17 @@ object SessionMessageReducer {
         nowMs: Long? = null,
     ): ReducerResult =
         when (event) {
-            is AppSessionEvent.UserMessage ->
-                ReducerResult(
-                    messages =
-                        appendUserText(
-                            messages,
-                            event.content(),
-                            event.append,
-                            event.timestampMs,
-                        ),
-                    toolCallIndex = toolCallIndex,
-                )
-            is AppSessionEvent.AgentMessage ->
-                appendText(
-                    messages,
-                    toolCallIndex,
-                    event.chunk(),
-                    event.timestampMs,
-                    nowMs,
-                )
-            // No id: reasoning always continues the bubble. Agents give each thought its own id,
-            // and splitting on it scatters one activity group across a bubble per thought.
-            is AppSessionEvent.AgentThought ->
-                appendText(
-                    messages,
-                    toolCallIndex,
-                    TextChunk(AssistantSegment.Kind.THOUGHT, event.contentBlock, messageId = null),
-                    event.timestampMs,
-                    nowMs,
-                )
-            is AppSessionEvent.ToolCallStarted ->
-                upsertToolCall(messages, toolCallIndex, event, nowMs)
-            is AppSessionEvent.ToolCallUpdated ->
-                updateToolCall(messages, toolCallIndex, event, nowMs)
-            is AppSessionEvent.ToolPermissionRequested ->
-                updateToolCallPermission(messages, toolCallIndex, event)
-            is AppSessionEvent.ToolPermissionResolved ->
-                clearToolCallPermission(messages, toolCallIndex, event.toolCallId)
-            is AppSessionEvent.PlanUpdated ->
-                ReducerResult(
-                    messages = updatePlan(messages, event.entries, event.timestampMs, nowMs),
-                    toolCallIndex = toolCallIndex,
-                )
-            is AppSessionEvent.TurnComplete ->
-                ReducerResult(messages = closeTurn(messages, event), toolCallIndex = toolCallIndex)
-            is AppSessionEvent.PromptDelivered ->
-                ReducerResult(messages = messages.confirmingDelivery(event.clientId), toolCallIndex = toolCallIndex)
-            else ->
-                ReducerResult(messages = messages, toolCallIndex = toolCallIndex)
+            is UserMessage -> ReducerResult(messages.appending(event), toolCallIndex)
+            is AgentMessage -> appendText(messages, toolCallIndex, event.chunk(), event.timestampMs, nowMs)
+            is AgentThought -> appendText(messages, toolCallIndex, event.chunk(), event.timestampMs, nowMs)
+            is AppSessionEvent.ToolCallStarted -> upsertToolCall(messages, toolCallIndex, event, nowMs)
+            is AppSessionEvent.ToolCallUpdated -> updateToolCall(messages, toolCallIndex, event, nowMs)
+            is ToolPermissionRequested -> updateToolCallPermission(messages, toolCallIndex, event)
+            is ToolPermissionResolved -> clearToolCallPermission(messages, toolCallIndex, event.toolCallId)
+            is AppSessionEvent.PlanUpdated -> ReducerResult(updatePlan(messages, event, nowMs), toolCallIndex)
+            is AppSessionEvent.TurnComplete -> ReducerResult(closeTurn(messages, event), toolCallIndex)
+            is PromptDelivered -> ReducerResult(messages.confirmingDelivery(event.clientId), toolCallIndex)
+            else -> ReducerResult(messages, toolCallIndex)
         }
 
     /**
@@ -266,10 +242,11 @@ object SessionMessageReducer {
 
     private fun updatePlan(
         messages: List<ChatMessage>,
-        entries: List<PlanEntry>,
-        timestampMs: Long?,
+        event: AppSessionEvent.PlanUpdated,
         nowMs: Long?,
     ): List<ChatMessage> {
+        val entries = event.entries
+        val timestampMs = event.timestampMs
         if (entries.isEmpty()) return messages
         val mutableMessages = messages.mutableCopy()
 

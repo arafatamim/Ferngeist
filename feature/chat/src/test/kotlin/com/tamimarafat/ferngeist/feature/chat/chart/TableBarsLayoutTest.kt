@@ -50,7 +50,13 @@ class TableBarsLayoutTest {
     @Test
     fun tableFollowedByMoreText_drawsBarsWhileTheReplyStreams() {
         assertEquals(3, barWidths("$TABLE\n\nNext", streaming = true).size)
-        assertEquals(3, barWidths("- Findings:\n\n" + TABLE.prependIndent("  ") + "\n\nNext", streaming = true).size)
+        assertEquals(
+            3,
+            barWidths(
+                listOf("- Findings:", TABLE.prependIndent("  "), "Next").joinToString("\n\n"),
+                streaming = true,
+            ).size,
+        )
     }
 
     @Test

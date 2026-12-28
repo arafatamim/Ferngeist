@@ -357,9 +357,13 @@ class ServerListViewModel
                     }
 
                     when (val outcome = session.launch(server)) {
-                        is AgentLaunchOutcome.Ready -> openLaunchedServer(server, outcome)
-                        is AgentLaunchOutcome.AuthenticationRequired ->
+                        is AgentLaunchOutcome.Ready -> {
+                            openLaunchedServer(server, outcome)
+                        }
+
+                        is AgentLaunchOutcome.AuthenticationRequired -> {
                             _uiState.update { it.withAuthenticationPrompt(server, outcome) }
+                        }
 
                         is AgentLaunchOutcome.Failed -> {
                             pendingQuickChat = null

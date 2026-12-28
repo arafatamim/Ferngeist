@@ -73,9 +73,12 @@ internal class AcpSessionRegistry(
 
     @OptIn(UnstableApi::class)
     private fun closeSdkSession(sessionId: String) {
-        val sdkSession = sdkSessions.remove(sessionId)
-        if (sdkSession != null && shouldCloseSdkSession()) {
-            scope.launch { runCatching { sdkSession.close() } }
+        val sdkSession = sdkSessions.remove(sessionId) ?: return
+        val close = shouldCloseSdkSession()
+        scope.launch {
+            // The SDK refuses to load or resume an id it still holds, so one it did not close is forgotten.
+            val closed = close && runCatching { sdkSession.close() }.isSuccess
+            if (!closed) sdkSession.forget()
         }
     }
 }

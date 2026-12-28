@@ -198,11 +198,16 @@ fun markedFile(
         patch.getDeltas().forEach { delta ->
             val target = delta.target
             when (delta.type) {
-                DeltaType.DELETE -> deleted += target.position
-                DeltaType.INSERT, DeltaType.CHANGE ->
+                DeltaType.DELETE -> {
+                    deleted += target.position
+                }
+
+                DeltaType.INSERT, DeltaType.CHANGE -> {
                     changed +=
                         target.position until target.position + target.lines.size
-                DeltaType.EQUAL -> Unit
+                }
+
+                DeltaType.EQUAL -> {}
             }
         }
     }

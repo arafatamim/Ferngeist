@@ -108,19 +108,25 @@ internal class ComposerSuggestionState(
                 selected = moveSuggestionSelection(selected, 1, suggestions.size)
                 true
             }
+
             Key.DirectionUp -> {
                 selected = moveSuggestionSelection(selected, -1, suggestions.size)
                 true
             }
+
             Key.Enter, Key.NumPadEnter, Key.Tab -> {
                 select(selected, onSelect)
                 true
             }
+
             Key.Escape -> {
                 visible = false
                 true
             }
-            else -> false
+
+            else -> {
+                false
+            }
         }
     }
 }

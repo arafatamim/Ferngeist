@@ -11,6 +11,7 @@ import com.tamimarafat.ferngeist.acp.bridge.connection.newGateway
 import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent
 import com.tamimarafat.ferngeist.acp.bridge.session.CatchUpCursor
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionBridge
+import com.tamimarafat.ferngeist.acp.bridge.session.SessionConfigOption
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionLoadState
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionRuntime
 import com.tamimarafat.ferngeist.acp.bridge.session.persist.restore
@@ -320,6 +321,25 @@ class SessionCatchUpTest {
             assertEquals(TurnStatus.ERROR, bridge.snapshot.value.turnStatus)
         }
 
+    @Test
+    fun `a loaded session takes its mode from the reply, not an older replayed update`() =
+        runTest {
+            val replayed =
+                """{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1",""" +
+                    """"update":{"sessionUpdate":"current_mode_update","currentModeId":"plan"}}}"""
+            val loaded =
+                """{"jsonrpc":"2.0","id":${'$'}ID,"result":{"modes":{"currentModeId":"code",""" +
+                    """"availableModes":[{"id":"code","name":"Code"},{"id":"plan","name":"Plan"}]}}}"""
+            val gateway = attachOver(ScriptedTransport(mapOf("session/load" to listOf(replayed, loaded))))
+
+            val bridge = gateway.attachSession(SessionAttachRpc.LOAD, "s1", "/w") as SessionBridge
+
+            val mode =
+                bridge.snapshot.value.configOptions
+                    .single() as SessionConfigOption.Select
+            assertEquals("code", mode.currentValue)
+        }
+
     /** A plain load or resume reply, stamped with the gateway's turn state when [turnActive] is set. */
     private fun attachReply(turnActive: Boolean?) =
         if (turnActive == null) {
@@ -377,7 +397,7 @@ class SessionCatchUpTest {
             val gateway = newGateway(runtime)
             installSdkClient(gateway, clientOver(FailingSendTransport(CancellationException("screen closed"))))
 
-            runCatching { gateway.attachSession(SessionAttachRpc.LOAD, "s1", "/w") }
+            val _ = runCatching { gateway.attachSession(SessionAttachRpc.LOAD, "s1", "/w") }
 
             assertFalse(
                 "an attach that never landed learned nothing about the turn",
@@ -393,7 +413,7 @@ class SessionCatchUpTest {
             val transport = FailingSendTransport(IllegalStateException("transport boom"))
             installSdkClient(gateway, clientOver(transport))
 
-            runCatching { gateway.attachSession(SessionAttachRpc.LOAD, "s1", "/w", epoch = "e2") }
+            val _ = runCatching { gateway.attachSession(SessionAttachRpc.LOAD, "s1", "/w", epoch = "e2") }
 
             assertEquals(listOf("session/load"), transport.sentMethods)
         }

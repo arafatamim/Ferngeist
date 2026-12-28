@@ -279,9 +279,13 @@ internal fun SessionListEventEffects(
                     )
                 }
 
-                is SessionListEvent.ShowError -> snackbarHostState.showSnackbar(event.message)
+                is SessionListEvent.ShowError -> {
+                    snackbarHostState.showSnackbar(event.message)
+                }
 
-                is SessionListEvent.ConfirmRemoveWorktree -> state.worktree.pendingWorktreeRemoval.value = event
+                is SessionListEvent.ConfirmRemoveWorktree -> {
+                    state.worktree.pendingWorktreeRemoval.value = event
+                }
             }
         }
     }

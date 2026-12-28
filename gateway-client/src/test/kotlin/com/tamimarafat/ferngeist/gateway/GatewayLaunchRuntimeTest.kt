@@ -60,7 +60,7 @@ class GatewayLaunchRuntimeTest {
                 MockEngine { request ->
                     requested += "${request.method.value} ${request.url.encodedPath}"
                     when (request.url.encodedPath) {
-                        "/v1/sessions" ->
+                        "/v1/sessions" -> {
                             respond(
                                 """{"sessions":[
                                 {"sessionId":"s-other","runtimeId":"r-other","agentId":"other","status":"active"},
@@ -71,7 +71,11 @@ class GatewayLaunchRuntimeTest {
                                 HttpStatusCode.OK,
                                 headersOf(HttpHeaders.ContentType, "application/json"),
                             )
-                        else -> respond("""{"attachToken":"resumed-1"}""", HttpStatusCode.OK)
+                        }
+
+                        else -> {
+                            respond("""{"attachToken":"resumed-1"}""", HttpStatusCode.OK)
+                        }
                     }
                 }
 
@@ -154,23 +158,32 @@ class GatewayLaunchRuntimeTest {
                     this.dispatcher = dispatcher
                     addHandler { request ->
                         when (request.url.encodedPath) {
-                            "/v1/sessions" -> respond("""{"sessions":[]}""", HttpStatusCode.OK)
+                            "/v1/sessions" -> {
+                                respond("""{"sessions":[]}""", HttpStatusCode.OK)
+                            }
+
                             else -> {
                                 retries += testScheduler.currentTime
                                 when (retries.size) {
-                                    1 ->
+                                    1 -> {
                                         respond(
                                             """{"error":"installing","code":"agent_installing","bytesReceived":24}""",
                                             HttpStatusCode.ServiceUnavailable,
                                             headersOf(HttpHeaders.RetryAfter, "3"),
                                         )
-                                    2 ->
+                                    }
+
+                                    2 -> {
                                         respond(
                                             """{"error":"installing","code":"agent_installing",""" +
                                                 """"bytesReceived":42,"bytesTotal":42}""",
                                             HttpStatusCode.ServiceUnavailable,
                                         )
-                                    else -> respond(CONNECT_BODY, HttpStatusCode.OK)
+                                    }
+
+                                    else -> {
+                                        respond(CONNECT_BODY, HttpStatusCode.OK)
+                                    }
                                 }
                             }
                         }

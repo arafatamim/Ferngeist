@@ -61,7 +61,7 @@ fun AuthorAvatar(
     }
 }
 
-val gitHubNoReply = Regex("^(\\d+)\\+[^@]+@users\\.noreply\\.github\\.com$")
+val gitHubNoReply = Regex("""^(\d+)\+[^@]+@users\.noreply\.github\.com${'$'}""")
 
 /**
  * GitHub's own avatar for its noreply addresses, Gravatar for the rest. Gravatar's `d=404` makes

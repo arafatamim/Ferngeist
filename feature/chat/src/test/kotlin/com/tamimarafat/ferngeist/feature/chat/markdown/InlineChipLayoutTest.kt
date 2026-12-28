@@ -102,7 +102,9 @@ class InlineChipLayoutTest {
 
     private fun layout(): TextLayoutResult {
         val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithTag("transcript").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        compose.onNodeWithTag("transcript").performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
+            val _ = it(layouts)
+        }
         return layouts.single()
     }
 }

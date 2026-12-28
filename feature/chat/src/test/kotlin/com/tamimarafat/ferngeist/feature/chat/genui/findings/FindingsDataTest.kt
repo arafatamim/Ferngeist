@@ -22,13 +22,21 @@ class FindingsDataTest {
         assertEquals(
             expected,
             readFindings(
-                "- [high] Token is logged (a/Login.kt:88)\n  One.\n  Two.\n\n- [low] Unused (old) parameter\n",
+                """
+                |- [high] Token is logged (a/Login.kt:88)
+                |  One.
+                |  Two.
+                |
+                |- [low] Unused (old) parameter
+                |
+                """.trimMargin(),
             ),
         )
         assertEquals(
             expected,
             readFindings(
-                "1. [High] Token is logged (`a/Login.kt:88`)\r\n\tOne. Two.\r\n* [LOW] Unused (old) parameter",
+                listOf("1. [High] Token is logged (`a/Login.kt:88`)", "\tOne. Two.", "* [LOW] Unused (old) parameter")
+                    .joinToString("\r\n"),
             ),
         )
     }

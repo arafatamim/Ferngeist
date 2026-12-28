@@ -131,15 +131,22 @@ fun SessionConfigOption.Select.selectedChoice(): SessionConfigChoice? {
 
 fun SessionConfigOption.displayValueLabel(): String? =
     when (this) {
-        is SessionConfigOption.Select -> selectedChoice()?.label ?: currentValue
-        is SessionConfigOption.BooleanOption -> currentValue.toString()
-        is SessionConfigOption.Unknown ->
+        is SessionConfigOption.Select -> {
+            selectedChoice()?.label ?: currentValue
+        }
+
+        is SessionConfigOption.BooleanOption -> {
+            currentValue.toString()
+        }
+
+        is SessionConfigOption.Unknown -> {
             when (val value = currentValue) {
                 is SessionConfigValue.StringValue -> value.value
                 is SessionConfigValue.BoolValue -> value.value.toString()
                 is SessionConfigValue.UnknownValue -> value.debugValue
                 null -> null
             }
+        }
     }
 
 @Serializable

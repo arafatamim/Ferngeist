@@ -22,7 +22,10 @@ internal fun AnimatedContentTransitionScope<NavBackStackEntry>.navEnterTransitio
     navFadeSpring: SpringSpec<Float>,
 ): EnterTransition =
     when {
-        isSharedBoundsTransition() -> EnterTransition.None
+        isSharedBoundsTransition() -> {
+            EnterTransition.None
+        }
+
         // One sheet: the incoming chat starts against the edge of the released one and both
         // cover the same remaining distance. A crossfade over the slide only ghosted the two.
         isChatChatTransition() -> {
@@ -33,11 +36,13 @@ internal fun AnimatedContentTransitionScope<NavBackStackEntry>.navEnterTransitio
                 initialOffset = { (it * remaining).roundToInt() },
             )
         }
-        else ->
+
+        else -> {
             slideIntoContainer(
                 towards = AnimatedContentTransitionScope.SlideDirection.Left,
                 animationSpec = navSpring,
             ) + fadeIn(animationSpec = navFadeSpring)
+        }
     }
 
 internal fun AnimatedContentTransitionScope<NavBackStackEntry>.navExitTransition(
@@ -45,7 +50,10 @@ internal fun AnimatedContentTransitionScope<NavBackStackEntry>.navExitTransition
     navFadeSpring: SpringSpec<Float>,
 ): ExitTransition =
     when {
-        isSharedBoundsTransition() -> ExitTransition.None
+        isSharedBoundsTransition() -> {
+            ExitTransition.None
+        }
+
         isChatChatTransition() -> {
             // The released chat is already offset by the drag, so it only has the rest to go.
             val remaining = chatChatRemaining()
@@ -55,11 +63,13 @@ internal fun AnimatedContentTransitionScope<NavBackStackEntry>.navExitTransition
                 targetOffset = { (it * remaining).roundToInt() },
             )
         }
-        else ->
+
+        else -> {
             slideOutOfContainer(
                 towards = AnimatedContentTransitionScope.SlideDirection.Left,
                 animationSpec = navSpring,
             ) + fadeOut(animationSpec = navFadeSpring)
+        }
     }
 
 internal fun AnimatedContentTransitionScope<NavBackStackEntry>.navPopEnterTransition(

@@ -172,16 +172,25 @@ private fun RemovableAttachment(
 @Composable
 private fun AttachmentContent(item: PendingAttachment) {
     when (item) {
-        is PendingAttachment.Image -> PendingImage(item.data)
-        is PendingAttachment.Audio ->
+        is PendingAttachment.Image -> {
+            PendingImage(item.data)
+        }
+
+        is PendingAttachment.Audio -> {
             PendingFileTile(item.data.name, FileAttachmentHelper.formatSize(item.data.sizeBytes)) {
                 Icon(Icons.Default.MusicNote, contentDescription = null, modifier = Modifier.size(28.dp))
             }
-        is PendingAttachment.File ->
+        }
+
+        is PendingAttachment.File -> {
             PendingFileTile(item.data.name, FileAttachmentHelper.formatSize(item.data.sizeBytes)) {
                 FileTypeIcon(item.data.name)
             }
-        is PendingAttachment.Link -> PendingFileTile(item.data.name, item.data.uri) { FileTypeIcon(item.data.name) }
+        }
+
+        is PendingAttachment.Link -> {
+            PendingFileTile(item.data.name, item.data.uri) { FileTypeIcon(item.data.name) }
+        }
     }
 }
 

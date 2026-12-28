@@ -225,7 +225,7 @@ class ChatConnectionHubTest {
             val hub = newHub(repo)
 
             try {
-                hub.resumeAttachToken(gatewayConfig(), AcpConnectionConfig.ResumeInfo("s1", "old-token"))
+                val _ = hub.resumeAttachToken(gatewayConfig(), AcpConnectionConfig.ResumeInfo("s1", "old-token"))
                 fail("expected GatewaySessionResumeRejectedException")
             } catch (expected: GatewaySessionResumeRejectedException) {
                 assertEquals("session not found", expected.message)
@@ -240,7 +240,7 @@ class ChatConnectionHubTest {
             val hub = newHub(repo)
 
             try {
-                hub.resumeAttachToken(gatewayConfig(), AcpConnectionConfig.ResumeInfo("s1", "old-token"))
+                val _ = hub.resumeAttachToken(gatewayConfig(), AcpConnectionConfig.ResumeInfo("s1", "old-token"))
                 fail("expected GatewayRequestException")
             } catch (expected: GatewayRequestException) {
                 assertEquals(503, expected.statusCode)

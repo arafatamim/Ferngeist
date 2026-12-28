@@ -491,6 +491,7 @@ private fun DeliveryStatusBadge(
                     )
                 }
             }
+
             MessageDeliveryStatus.SENDING -> {
                 // The bubble pulses; a glyph here would fight it. Still bubbles need the word.
                 if (reduceMotion) {
@@ -500,9 +501,11 @@ private fun DeliveryStatusBadge(
                     )
                 }
             }
+
             MessageDeliveryStatus.FAILED -> {
                 FailedStatusContent(onRetry)
             }
+
             MessageDeliveryStatus.SENT -> { /* never rendered */ }
         }
     }
@@ -663,7 +666,7 @@ private fun ColumnScope.AssistantBlock(
     host: MarkdownHost,
 ) {
     when (block) {
-        is SegmentBlock.Run ->
+        is SegmentBlock.Run -> {
             // Reasoning with no adjacent call still gets the rail: the same live
             // single-line row while it streams, the same foldable group once settled.
             AssistantToolGroup(
@@ -676,6 +679,7 @@ private fun ColumnScope.AssistantBlock(
                 onToolCallClick = onToolCallClick,
                 onThoughtClick = onThoughtClick,
             )
+        }
 
         is SegmentBlock.Group -> {
             AssistantToolGroup(
@@ -699,10 +703,15 @@ private fun ColumnScope.AssistantBlock(
 
         is SegmentBlock.Single -> {
             when (block.segment.kind) {
-                AssistantSegment.Kind.PLAN -> PlanBubble(block.segment.planEntries.orEmpty())
-                AssistantSegment.Kind.CONTENT ->
+                AssistantSegment.Kind.PLAN -> {
+                    PlanBubble(block.segment.planEntries.orEmpty())
+                }
+
+                AssistantSegment.Kind.CONTENT -> {
                     AssistantContent(block.segment, onImageClick, host)
-                else -> Unit
+                }
+
+                else -> {}
             }
             Spacer(modifier = Modifier.height(8.dp))
         }

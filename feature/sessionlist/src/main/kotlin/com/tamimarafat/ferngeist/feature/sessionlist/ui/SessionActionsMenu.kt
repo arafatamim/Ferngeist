@@ -40,7 +40,7 @@ internal fun SessionActionsMenu(
     onDelete: (() -> Unit)?,
 ) {
     val itemCount = listOfNotNull(onDisconnect, onRemoveWorktree).size
-    if (!expanded || itemCount == 0 && onDelete == null) return
+    if (!expanded || (itemCount == 0 && onDelete == null)) return
     val groupCount = if (itemCount > 0 && onDelete != null) 2 else 1
     DropdownMenuPopup(
         expanded = expanded,

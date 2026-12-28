@@ -113,7 +113,7 @@ internal class OpenStepTimer {
     ): String {
         val total = (System.nanoTime() - startNanos) / NANOS_PER_MS
         val summary = "${steps}total=${total}ms"
-        runCatching { android.util.Log.i("FerngeistLoad", "$label sid=$sessionId $summary") }
+        val _ = runCatching { android.util.Log.i("FerngeistLoad", "$label sid=$sessionId $summary") }
         return summary
     }
 

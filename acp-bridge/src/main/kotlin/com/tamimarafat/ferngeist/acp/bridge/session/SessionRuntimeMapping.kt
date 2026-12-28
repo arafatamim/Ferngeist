@@ -1,5 +1,6 @@
 package com.tamimarafat.ferngeist.acp.bridge.session
 
+import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent.LegacyModelOptionsUpdated
 import com.tamimarafat.ferngeist.core.model.ChatElicitationRequest
 
 internal fun mapUsage(event: AppSessionEvent.UsageUpdated): SessionUsage =
@@ -77,8 +78,7 @@ internal fun summarizeEvent(event: AppSessionEvent): String =
         is AppSessionEvent.ModesUpdated -> "modes=${event.modes.size} current=${event.currentModeId}"
         is AppSessionEvent.ConfigOptionsUpdated -> "configOptions=${event.options.size}"
         is AppSessionEvent.ConfigOptionValueChanged -> "optionId=${event.optionId} value=${event.value}"
-        is AppSessionEvent.LegacyModelOptionsUpdated ->
-            "legacyModels=${event.choices.size} current=${event.currentModelId}"
+        is LegacyModelOptionsUpdated -> "legacyModels=${event.choices.size} current=${event.currentModelId}"
         is AppSessionEvent.ModelSelectionConfirmed -> "modelId=${event.modelId}"
         is AppSessionEvent.PlanUpdated -> "entries=${event.entries.size}"
         is AppSessionEvent.UsageUpdated -> "usageTotal=${event.totalTokens} context=${event.contextWindowTokens}"
@@ -99,13 +99,21 @@ internal fun applyElicitationUpdate(
     event: AppSessionEvent,
 ): List<ChatElicitationRequest> =
     when (event) {
-        is AppSessionEvent.ElicitationRequested ->
+        is AppSessionEvent.ElicitationRequested -> {
             (current.filterNot { it.key == event.request.key } + event.request)
-        is AppSessionEvent.ElicitationResolved ->
+        }
+
+        is AppSessionEvent.ElicitationResolved -> {
             current.filterNot { it.key == event.key }
+        }
+
         // A URL elicitation the agent marks complete is no longer awaiting the user; it is
         // matched by the agent's own id, which the request carries in place of its key.
-        is AppSessionEvent.ElicitationCompleted ->
+        is AppSessionEvent.ElicitationCompleted -> {
             current.filterNot { (it as? ChatElicitationRequest.Url)?.elicitationId == event.elicitationId }
-        else -> current
+        }
+
+        else -> {
+            current
+        }
     }

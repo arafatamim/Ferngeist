@@ -165,10 +165,14 @@ internal class ChatNotificationPolicy {
         remote.entries.toList().forEach { (key, card) ->
             val id = resolveChatId(card.event)
             when (key.purpose) {
-                Purpose.APPROVAL -> reconcileRemoteApproval(key, card, id, nowMs)
+                Purpose.APPROVAL -> {
+                    reconcileRemoteApproval(key, card, id, nowMs)
+                }
+
                 Purpose.PROGRESS -> {
                     if (id in visible || id in coverage) clear(key.scope, key.purpose)
                 }
+
                 else -> {
                     if (id in visible && card.shown) {
                         add(CardChange.Cancel(key))
@@ -189,8 +193,14 @@ internal class ChatNotificationPolicy {
         val confirmed = local?.status == TurnStatus.NEEDS_ATTENTION
         val needsCard = id !in visible && (card.shown || confirmed)
         when {
-            card.confirmed && local != null && !confirmed -> clear(key.scope, key.purpose)
-            !confirmed && card.expiresAt <= nowMs -> clear(key.scope, key.purpose)
+            card.confirmed && local != null && !confirmed -> {
+                clear(key.scope, key.purpose)
+            }
+
+            !confirmed && card.expiresAt <= nowMs -> {
+                clear(key.scope, key.purpose)
+            }
+
             else -> {
                 val updated = card.copy(shown = needsCard, confirmed = confirmed)
                 if (card.shown && !needsCard) add(CardChange.Cancel(key))

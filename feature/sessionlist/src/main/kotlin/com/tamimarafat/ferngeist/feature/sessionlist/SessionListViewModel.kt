@@ -390,15 +390,23 @@ class SessionListViewModel
                         // directory). The cwd filter is applied locally by sessionRows.
                         val result = sessionCatalog.listSessions(serverId, cwd = null, reuseRecent = reuseRecent)
                         when (result) {
-                            is ListSessionsResult.Listed -> acceptListing(result.agentCapabilities)
-                            is ListSessionsResult.Unsupported -> acceptListing(result.agentCapabilities)
+                            is ListSessionsResult.Listed -> {
+                                acceptListing(result.agentCapabilities)
+                            }
+
+                            is ListSessionsResult.Unsupported -> {
+                                acceptListing(result.agentCapabilities)
+                            }
+
                             is ListSessionsResult.AuthRequired -> {
                                 lastListingFailed = false
                                 auth.handleAuthenticationRequired(result, PendingAuthAction.RefreshSessions)
                                 return@launch
                             }
 
-                            is ListSessionsResult.Failed -> reportListingFailure(result, isUserInitiated)
+                            is ListSessionsResult.Failed -> {
+                                reportListingFailure(result, isUserInitiated)
+                            }
                         }
                         // Paint first, then reconcile leases in the background
                         // (details in publishListingAndRefresh).
@@ -729,14 +737,14 @@ class SessionListViewModel
                 return
             }
             for (chat in chats) {
-                runCatching { sessionCatalog.closeSession(serverId, chat) }
+                val _ = runCatching { sessionCatalog.closeSession(serverId, chat) }
             }
             if (!sessionWorktrees.remove(request)) return
             // The picked worktree is gone; leave the scope on something that exists.
             val picked = (scope.value as? WorktreeScope.Worktree)?.path
             if (picked != null && path != null && isSameCwd(picked, path)) selectScope(WorktreeScope.All)
             for (chat in chats) {
-                runCatching { sessionCatalog.deleteSession(serverId, chat) }
+                val _ = runCatching { sessionCatalog.deleteSession(serverId, chat) }
             }
         }
 

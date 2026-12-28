@@ -82,10 +82,12 @@ internal class ChatAuthTransport : Transport {
                 "initialize" -> {
                     Json.parseToJsonElement(if (loadable) LOADABLE_INITIALIZE_RESPONSE else INITIALIZE_RESPONSE)
                 }
+
                 "session/load" -> {
                     loads++
                     JsonObject(emptyMap())
                 }
+
                 "session/new" -> {
                     creations++
                     if (!authenticated) {
@@ -97,6 +99,7 @@ internal class ChatAuthTransport : Transport {
                     }
                     buildJsonObject { put("sessionId", "created-session") }
                 }
+
                 "authenticate" -> {
                     authenticatedMethods +=
                         request.params!!
@@ -106,7 +109,10 @@ internal class ChatAuthTransport : Transport {
                     authenticated = true
                     JsonObject(emptyMap())
                 }
-                else -> error("Unexpected request ${request.method.name}")
+
+                else -> {
+                    error("Unexpected request ${request.method.name}")
+                }
             }
         handler?.invoke(TransportFrame.Single(JsonRpcSuccessResponse(request.id, result)))
     }

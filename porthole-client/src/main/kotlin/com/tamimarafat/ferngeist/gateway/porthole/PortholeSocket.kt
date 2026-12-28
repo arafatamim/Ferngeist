@@ -85,7 +85,7 @@ internal class PortholeSocket(
             closed = true
             stream?.let {
                 // Closing alone leaves a read on another thread blocked.
-                runCatching { Os.shutdown(it.fileDescriptor, OsConstants.SHUT_RDWR) }
+                val _ = runCatching { Os.shutdown(it.fileDescriptor, OsConstants.SHUT_RDWR) }
                 it.close()
             }
         }

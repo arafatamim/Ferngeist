@@ -2,6 +2,7 @@ package com.tamimarafat.ferngeist.acp.bridge.connection.callbacks
 
 import com.agentclientprotocol.annotations.UnstableApi
 import com.agentclientprotocol.common.ClientSessionOperations
+import com.agentclientprotocol.common.SessionEvent
 import com.agentclientprotocol.model.CompleteElicitationNotification
 import com.agentclientprotocol.model.CreateElicitationRequest
 import com.agentclientprotocol.model.CreateElicitationResponse
@@ -27,7 +28,7 @@ import kotlinx.serialization.json.JsonElement
  * - [createElicitation]: maps the SDK elicitation to a [ChatElicitationRequest],
  *   emits an [ElicitationRequested] event, and suspends until the user
  *   responds via [submitElicitation], [declineElicitation] or [cancelElicitation].
- * - [notify]: maps each [SessionUpdate] to an [AppSessionEvent] and
+ * - [notify]: maps each [SessionEvent.Update] to an [AppSessionEvent] and
  *   forwards it to the bridge with the gateway's number for it.
  */
 internal class BridgeSessionOperations(
@@ -72,8 +73,15 @@ internal class BridgeSessionOperations(
             null,
         )
 
-        val outcome = deferred.await()
-        return RequestPermissionResponse(outcome = outcome)
+        try {
+            return RequestPermissionResponse(outcome = deferred.await())
+        } catch (error: CancellationException) {
+            // The SDK cancels this call when the session is cancelled or closed. Drop the
+            // prompt card with it, then rethrow so the SDK answers `cancelled`.
+            permissionFlow.takePending(sessionId, toolId)
+            emit(AppSessionEvent.ToolPermissionResolved(toolId), null)
+            throw error
+        }
     }
 
     @OptIn(UnstableApi::class)
@@ -107,16 +115,15 @@ internal class BridgeSessionOperations(
         emit(AppSessionEvent.ElicitationCompleted(notification.elicitationId.value), null)
     }
 
-    override suspend fun notify(
-        notification: SessionUpdate,
-        _meta: JsonElement?,
-    ) {
+    override suspend fun notify(event: SessionEvent) {
+        // Setup only marks where replay ends; the gateway's update numbers already track that.
+        if (event !is SessionEvent.Update) return
         val receivedNanos = System.nanoTime()
         try {
             // mapSessionUpdateToEvent covers known SessionUpdate subtypes; null
             // is defensive for unrecognized SDK types — skip silently.
-            val appEvent = AcpSessionUpdateMapper.mapSessionUpdateToEvent(notification) ?: return
-            emit(appEvent, updateSeq(notification))
+            val appEvent = AcpSessionUpdateMapper.mapSessionUpdateToEvent(event.update) ?: return
+            emit(appEvent, updateSeq(event.update))
         } finally {
             attachTiming()?.record(receivedNanos, System.nanoTime())
         }

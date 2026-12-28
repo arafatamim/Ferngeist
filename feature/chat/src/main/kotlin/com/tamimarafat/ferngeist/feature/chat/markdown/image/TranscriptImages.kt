@@ -66,10 +66,14 @@ internal fun imageOrigin(
     val scheme = destination.substringBefore(':', "").lowercase()
     return when {
         scheme == "http" || scheme == "https" -> ImageOrigin.Remote(destination)
+
         scheme == "data" -> ImageOrigin.Data(destination.substringAfter(':'))
+
         scheme == "file" -> workspaceOrigin(runCatching { URI(destination).path }.getOrNull(), cwd)
+
         // One letter is a Windows drive, not a scheme.
         scheme.length > 1 -> ImageOrigin.Unsupported
+
         else -> workspaceOrigin(destination, cwd)
     }
 }

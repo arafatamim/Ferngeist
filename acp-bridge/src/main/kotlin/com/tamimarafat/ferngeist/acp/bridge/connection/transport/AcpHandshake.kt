@@ -5,12 +5,15 @@ import com.agentclientprotocol.client.Client
 import com.agentclientprotocol.client.ClientInfo
 import com.agentclientprotocol.model.AuthMethod
 import com.agentclientprotocol.model.AuthMethodId
+import com.agentclientprotocol.model.BooleanConfigOptionCapabilities
 import com.agentclientprotocol.model.ClientCapabilities
+import com.agentclientprotocol.model.ClientSessionCapabilities
 import com.agentclientprotocol.model.ElicitationCapabilities
 import com.agentclientprotocol.model.ElicitationFormCapabilities
 import com.agentclientprotocol.model.ElicitationUrlCapabilities
 import com.agentclientprotocol.model.FileSystemCapability
 import com.agentclientprotocol.model.Implementation
+import com.agentclientprotocol.model.SessionConfigOptionsCapabilities
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpAuthMethodInfo
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpAuthenticateResult
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpDiagnosticsStore
@@ -47,23 +50,7 @@ internal class AcpHandshake(
                     client.initialize(
                         clientInfo =
                             ClientInfo(
-                                capabilities =
-                                    ClientCapabilities(
-                                        fs =
-                                            FileSystemCapability(
-                                                readTextFile = false,
-                                                writeTextFile = false,
-                                            ),
-                                        // Form mode renders a schema-driven sheet; URL mode shows
-                                        // the target host and opens it in the system browser
-                                        // on consent. Both must be explicit per spec: an
-                                        // omitted mode reads as unsupported to the agent.
-                                        elicitation =
-                                            ElicitationCapabilities(
-                                                form = ElicitationFormCapabilities(),
-                                                url = ElicitationUrlCapabilities(),
-                                            ),
-                                    ),
+                                capabilities = ferngeistClientCapabilities(),
                                 implementation = Implementation(name = "Ferngeist", version = "1.0.0"),
                             ),
                     )
@@ -115,18 +102,42 @@ internal class AcpHandshake(
     }
 }
 
+/** What Ferngeist tells an agent it can render. The SDK refuses requests a missing entry would need. */
+@OptIn(UnstableApi::class)
+internal fun ferngeistClientCapabilities(): ClientCapabilities =
+    ClientCapabilities(
+        fs =
+            FileSystemCapability(
+                readTextFile = false,
+                writeTextFile = false,
+            ),
+        // Form mode renders a schema-driven sheet; URL mode shows the target host and
+        // opens it in the system browser on consent. Both must be explicit per spec: an
+        // omitted mode reads as unsupported to the agent.
+        elicitation =
+            ElicitationCapabilities(
+                form = ElicitationFormCapabilities(),
+                url = ElicitationUrlCapabilities(),
+            ),
+        session =
+            ClientSessionCapabilities(
+                configOptions = SessionConfigOptionsCapabilities(boolean = BooleanConfigOptionCapabilities()),
+            ),
+    )
+
 @OptIn(UnstableApi::class)
 private fun mapAuthMethod(method: AuthMethod): AcpAuthMethodInfo =
     when (method) {
-        is AuthMethod.AgentAuth ->
+        is AuthMethod.AgentAuth -> {
             AcpAuthMethodInfo(
                 id = method.id.toString(),
                 name = method.name,
                 description = method.description,
                 type = "agent",
             )
+        }
 
-        is AuthMethod.EnvVarAuth ->
+        is AuthMethod.EnvVarAuth -> {
             AcpAuthMethodInfo(
                 id = method.id.toString(),
                 name = method.name,
@@ -143,8 +154,9 @@ private fun mapAuthMethod(method: AuthMethod): AcpAuthMethodInfo =
                     },
                 link = method.link,
             )
+        }
 
-        is AuthMethod.TerminalAuth ->
+        is AuthMethod.TerminalAuth -> {
             AcpAuthMethodInfo(
                 id = method.id.toString(),
                 name = method.name,
@@ -153,12 +165,14 @@ private fun mapAuthMethod(method: AuthMethod): AcpAuthMethodInfo =
                 args = method.args.orEmpty(),
                 env = method.env.orEmpty(),
             )
+        }
 
-        is AuthMethod.UnknownAuthMethod ->
+        is AuthMethod.UnknownAuthMethod -> {
             AcpAuthMethodInfo(
                 id = method.id.toString(),
                 name = method.name,
                 description = method.description,
                 type = method.type,
             )
+        }
     }

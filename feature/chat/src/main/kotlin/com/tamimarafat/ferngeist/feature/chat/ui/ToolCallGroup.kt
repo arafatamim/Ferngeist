@@ -293,15 +293,22 @@ private fun railRowsOf(
 ): List<RailRow> =
     items.mapNotNull { item ->
         when (item) {
-            is SegmentBlock.Single -> item.segment.toolCall?.let { RailRow(item.key, it, null, thinking = false) }
-            is SegmentBlock.Run ->
+            is SegmentBlock.Single -> {
+                item.segment.toolCall?.let { RailRow(item.key, it, null, thinking = false) }
+            }
+
+            is SegmentBlock.Run -> {
                 RailRow(
                     item.key,
                     null,
                     item,
                     thinking = item.segments.last().id == liveSegmentId,
                 )
-            is SegmentBlock.Group, is SegmentBlock.LinkRow -> null
+            }
+
+            is SegmentBlock.Group, is SegmentBlock.LinkRow -> {
+                null
+            }
         }
     }
 

@@ -90,7 +90,7 @@ class GatewayFileReadTest {
         runTest {
             val repo =
                 repo(
-                    "{\"error\":\"invalid or unsatisfiable file range\"}".toByteArray(),
+                    """{"error":"invalid or unsatisfiable file range"}""".toByteArray(),
                     "application/json",
                     HttpStatusCode.RequestedRangeNotSatisfiable,
                     contentRange = "bytes */0",
@@ -107,7 +107,7 @@ class GatewayFileReadTest {
         runTest {
             val repo =
                 repo(
-                    "{\"error\":\"invalid range\"}".toByteArray(),
+                    """{"error":"invalid range"}""".toByteArray(),
                     "application/json",
                     HttpStatusCode.RequestedRangeNotSatisfiable,
                     contentRange = "bytes */12",

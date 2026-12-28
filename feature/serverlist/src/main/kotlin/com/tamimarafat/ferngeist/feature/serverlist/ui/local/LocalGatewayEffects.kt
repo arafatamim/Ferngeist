@@ -30,11 +30,15 @@ fun LocalGatewayEffects(
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is LocalGatewayEffect.AskUser ->
+                is LocalGatewayEffect.AskUser -> {
                     if (!launchPorthole(effect.intent, launcher::launch)) {
                         viewModel.dispatch(LocalGatewayIntent.UserReturned)
                     }
-                is LocalGatewayEffect.Connected -> currentOnConnect(effect.gatewayId)
+                }
+
+                is LocalGatewayEffect.Connected -> {
+                    currentOnConnect(effect.gatewayId)
+                }
             }
         }
     }

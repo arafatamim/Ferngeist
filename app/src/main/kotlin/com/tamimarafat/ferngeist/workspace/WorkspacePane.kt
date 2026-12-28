@@ -36,23 +36,38 @@ fun desirablePanes(
 ): List<WorkspacePane> =
     when {
         // 3 panes: everything is already visible, so back has nothing to undo.
-        maxPartitions >= MAX_PANES -> listOf(WorkspacePane.AGENTS, WorkspacePane.SESSIONS, WorkspacePane.CHAT)
+        maxPartitions >= MAX_PANES -> {
+            listOf(WorkspacePane.AGENTS, WorkspacePane.SESSIONS, WorkspacePane.CHAT)
+        }
 
-        maxPartitions == 2 && agentsInLeft && sessionId != null ->
+        maxPartitions == 2 && agentsInLeft && sessionId != null -> {
             listOf(WorkspacePane.AGENTS, WorkspacePane.CHAT)
+        }
 
-        maxPartitions == 2 && sessionId != null ->
+        maxPartitions == 2 && sessionId != null -> {
             listOf(WorkspacePane.SESSIONS, WorkspacePane.CHAT)
+        }
 
-        maxPartitions == 2 && placeId != null ->
+        maxPartitions == 2 && placeId != null -> {
             listOf(WorkspacePane.AGENTS, WorkspacePane.SESSIONS)
+        }
 
-        maxPartitions == 2 -> listOf(WorkspacePane.AGENTS)
+        maxPartitions == 2 -> {
+            listOf(WorkspacePane.AGENTS)
+        }
 
         // 1 pane — matches today's back stack exactly.
-        sessionId != null -> listOf(WorkspacePane.CHAT)
-        placeId != null -> listOf(WorkspacePane.SESSIONS)
-        else -> listOf(WorkspacePane.AGENTS)
+        sessionId != null -> {
+            listOf(WorkspacePane.CHAT)
+        }
+
+        placeId != null -> {
+            listOf(WorkspacePane.SESSIONS)
+        }
+
+        else -> {
+            listOf(WorkspacePane.AGENTS)
+        }
     }
 
 /** Maps a [WorkspacePane] onto the scaffold slot it fills. */

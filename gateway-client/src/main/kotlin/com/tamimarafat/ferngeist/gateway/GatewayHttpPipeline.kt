@@ -246,7 +246,7 @@ internal class GatewayHttpPipeline(
         val millis = (System.nanoTime() - startNanos) / NANOS_PER_MS
         // Path only: the query can carry file paths and refs.
         val path = endpoint.substringBefore('?').substringAfter("://").substringAfter('/')
-        runCatching { Log.i("FerngeistLoad", "rest $method /$path ${response.status.value} ${millis}ms") }
+        val _ = runCatching { Log.i("FerngeistLoad", "rest $method /$path ${response.status.value} ${millis}ms") }
     }
 
     /**

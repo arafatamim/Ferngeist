@@ -24,18 +24,18 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
       - name: Set up Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
 
       # The repository ruleset requires verified signatures on every branch, the agent's included.
       - name: Configure commit signing
@@ -58,9 +58,9 @@ jobs:
           git config user.email "31634638+arafatamim@users.noreply.github.com"
 
       - name: Set up uv
-        # setup-uv stopped publishing floating major tags after v7, so v10.3.3 is the newest
+        # setup-uv stopped publishing floating major tags after v7, so v10.4.2 is the newest
         # that resolves; pinning the exact tag is also the safer reference.
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.2
 
       - name: Install mini-SWE-agent
         run: |
@@ -68,7 +68,7 @@ jobs:
           # A venv, not --system: the install stays off the runner's Python and needs no PEP 668 escape.
           uv venv "$RUNNER_TEMP/venv"
           # litellm imports `mcp` whenever tools are passed, and mini's dependency set omits it.
-          uv pip install --python "$RUNNER_TEMP/venv/bin/python" "mini-swe-agent>=2,<3" mcp
+          uv pip install --python "$RUNNER_TEMP/venv/bin/python" "mini-swe-agent>=3.1,<4" mcp
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
       - name: Write the agent config and the task
@@ -91,7 +91,7 @@ jobs:
             model_kwargs:
               api_base: https://opencode.ai/inference/go/openai/v1
               extra_headers:
-                User-Agent: mini-swe-agent/2
+                User-Agent: mini-swe-agent/3
                 x-opencode-session: "${SESSION_ID}"  # quote: run_id is numeric and YAML would type it
           agent:
             mode: yolo
@@ -99,6 +99,8 @@ jobs:
             cost_limit: 0
             step_limit: 120
             wall_time_limit_seconds: 2400
+            # mini 3 compacts by default, which needs a context window litellm lacks for these ids.
+            context: {context_class: full}
           environment:
             timeout: 900
           YAML

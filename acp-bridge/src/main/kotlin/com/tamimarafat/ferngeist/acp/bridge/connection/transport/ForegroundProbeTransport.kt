@@ -57,8 +57,14 @@ internal class ForegroundProbeTransport(
     override fun onFrame(handler: (TransportFrame) -> Unit) {
         delegate.onFrame { frame ->
             when (frame) {
-                is TransportFrame.Single -> if (!consumeProbe(frame)) handler(frame)
-                is TransportFrame.Malformed -> handler(frame)
+                is TransportFrame.Single -> {
+                    if (!consumeProbe(frame)) handler(frame)
+                }
+
+                is TransportFrame.Malformed -> {
+                    handler(frame)
+                }
+
                 is TransportFrame.Batch -> {
                     val entries = frame.entries.filterNot { it is TransportFrame.Single && consumeProbe(it) }
                     if (entries.isNotEmpty()) handler(TransportFrame.Batch(entries))

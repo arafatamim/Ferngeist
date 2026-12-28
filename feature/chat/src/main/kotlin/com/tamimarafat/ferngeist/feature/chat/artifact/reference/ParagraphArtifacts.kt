@@ -68,15 +68,34 @@ private fun List<InlineNode>.mentions(): List<Mention> {
 /** A link's label is its own prose, never another reference. */
 private fun InlineNode.nodeMentions(): List<Mention> =
     when (this) {
-        is InlineNode.Link -> listOf(Mention(destination, ReferenceSource.LINK))
-        is InlineNode.Image -> listOf(Mention(destination, ReferenceSource.IMAGE))
-        is InlineNode.Emphasis -> children.mentions()
-        is InlineNode.Strong -> children.mentions()
-        is InlineNode.Strikethrough -> children.mentions()
-        is InlineNode.CodeSpan ->
+        is InlineNode.Link -> {
+            listOf(Mention(destination, ReferenceSource.LINK))
+        }
+
+        is InlineNode.Image -> {
+            listOf(Mention(destination, ReferenceSource.IMAGE))
+        }
+
+        is InlineNode.Emphasis -> {
+            children.mentions()
+        }
+
+        is InlineNode.Strong -> {
+            children.mentions()
+        }
+
+        is InlineNode.Strikethrough -> {
+            children.mentions()
+        }
+
+        is InlineNode.CodeSpan -> {
             literal.trim().takeIf(::isWholePath)?.let { listOf(Mention(it, ReferenceSource.PLAIN)) }
                 ?: plainMentions(literal)
-        else -> emptyList()
+        }
+
+        else -> {
+            emptyList()
+        }
     }
 
 // A web address's path never reads as a host file.

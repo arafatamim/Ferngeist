@@ -3,6 +3,7 @@ package com.tamimarafat.ferngeist.acp.bridge.connection
 import com.agentclientprotocol.annotations.UnstableApi
 import com.agentclientprotocol.client.Client
 import com.agentclientprotocol.client.ClientSession
+import com.agentclientprotocol.client.ClientSubagentSession
 import com.agentclientprotocol.common.ClientSessionOperations
 import com.agentclientprotocol.common.Event
 import com.agentclientprotocol.common.SessionCreationParameters
@@ -32,18 +33,29 @@ import org.junit.Test
 
 /**
  * The SDK's [ClientSession] is an interface with no mocking library available in
- * this module, so we hand-roll a minimal fake. Only [ClientSession.close] is
- * implemented for real (it records the invocation); every other member is a
- * throwing stub because [AcpSessionRegistry] only ever calls `close()` on the
+ * this module, so we hand-roll a minimal fake. Only [ClientSession.close] and
+ * [ClientSession.forget] are implemented for real (they record the invocation); every
+ * other member is a throwing stub because [AcpSessionRegistry] only ever releases the
  * stored SDK session.
  */
 @OptIn(UnstableApi::class, ExperimentalCoroutinesApi::class)
 internal class AcpSessionRegistryTest {
     private class RecordingClientSession : ClientSession {
         var closeCalled: Boolean = false
+        var forgetCalled: Boolean = false
+
+        override suspend fun forget() {
+            forgetCalled = true
+        }
+
+        override val subagents: List<ClientSubagentSession> get() = error("unused")
+        override val cwd: String get() = error("unused")
+        override val additionalDirectories: List<String> get() = error("unused")
 
         override val sessionId: SessionId get() = error("unused")
         override val parameters: SessionCreationParameters get() = error("unused")
+
+        @Deprecated("Unused SDK member.")
         override val client: Client get() = error("unused")
         override val operations: ClientSessionOperations get() = error("unused")
 
@@ -65,6 +77,8 @@ internal class AcpSessionRegistryTest {
 
         override val modesSupported: Boolean get() = false
         override val availableModes: List<SessionMode> get() = emptyList()
+
+        @Deprecated("Unused SDK member.")
         override val currentMode: StateFlow<SessionModeId> get() = error("unused")
 
         override suspend fun setMode(
@@ -82,6 +96,8 @@ internal class AcpSessionRegistryTest {
         ): SetSessionModelResponse = error("unused")
 
         override val configOptionsSupported: Boolean get() = false
+
+        @Deprecated("Unused SDK member.")
         override val configOptions: StateFlow<List<SessionConfigOption>> get() = error("unused")
 
         override suspend fun setConfigOption(
@@ -104,7 +120,7 @@ internal class AcpSessionRegistryTest {
     }
 
     @Test
-    fun `close is not invoked when shouldCloseSdkSession returns false`() {
+    fun `a session not closed is forgotten so its id can be opened again`() {
         val scope = CoroutineScope(UnconfinedTestDispatcher())
         val session = RecordingClientSession()
         val registry = AcpSessionRegistry(scope) { false }
@@ -113,6 +129,7 @@ internal class AcpSessionRegistryTest {
         registry.clearSession("s1", closeBridge = false)
 
         assertFalse(session.closeCalled)
+        assertTrue(session.forgetCalled)
     }
 
     @Test
@@ -149,8 +166,16 @@ internal class AcpSessionRegistryTest {
     private class ThrowingClientSession : ClientSession {
         override val sessionId: SessionId get() = error("unused")
         override val parameters: SessionCreationParameters get() = error("unused")
+
+        @Deprecated("Unused SDK member.")
         override val client: Client get() = error("unused")
         override val operations: ClientSessionOperations get() = error("unused")
+
+        override suspend fun forget() = Unit
+
+        override val subagents: List<ClientSubagentSession> get() = error("unused")
+        override val cwd: String get() = error("unused")
+        override val additionalDirectories: List<String> get() = error("unused")
 
         // ClientSession requires a suspending RPC that returns the event stream.
         @Suppress("SuspendFunWithFlowReturnType")
@@ -168,6 +193,8 @@ internal class AcpSessionRegistryTest {
 
         override val modesSupported: Boolean get() = false
         override val availableModes: List<SessionMode> get() = emptyList()
+
+        @Deprecated("Unused SDK member.")
         override val currentMode: StateFlow<SessionModeId> get() = error("unused")
 
         override suspend fun setMode(
@@ -185,6 +212,8 @@ internal class AcpSessionRegistryTest {
         ): SetSessionModelResponse = error("unused")
 
         override val configOptionsSupported: Boolean get() = false
+
+        @Deprecated("Unused SDK member.")
         override val configOptions: StateFlow<List<SessionConfigOption>> get() = error("unused")
 
         override suspend fun setConfigOption(

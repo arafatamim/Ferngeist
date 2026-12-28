@@ -127,11 +127,18 @@ internal fun decodeTurnStreamFrame(
 private fun TurnStreamFrameDto.toFrame(): GatewayTurnStreamFrame? {
     val observed = observedAt ?: return null
     return when (type) {
-        SNAPSHOT_TYPE ->
+        SNAPSHOT_TYPE -> {
             gatewayStartedAt?.let {
                 GatewayTurnStreamFrame.Snapshot(GatewayTurnsSnapshot(it, observed, turns.orEmpty()))
             }
-        CHANGES_TYPE -> GatewayTurnStreamFrame.Changes(observed, upserts.orEmpty(), removed.orEmpty())
-        else -> null
+        }
+
+        CHANGES_TYPE -> {
+            GatewayTurnStreamFrame.Changes(observed, upserts.orEmpty(), removed.orEmpty())
+        }
+
+        else -> {
+            null
+        }
     }
 }

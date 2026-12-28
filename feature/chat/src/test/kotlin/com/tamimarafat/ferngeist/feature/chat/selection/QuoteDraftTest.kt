@@ -6,7 +6,17 @@ import org.junit.Test
 class QuoteDraftTest {
     @Test
     fun `quote preserves draft and formats each selected line`() {
-        assertEquals("Draft\n\n> first\n> second\n\n", quoteDraft("Draft", "first\nsecond"))
+        assertEquals(
+            """
+            |Draft
+            |
+            |> first
+            |> second
+            |
+            |
+            """.trimMargin(),
+            quoteDraft("Draft", "first\nsecond"),
+        )
     }
 
     @Test

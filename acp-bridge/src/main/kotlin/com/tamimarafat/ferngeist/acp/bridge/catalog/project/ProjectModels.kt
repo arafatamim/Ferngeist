@@ -66,6 +66,7 @@ internal fun ProjectSnapshot.merge(line: GatewayProjectLine): ProjectSnapshot =
                 )
             }
         }
+
         is GatewayProjectLine.Checkouts -> {
             val missing =
                 missingPaths.filterKeys { root -> line.repos.none { it.repo == root } } +

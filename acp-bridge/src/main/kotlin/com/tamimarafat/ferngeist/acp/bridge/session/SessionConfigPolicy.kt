@@ -95,12 +95,16 @@ internal object SessionConfigPolicy {
                 val newValue = (value as? SessionConfigValue.StringValue)?.value
                 option.copy(currentValue = newValue ?: option.currentValue)
             }
+
             is SessionConfigOption.BooleanOption -> {
                 // Boolean options only accept boolean values.
                 val newValue = (value as? SessionConfigValue.BoolValue)?.value
                 option.copy(currentValue = newValue ?: option.currentValue)
             }
-            is SessionConfigOption.Unknown -> option.copy(currentValue = value)
+
+            is SessionConfigOption.Unknown -> {
+                option.copy(currentValue = value)
+            }
         }
     }
 
@@ -150,16 +154,19 @@ internal object SessionConfigPolicy {
                 val modeId = (value as? SessionConfigValue.StringValue)?.value ?: return null
                 DispatchAction.SetLegacyMode(modeId, AppSessionEvent.ModeChanged(modeId))
             }
+
             SessionConfigOrigin.LegacyModel -> {
                 val modelId = (value as? SessionConfigValue.StringValue)?.value ?: return null
                 DispatchAction.SetLegacyModel(modelId, AppSessionEvent.ModelSelectionConfirmed(modelId))
             }
-            else ->
+
+            else -> {
                 DispatchAction.SetNativeConfig(
                     resolvedOption.id,
                     value,
                     AppSessionEvent.ConfigOptionValueChanged(resolvedOption.id, value),
                 )
+            }
         }
     }
 
@@ -250,11 +257,17 @@ internal object SessionConfigPolicy {
         val normalizedId = normalize(option.id)
         val normalizedName = normalize(option.name)
         return when {
-            normalizedId in modeHints || normalizedName in modeHints || "approval" in normalizedName ->
+            normalizedId in modeHints || normalizedName in modeHints || "approval" in normalizedName -> {
                 Mode
-            normalizedId in modelHints || normalizedName in modelHints ->
+            }
+
+            normalizedId in modelHints || normalizedName in modelHints -> {
                 Model
-            else -> null
+            }
+
+            else -> {
+                null
+            }
         }
     }
 

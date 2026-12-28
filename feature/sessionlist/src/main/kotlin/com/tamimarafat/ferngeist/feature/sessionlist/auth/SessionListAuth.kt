@@ -103,10 +103,13 @@ internal class SessionListAuth(
 
         // Env-based gateway auth is handled by restarting the gateway runtime with env vars.
         return when {
-            method.type == "env" && pending.gatewayRuntimeId != null ->
+            method.type == "env" && pending.gatewayRuntimeId != null -> {
                 authenticateGatewayEnvVar(pending, method, envValues)
+            }
 
-            else -> authenticateListing(pending, methodId)
+            else -> {
+                authenticateListing(pending, methodId)
+            }
         }
     }
 
@@ -145,10 +148,13 @@ internal class SessionListAuth(
     private suspend fun reconnectFailure(current: LaunchableTarget): String? {
         val connected =
             when (current) {
-                is LaunchableTarget.Manual ->
+                is LaunchableTarget.Manual -> {
                     sessionCatalog.reconnectListingToManual(serverId, current)
+                }
 
-                is LaunchableTarget.GatewayAgent -> false
+                is LaunchableTarget.GatewayAgent -> {
+                    false
+                }
             }
         return when {
             !connected -> "Failed to reconnect to ${current.name}"

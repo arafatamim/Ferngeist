@@ -368,7 +368,7 @@ private fun rememberChatScreenState(
         actions =
             ChatScreenActions(
                 attachmentPickers = attachmentPickers,
-                attachUris = { attachUris(it) },
+                attachUris = { val _ = attachUris(it) },
                 sendMessage = sendHandlers.first,
                 sendCommand = sendHandlers.second,
             ),

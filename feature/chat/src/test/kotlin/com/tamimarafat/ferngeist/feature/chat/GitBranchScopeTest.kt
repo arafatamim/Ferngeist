@@ -89,7 +89,7 @@ class GitBranchScopeTest {
         val marks = listOf(0f, 1f, 0f, 1f, 1f, 0f)
         val fades = bandFades(marks)
 
-        fades.zipWithNext { above, below -> assertEquals(above.bottom, below.top) }
+        val _ = fades.zipWithNext { above, below -> assertEquals(above.bottom, below.top) }
     }
 
     @Test

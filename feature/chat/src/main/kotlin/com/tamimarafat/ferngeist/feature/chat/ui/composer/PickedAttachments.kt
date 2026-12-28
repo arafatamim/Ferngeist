@@ -84,14 +84,20 @@ internal suspend fun processPickedUris(
                 val image = ImageAttachmentHelper.uriToChatImageData(context.contentResolver, uri)
                 if (image != null) newImages += image else imagesDropped++
             }
+
             isAudio && support.canSendAudio -> {
                 val result = FileAttachmentHelper.uriToChatFileData(context.contentResolver, uri)
                 audioResults += result
                 if (result is FileAttachmentHelper.Result.Success) newAudios += result.file.toAudioData()
             }
-            support.supportsEmbeddedContext ->
+
+            support.supportsEmbeddedContext -> {
                 fileResults += FileAttachmentHelper.uriToChatFileData(context.contentResolver, uri)
-            else -> unsupportedCount++
+            }
+
+            else -> {
+                unsupportedCount++
+            }
         }
     }
     val newFiles = fileResults.filterIsInstance<FileAttachmentHelper.Result.Success>().map { it.file }
@@ -135,37 +141,49 @@ private fun buildPickFeedbackMessage(
     tally: PickTally,
 ): String? =
     when {
-        tally.unsupported > 0 ->
+        tally.unsupported > 0 -> {
             resources.getQuantityString(
                 R.plurals.chat_attachments_unsupported,
                 tally.unsupported,
                 tally.unsupported,
             )
-        tally.tooLarge > 0 ->
+        }
+
+        tally.tooLarge > 0 -> {
             resources.getQuantityString(
                 R.plurals.chat_files_too_large,
                 tally.tooLarge,
                 tally.tooLarge,
             )
-        tally.imagesDropped > 0 ->
+        }
+
+        tally.imagesDropped > 0 -> {
             resources.getQuantityString(
                 R.plurals.chat_images_dropped,
                 tally.imagesDropped,
                 tally.imagesDropped,
             )
-        tally.imagesCapped > 0 ->
+        }
+
+        tally.imagesCapped > 0 -> {
             resources.getQuantityString(
                 R.plurals.chat_images_capped,
                 ImageAttachmentHelper.MAX_IMAGES,
                 ImageAttachmentHelper.MAX_IMAGES,
             )
-        tally.filesCapped > 0 ->
+        }
+
+        tally.filesCapped > 0 -> {
             resources.getQuantityString(
                 R.plurals.chat_files_capped,
                 FileAttachmentHelper.MAX_FILES,
                 FileAttachmentHelper.MAX_FILES,
             )
-        else -> null
+        }
+
+        else -> {
+            null
+        }
     }
 
 private fun ChatFileData.toAudioData(): ChatAudioData =
@@ -191,8 +209,10 @@ internal fun rememberAttachmentPickers(
     onCameraFailure: (String) -> Unit,
 ): AttachmentPickers {
     val context = LocalContext.current
-    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { attachUris(it) }
-    val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { attachUris(it) }
+    val photos =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { val _ = attachUris(it) }
+    val files =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { val _ = attachUris(it) }
     // Saveable: the camera app can outlive this process, and its result only says whether it wrote.
     var captureUri by rememberSaveable { mutableStateOf<String?>(null) }
     val camera =

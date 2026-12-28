@@ -49,7 +49,8 @@ internal object ElicitationMappers {
                         },
                 )
             }
-            is ElicitationMode.Url ->
+
+            is ElicitationMode.Url -> {
                 ChatElicitationRequest.Url(
                     key = key,
                     message = request.message,
@@ -58,6 +59,7 @@ internal object ElicitationMappers {
                     elicitationId = mode.elicitationId.value,
                     url = mode.url,
                 )
+            }
         }
     }
 
@@ -80,80 +82,107 @@ internal object ElicitationMappers {
     ): ChatElicitationField =
         when (property) {
             is ElicitationPropertySchema.StringProperty -> toStringField(name, property, required)
-            is ElicitationPropertySchema.BooleanProperty ->
-                ChatElicitationField(
-                    key = name,
-                    title = property.title,
-                    description = property.description,
-                    required = name in required,
-                    kind = ElicitationFieldKind.BooleanField(default = property.default),
-                )
-            is ElicitationPropertySchema.IntegerProperty ->
-                ChatElicitationField(
-                    key = name,
-                    title = property.title,
-                    description = property.description,
-                    required = name in required,
-                    kind =
-                        ElicitationFieldKind.IntegerField(
-                            minimum = property.minimum,
-                            maximum = property.maximum,
-                            default = property.default,
-                        ),
-                )
-            is ElicitationPropertySchema.NumberProperty ->
-                ChatElicitationField(
-                    key = name,
-                    title = property.title,
-                    description = property.description,
-                    required = name in required,
-                    kind =
-                        ElicitationFieldKind.NumberField(
-                            minimum = property.minimum,
-                            maximum = property.maximum,
-                            default = property.default,
-                        ),
-                )
-            is ElicitationPropertySchema.ArrayProperty ->
-                ChatElicitationField(
-                    key = name,
-                    title = property.title,
-                    description = property.description,
-                    required = name in required,
-                    kind =
-                        ElicitationFieldKind.MultiSelect(
-                            options = property.items.toOptions(),
-                            default = property.default.orEmpty(),
-                            minItems = property.minItems?.toInt(),
-                            maxItems = property.maxItems?.toInt(),
-                        ),
-                )
+            is ElicitationPropertySchema.BooleanProperty -> toBooleanField(name, property, required)
+            is ElicitationPropertySchema.IntegerProperty -> toIntegerField(name, property, required)
+            is ElicitationPropertySchema.NumberProperty -> toNumberField(name, property, required)
+            is ElicitationPropertySchema.ArrayProperty -> toArrayField(name, property, required)
         }
 
     private fun toStringField(
         name: String,
         property: ElicitationPropertySchema.StringProperty,
         required: List<String>,
-    ): ChatElicitationField {
-        val options = property.toOptions()
-        val kind =
-            if (options != null) {
-                ElicitationFieldKind.SingleSelect(options = options, default = property.default)
-            } else {
-                ElicitationFieldKind.Text(
-                    minLength = property.minLength,
-                    maxLength = property.maxLength,
-                    pattern = property.pattern,
-                    default = property.default,
-                )
-            }
-        return ChatElicitationField(
+    ): ChatElicitationField =
+        ChatElicitationField(
             key = name,
             title = property.title,
             description = property.description,
             required = name in required,
-            kind = kind,
+            kind =
+                toStringKind(property),
         )
+
+    private fun toBooleanField(
+        name: String,
+        property: ElicitationPropertySchema.BooleanProperty,
+        required: List<String>,
+    ): ChatElicitationField =
+        ChatElicitationField(
+            key = name,
+            title = property.title,
+            description = property.description,
+            required = name in required,
+            kind =
+                ElicitationFieldKind.BooleanField(default = property.default),
+        )
+
+    private fun toIntegerField(
+        name: String,
+        property: ElicitationPropertySchema.IntegerProperty,
+        required: List<String>,
+    ): ChatElicitationField =
+        ChatElicitationField(
+            key = name,
+            title = property.title,
+            description = property.description,
+            required = name in required,
+            kind =
+                ElicitationFieldKind.IntegerField(
+                    minimum = property.minimum,
+                    maximum = property.maximum,
+                    default = property.default,
+                ),
+        )
+
+    private fun toNumberField(
+        name: String,
+        property: ElicitationPropertySchema.NumberProperty,
+        required: List<String>,
+    ): ChatElicitationField =
+        ChatElicitationField(
+            key = name,
+            title = property.title,
+            description = property.description,
+            required = name in required,
+            kind =
+                ElicitationFieldKind.NumberField(
+                    minimum = property.minimum,
+                    maximum = property.maximum,
+                    default = property.default,
+                ),
+        )
+
+    private fun toArrayField(
+        name: String,
+        property: ElicitationPropertySchema.ArrayProperty,
+        required: List<String>,
+    ): ChatElicitationField =
+        ChatElicitationField(
+            key = name,
+            title = property.title,
+            description = property.description,
+            required = name in required,
+            kind =
+                ElicitationFieldKind.MultiSelect(
+                    options = property.items.toOptions(),
+                    default = property.default.orEmpty(),
+                    minItems = property.minItems?.toInt(),
+                    maxItems = property.maxItems?.toInt(),
+                ),
+        )
+
+    private fun toStringKind(property: ElicitationPropertySchema.StringProperty): ElicitationFieldKind {
+        val options = property.toOptions()
+        return if (options != null) {
+            ElicitationFieldKind.SingleSelect(options = options, default = property.default)
+        } else {
+            ElicitationFieldKind.Text(
+                minLength = property.minLength,
+                maxLength = property.maxLength,
+                pattern = property.pattern,
+                default = property.default,
+            )
+        }
     }
 
     private fun ElicitationPropertySchema.StringProperty.toOptions(): List<ElicitationOption>? {

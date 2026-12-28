@@ -210,12 +210,13 @@ private fun ColumnScope.ToolCallDetailsBody(
     if (content.isNotEmpty()) {
         content.forEach { tc ->
             when (tc) {
-                is ToolCallContent.Content ->
+                is ToolCallContent.Content -> {
                     ContentBlockRenderer(
                         block = tc.content,
                         artifactHost = host.artifacts,
                         audioPlaybackController = host.audio,
                     )
+                }
 
                 is ToolCallContent.Diff -> {
                     // Nested inside the sheet's vertical scroll column,
@@ -223,7 +224,12 @@ private fun ColumnScope.ToolCallDetailsBody(
                     DiffRenderer(tc, scrollable = false)
                 }
 
-                is ToolCallContent.Terminal -> TerminalRenderer(tc)
+                is ToolCallContent.Terminal -> {
+                    TerminalRenderer(tc)
+                }
+
+                // Agents send this only to clients advertising `subagents`, which Ferngeist does not.
+                is ToolCallContent.Session -> {}
             }
         }
     } else {

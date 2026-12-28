@@ -95,7 +95,7 @@ internal class AudioPlaybackController(
             prepareJob?.cancel()
             releasePlayer()
         } else {
-            runCatching { player?.takeIf { it.isPlaying }?.pause() }
+            val _ = runCatching { player?.takeIf { it.isPlaying }?.pause() }
         }
         playing = null
         abandonFocus()

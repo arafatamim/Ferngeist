@@ -60,11 +60,18 @@ internal fun findFileReferences(
             val evidence = fileEvidence(mention, paths, workspace)
             val file =
                 when {
-                    evidence == null -> null
-                    evidence.isNotEmpty() -> evidence.joinToString(CANDIDATE_SEPARATOR)
-                    else ->
+                    evidence == null -> {
+                        null
+                    }
+
+                    evidence.isNotEmpty() -> {
+                        evidence.joinToString(CANDIDATE_SEPARATOR)
+                    }
+
+                    else -> {
                         mention.takeIf { relativeFilePath.matches(it) }
                             ?: mention.takeIf { it.startsWith('/') }?.let { fileLink(it, cwd)?.first }
+                    }
                 }
             file?.let { (start until end) to it }
         }.toList()

@@ -91,10 +91,19 @@ internal fun AgentRows(
                 val status = statuses[agent.id]
                 val reason =
                     when (status?.status) {
-                        "unsupported" -> stringResource(R.string.sessionlist_agent_listing_unsupported)
-                        "authRequired" -> stringResource(R.string.sessionlist_agent_auth_required)
-                        "failed" -> status.error ?: stringResource(R.string.sessionlist_agent_listing_failed)
-                        else ->
+                        "unsupported" -> {
+                            stringResource(R.string.sessionlist_agent_listing_unsupported)
+                        }
+
+                        "authRequired" -> {
+                            stringResource(R.string.sessionlist_agent_auth_required)
+                        }
+
+                        "failed" -> {
+                            status.error ?: stringResource(R.string.sessionlist_agent_listing_failed)
+                        }
+
+                        else -> {
                             if (index == 0 &&
                                 firstLastUsed
                             ) {
@@ -102,6 +111,7 @@ internal fun AgentRows(
                             } else {
                                 null
                             }
+                        }
                     }
                 reason?.let { Text(it) }
             },

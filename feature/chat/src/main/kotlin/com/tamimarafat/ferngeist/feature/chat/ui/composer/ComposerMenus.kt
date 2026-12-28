@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
@@ -360,7 +358,7 @@ internal fun ToolbarOptionsMenuContent(
                             onShowConfigOptionPicker(option.id)
                         }
 
-                        is ChatConfigOption.Unknown -> Unit
+                        is ChatConfigOption.Unknown -> {}
                     }
                 },
             )
@@ -416,7 +414,7 @@ internal fun ConfigOptionMenuItem(
 @ReadOnlyComposable
 internal fun ChatConfigOption.dropdownSubtitle(): String =
     when (this) {
-        is ChatConfigOption.BooleanOption ->
+        is ChatConfigOption.BooleanOption -> {
             if (currentValue) {
                 stringResource(
                     R.string.chat_enabled,
@@ -424,7 +422,11 @@ internal fun ChatConfigOption.dropdownSubtitle(): String =
             } else {
                 stringResource(R.string.chat_disabled)
             }
-        else -> displayValueLabel() ?: stringResource(R.string.chat_not_selected)
+        }
+
+        else -> {
+            displayValueLabel() ?: stringResource(R.string.chat_not_selected)
+        }
     }
 
 /** The first select option of [category] that has something to pick. */

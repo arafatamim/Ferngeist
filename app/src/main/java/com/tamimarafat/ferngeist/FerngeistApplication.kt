@@ -4,7 +4,6 @@ import android.app.Application
 import android.util.Log
 import androidx.compose.ui.ComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
-import com.tamimarafat.ferngeist.AppForegroundState
 import com.tamimarafat.ferngeist.acp.bridge.catalog.project.ProjectCatalog
 import com.tamimarafat.ferngeist.acp.bridge.hub.ChatConnectionHub
 import com.tamimarafat.ferngeist.cleanup.TargetDataCleanup

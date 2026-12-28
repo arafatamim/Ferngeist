@@ -124,12 +124,18 @@ internal fun Runway.of(
     following: Boolean,
 ): TurnRunway =
     when {
-        key == turnKey -> TurnRunway.Reserve(bottomPx + spacingPx)
+        key == turnKey -> {
+            TurnRunway.Reserve(bottomPx + spacingPx)
+        }
+
         key == hold.key && following -> {
             DisposableEffect(hold, key) { onDispose { if (hold.key == key) hold.key = null } }
             TurnRunway.Held(hold.px)
         }
-        else -> TurnRunway.None
+
+        else -> {
+            TurnRunway.None
+        }
     }
 
 /** The bottom spacer leaves room for the keyboard and composer, eased together with them. */

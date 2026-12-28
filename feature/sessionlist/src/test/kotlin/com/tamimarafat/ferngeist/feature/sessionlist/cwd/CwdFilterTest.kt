@@ -33,7 +33,7 @@ class CwdFilterTest {
 
         assertEquals(
             listOf("w"),
-            filterSessionsByCwd(windows, "c:\\projects\\ferngeist\\").map { it.id },
+            filterSessionsByCwd(windows, """c:\projects\ferngeist\""").map { it.id },
         )
         assertEquals(
             listOf("w"),

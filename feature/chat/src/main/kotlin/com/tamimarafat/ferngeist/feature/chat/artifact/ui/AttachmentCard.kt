@@ -421,15 +421,21 @@ private fun FileBadge(
                         .background(if (failed) colors.error else cookie),
             ) {
                 when {
-                    failed -> Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = colors.onError)
-                    badge != null ->
+                    failed -> {
+                        Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = colors.onError)
+                    }
+
+                    badge != null -> {
                         CompositionLocalProvider(LocalContentColor provides colors.onSecondaryContainer) { badge() }
-                    else ->
+                    }
+
+                    else -> {
                         Image(
                             painterResource(fileIconFor(path)),
                             contentDescription = null,
                             modifier = Modifier.size(24.dp),
                         )
+                    }
                 }
             }
         }

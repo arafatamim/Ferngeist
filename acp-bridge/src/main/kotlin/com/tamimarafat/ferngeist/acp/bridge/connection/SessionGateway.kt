@@ -6,6 +6,7 @@ import com.agentclientprotocol.client.ClientOperationsFactory
 import com.agentclientprotocol.client.ClientSession
 import com.agentclientprotocol.common.Event
 import com.agentclientprotocol.common.SessionCreationParameters
+import com.agentclientprotocol.model.AcpCreatedSessionResponse
 import com.agentclientprotocol.model.ContentBlock
 import com.agentclientprotocol.model.PermissionOptionId
 import com.agentclientprotocol.model.RequestPermissionOutcome
@@ -99,7 +100,10 @@ internal class SessionGateway(
     private val idleClock: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val sessionRegistry = AcpSessionRegistry(scope, ::shouldCloseSdkSession)
-    private val observerJobs = ConcurrentHashMap<String, List<Job>>()
+    private val observerJobs = ConcurrentHashMap<String, Job>()
+
+    /** The reply that opened each session, from the SDK's operations factory until [registerSession] takes it. */
+    private val setupResponses = ConcurrentHashMap<String, AcpCreatedSessionResponse>()
 
     /**
      * Session ids whose current turn was explicitly cancelled through [cancelSession].
@@ -134,6 +138,7 @@ internal class SessionGateway(
      * errors are recorded in diagnostics and null is returned. [epoch] is the gateway's
      * numbering of the agent process, when the launch reported one.
      */
+    @OptIn(UnstableApi::class)
     suspend fun createSession(
         cwd: String = "",
         epoch: String? = null,
@@ -259,19 +264,21 @@ internal class SessionGateway(
                 val readingReply = operationsFactory.readingReplyMeta { replyMeta = it }
                 val session =
                     when (rpc) {
-                        SessionAttachRpc.LOAD ->
+                        SessionAttachRpc.LOAD -> {
                             client.loadSession(
                                 sessionId = SessionId(sessionId),
                                 sessionParameters = parameters,
                                 operationsFactory = readingReply,
                             )
+                        }
 
-                        SessionAttachRpc.RESUME ->
+                        SessionAttachRpc.RESUME -> {
                             client.resumeSession(
                                 sessionId = SessionId(sessionId),
                                 sessionParameters = parameters,
                                 operationsFactory = readingReply,
                             )
+                        }
                     }
                 val registeredBridge = registerSession(session, cwd)
                 // The gateway's word on the turn; a direct agent's reply has none, and closes it.
@@ -565,15 +572,16 @@ internal class SessionGateway(
         modeId: String,
     ) {
         val session = sessionRegistry.getSdkSession(sessionId) ?: return
-        runCatching {
-            connection.diagnosticsStore.appendRpcEntry(RpcDirection.OUTBOUND_REQUEST, "session/set_mode")
-            session.setMode(SessionModeId(modeId))
-        }.onFailure {
-            connection.diagnosticsStore.appendError(
-                "session/set_mode",
-                formatAcpErrorMessage(it, "Set mode failed"),
-            )
-        }.getOrThrow()
+        val _ =
+            runCatching {
+                connection.diagnosticsStore.appendRpcEntry(RpcDirection.OUTBOUND_REQUEST, "session/set_mode")
+                session.setMode(SessionModeId(modeId))
+            }.onFailure {
+                connection.diagnosticsStore.appendError(
+                    "session/set_mode",
+                    formatAcpErrorMessage(it, "Set mode failed"),
+                )
+            }.getOrThrow()
     }
 
     /** Sets the session's legacy model via `session/set_model` RPC (unstable ACP API). */
@@ -583,25 +591,24 @@ internal class SessionGateway(
         modelId: String,
     ) {
         val session = sessionRegistry.getSdkSession(sessionId) ?: return
-        runCatching {
-            connection.diagnosticsStore.appendRpcEntry(RpcDirection.OUTBOUND_REQUEST, "session/set_model")
-            session.setModel(com.agentclientprotocol.model.ModelId(modelId))
-        }.onFailure {
-            connection.diagnosticsStore.appendError(
-                "session/set_model",
-                formatAcpErrorMessage(it, "Set model failed"),
-            )
-        }.getOrThrow()
+        val _ =
+            runCatching {
+                connection.diagnosticsStore.appendRpcEntry(RpcDirection.OUTBOUND_REQUEST, "session/set_model")
+                session.setModel(com.agentclientprotocol.model.ModelId(modelId))
+            }.onFailure {
+                connection.diagnosticsStore.appendError(
+                    "session/set_model",
+                    formatAcpErrorMessage(it, "Set model failed"),
+                )
+            }.getOrThrow()
     }
 
     /**
      * Sets a native configuration option via `session/set_config_option` RPC.
      *
-     * The SDK updates session.configOptions from the RPC response, but Ferngeist
-     * does not collect that StateFlow directly. To keep dependent options (e.g.
-     * model-specific reasoning effort lists) immediately in sync, we mirror the
-     * authoritative response into the bridge even when the server does not emit
-     * a separate config_option_update notify.
+     * To keep dependent options (e.g. model-specific reasoning effort lists) immediately
+     * in sync, we mirror the authoritative response into the bridge even when the server
+     * does not emit a separate config_option_update notify.
      */
     @OptIn(UnstableApi::class)
     suspend fun setSessionConfigOption(
@@ -617,9 +624,7 @@ internal class SessionGateway(
             )
             val response = session.setConfigOption(SessionConfigId(optionId), value.toSdkValue())
             // NOTE: Mirror the authoritative response to the bridge even when the server
-            // does not emit a separate config_option_update notification. The SDK updates
-            // session.configOptions StateFlow from this same response internally, but we
-            // don't observe it reactively — see registerSession() for the rationale.
+            // does not emit a separate config_option_update notification.
             emitToBridge(
                 sessionId,
                 AppSessionEvent.ConfigOptionsUpdated(
@@ -770,7 +775,7 @@ internal class SessionGateway(
      * reuses its bridge, so the transcript and the bridge identity survive.
      */
     fun detachAllSessions() {
-        observerJobs.values.forEach { jobs -> jobs.forEach { it.cancel() } }
+        observerJobs.values.forEach { it.cancel() }
         observerJobs.clear()
         sessionCwds.clear()
         sessionRegistry.detachAll()
@@ -786,8 +791,9 @@ internal class SessionGateway(
     private val catchUpAttach by lazy { CatchUpAttach(operationsFactory) { connection.logError(it) } }
 
     private val operationsFactory =
-        ClientOperationsFactory { sessionId, _ ->
+        ClientOperationsFactory { sessionId, response ->
             val id = sessionId.value
+            setupResponses[id] = response
             BridgeSessionOperations(
                 sessionId = id,
                 permissionFlow = permissionFlow,
@@ -818,24 +824,22 @@ internal class SessionGateway(
         sessionRegistry.storeBridge(session.sessionId.value, bridge)
         sessionCwds[session.sessionId.value] = cwd
 
-        session.pushInitialState { event -> emitToBridge(session.sessionId.value, event) }
+        val setup =
+            checkNotNull(setupResponses.remove(session.sessionId.value)) {
+                "The SDK opened ${session.sessionId.value} without its operations factory"
+            }
+        session.pushInitialState(setup) { event -> emitToBridge(session.sessionId.value, event) }
 
         bridge.markReady()
-        startReactiveObservers(session)
+        observeModels(session)
         return bridge
     }
 
-    /**
-     * Subscribes to the [ClientSession] StateFlows that can change after the
-     * session is registered, forwarding them through [observeStateChanges]. Each
-     * subscriber is cancelled in [clearSessionState].
-     */
-    private fun startReactiveObservers(session: ClientSession) {
+    /** Forwards the session's later model changes; the job is cancelled in [clearSessionState]. */
+    private fun observeModels(session: ClientSession) {
         val sessionId = session.sessionId.value
-        val jobs = session.observeStateChanges(scope) { event -> emitToBridge(sessionId, event) }
-        if (jobs.isNotEmpty()) {
-            observerJobs[sessionId] = jobs
-        }
+        val job = session.observeModelChanges(scope) { event -> emitToBridge(sessionId, event) } ?: return
+        observerJobs.put(sessionId, job)?.cancel()
     }
 
     /**
@@ -877,7 +881,7 @@ internal class SessionGateway(
         succeeded: Boolean,
     ) {
         val summary = timing.summary(endNanos = System.nanoTime(), succeeded = succeeded)
-        runCatching { android.util.Log.i("FerngeistLoad", "${rpc.rpc} sid=$sessionId $summary") }
+        val _ = runCatching { android.util.Log.i("FerngeistLoad", "${rpc.rpc} sid=$sessionId $summary") }
         connection.diagnosticsStore.appendRpcEntry(
             if (succeeded) RpcDirection.INBOUND_RESULT else RpcDirection.INBOUND_ERROR,
             rpc.rpc,
@@ -887,7 +891,7 @@ internal class SessionGateway(
 
     /** Clears all bridges, SDK sessions, pending permissions, and reactive observers. */
     private fun clearAllSessionState(closeBridges: Boolean) {
-        observerJobs.values.forEach { jobs -> jobs.forEach { it.cancel() } }
+        observerJobs.values.forEach { it.cancel() }
         observerJobs.clear()
         sessionCwds.clear()
         sessionRegistry.clearAll(closeBridges = closeBridges)
@@ -897,13 +901,13 @@ internal class SessionGateway(
 
     /**
      * Clears a single session: SDK session, bridge, its pending permissions, and
-     * the reactive observers launched by [startReactiveObservers].
+     * the model observer launched by [observeModels].
      */
     private fun clearSessionState(
         sessionId: String,
         closeBridge: Boolean,
     ) {
-        observerJobs.remove(sessionId)?.forEach { it.cancel() }
+        observerJobs.remove(sessionId)?.cancel()
         sessionCwds.remove(sessionId)
         sessionRegistry.clearSession(sessionId, closeBridge = closeBridge)
         permissionFlow.cancelForSession(sessionId)
@@ -1064,5 +1068,6 @@ private fun Event.isAgentAnswer(): Boolean =
         is SessionUpdate.ToolCall,
         is SessionUpdate.ToolCallUpdate,
         -> true
+
         else -> false
     }

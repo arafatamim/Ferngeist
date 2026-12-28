@@ -89,11 +89,18 @@ internal fun scopeLabel(
     options: List<ScopeOption>,
 ): String =
     when (scope) {
-        WorktreeScope.All -> stringResource(R.string.sessionlist_scope_all)
-        WorktreeScope.Main -> stringResource(R.string.sessionlist_scope_main)
-        is WorktreeScope.Worktree ->
+        WorktreeScope.All -> {
+            stringResource(R.string.sessionlist_scope_all)
+        }
+
+        WorktreeScope.Main -> {
+            stringResource(R.string.sessionlist_scope_main)
+        }
+
+        is WorktreeScope.Worktree -> {
             options.firstOrNull { isSameCwd(it.path, scope.path) }?.branch
                 ?: pathSegments(scope.path).lastOrNull().orEmpty()
+        }
     }
 
 /** The scope chip's label, or null when the list is not scoped to one part of the repo. */
@@ -157,10 +164,17 @@ internal fun WorktreeToolbar(
     val scopeName = scopeLabel(scope, options)
     val newChat =
         when {
-            newChatLabel != null -> newChatLabel
-            worktreesEnabled && scope is WorktreeScope.Worktree ->
+            newChatLabel != null -> {
+                newChatLabel
+            }
+
+            worktreesEnabled && scope is WorktreeScope.Worktree -> {
                 stringResource(R.string.sessionlist_new_chat_in, scopeName)
-            else -> stringResource(R.string.sessionlist_new_session_desc)
+            }
+
+            else -> {
+                stringResource(R.string.sessionlist_new_session_desc)
+            }
         }
     HorizontalFloatingToolbar(
         expanded = expanded,

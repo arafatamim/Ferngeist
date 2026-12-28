@@ -116,19 +116,41 @@ internal fun BlockNode.revealLength(): Int =
 /** The blocks with no child blocks: their text, or a thematic break's single mark. */
 private fun BlockNode.leafRevealLength(): Int =
     when (this) {
-        is BlockNode.Paragraph ->
+        is BlockNode.Paragraph -> {
             if (children.none { it is InlineNode.Image }) {
                 children.inlineLength()
             } else {
                 children.imageSegments().sumOf { it.revealLength() }
             }
-        is BlockNode.Heading -> children.inlineLength()
-        is BlockNode.TableCell -> children.inlineLength()
-        is BlockNode.FencedCodeBlock -> revealCost()
-        is BlockNode.IndentedCodeBlock -> literal.length
-        is BlockNode.MathBlock -> latex.length
-        is BlockNode.ThematicBreak -> 1
-        else -> error("${this::class.simpleName} is measured by revealLength, not as a leaf")
+        }
+
+        is BlockNode.Heading -> {
+            children.inlineLength()
+        }
+
+        is BlockNode.TableCell -> {
+            children.inlineLength()
+        }
+
+        is BlockNode.FencedCodeBlock -> {
+            revealCost()
+        }
+
+        is BlockNode.IndentedCodeBlock -> {
+            literal.length
+        }
+
+        is BlockNode.MathBlock -> {
+            latex.length
+        }
+
+        is BlockNode.ThematicBreak -> {
+            1
+        }
+
+        else -> {
+            error("${this::class.simpleName} is measured by revealLength, not as a leaf")
+        }
     }
 
 /** Mirrors `appendInlineNodes` in MarkdownBlocks.kt; the two must count the same characters. */

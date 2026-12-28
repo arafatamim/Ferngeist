@@ -83,6 +83,7 @@ internal class ChatAuthentication(
                     pending.value = challenge.copy(errorMessage = result.message)
                     false
                 }
+
                 AcpAuthenticateResult.Success -> {
                     withContext(repositories.ioDispatcher) {
                         repositories.launchableTargetRepository.updatePreferredAuthMethod(serverId, methodId)

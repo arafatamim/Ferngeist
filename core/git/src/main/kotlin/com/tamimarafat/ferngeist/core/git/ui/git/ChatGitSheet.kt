@@ -214,7 +214,7 @@ private fun GitSheetPage(
     onNavigate: (GitSheetRoute) -> Unit,
 ) {
     when (target) {
-        GitSheetRoute.Changes, GitSheetRoute.History ->
+        GitSheetRoute.Changes, GitSheetRoute.History -> {
             GitTabsRoute(
                 target = target,
                 pageStates = pageStates,
@@ -227,7 +227,9 @@ private fun GitSheetPage(
                 onPickCompare = onPickCompare,
                 onNavigate = onNavigate,
             )
-        is GitSheetRoute.Commit ->
+        }
+
+        is GitSheetRoute.Commit -> {
             pageStates.SaveableStateProvider(target.stateKey) {
                 GitCommitPage(
                     sha = target.sha,
@@ -240,7 +242,9 @@ private fun GitSheetPage(
                     },
                 )
             }
-        is GitSheetRoute.FileDiff ->
+        }
+
+        is GitSheetRoute.FileDiff -> {
             pageStates.SaveableStateProvider(target.stateKey) {
                 GitFileDiffRoute(
                     target = target,
@@ -256,6 +260,7 @@ private fun GitSheetPage(
                     onNavigate = onNavigate,
                 )
             }
+        }
     }
 }
 
@@ -316,8 +321,10 @@ private fun GitFileDiffRoute(
         file =
             when {
                 target.commit != null -> history.commitFiles.orEmpty()
+
                 // Target-only files exist in the comparison alone, not in the working-tree status.
                 compare.ref != null -> compare.status?.changed.orEmpty()
+
                 else -> status.changed
             }.firstOrNull { it.path == target.path },
         diff = gitFileDiff,
@@ -399,6 +406,7 @@ private fun FileDiffRequest(
         val wantedCompare = if (sha == null) compare else null
         when {
             sha == null && isDirectoryPath(route.path) -> currentOnRedirect(GitSheetRoute.Changes)
+
             // A diff read under one target is never shown under another.
             route.path != gitFileDiffPath ||
                 sha != gitFileDiffCommit ||
@@ -489,13 +497,15 @@ private fun GitSheetTabBody(
     pageStates.SaveableStateProvider(shownRoute.stateKey) {
         Column(modifier = Modifier.padding(horizontal = if (shown == 1) 8.dp else 16.dp)) {
             when {
-                shown == 1 ->
+                shown == 1 -> {
                     GitHistoryBody(
                         history = history,
                         onCommitClick = onCommitClick,
                         onLoadGitLog = onLoadGitLog,
                     )
-                compare.ref != null ->
+                }
+
+                compare.ref != null -> {
                     GitCompareChangesBody(
                         target = compare.ref.name,
                         status = compare.status,
@@ -503,7 +513,11 @@ private fun GitSheetTabBody(
                         onRetry = compare.onRetry,
                         onFileClick = onFileClick,
                     )
-                else -> GitChangesBody(status = status, onFileClick = onFileClick)
+                }
+
+                else -> {
+                    GitChangesBody(status = status, onFileClick = onFileClick)
+                }
             }
         }
     }
@@ -530,7 +544,7 @@ private fun GitHistoryBody(
             gitBranchScope(history.commits, history.base, history.hasMore)
         }
     when {
-        history.commits.isEmpty() && history.error != null ->
+        history.commits.isEmpty() && history.error != null -> {
             ErrorStateCard(
                 headline = stringResource(R.string.chat_git_history_error_title),
                 body = localizeGitError(LocalContext.current, history.error),
@@ -542,15 +556,22 @@ private fun GitHistoryBody(
                 onCta = { onLoadGitLog(false) },
                 modifier = Modifier.padding(vertical = 16.dp),
             )
-        !history.isLoaded -> GitHistorySkeleton()
-        history.commits.isEmpty() ->
+        }
+
+        !history.isLoaded -> {
+            GitHistorySkeleton()
+        }
+
+        history.commits.isEmpty() -> {
             Text(
                 text = stringResource(R.string.chat_git_history_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(16.dp),
             )
-        else ->
+        }
+
+        else -> {
             GitHistoryList(
                 commits = history.commits,
                 nowMillis = nowMillis,
@@ -560,6 +581,7 @@ private fun GitHistoryBody(
                 moreError = history.moreError,
                 scope = scope,
             )
+        }
     }
 }
 

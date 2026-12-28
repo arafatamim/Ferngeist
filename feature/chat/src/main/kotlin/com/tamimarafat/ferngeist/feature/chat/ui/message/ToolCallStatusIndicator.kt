@@ -28,7 +28,6 @@ import com.tamimarafat.ferngeist.core.model.ToolCallDisplay
 import com.tamimarafat.ferngeist.feature.chat.R
 import com.tamimarafat.ferngeist.feature.chat.ui.TOOL_STATUS_MIN_SCALE
 import com.tamimarafat.ferngeist.feature.chat.ui.TOOL_STATUS_SETTLE_MS
-import com.tamimarafat.ferngeist.feature.chat.ui.message.PlanBubble
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -54,7 +53,7 @@ internal fun ToolCallStatusIndicator(toolCall: ToolCallDisplay) {
     )
 
     when (status) {
-        ToolCallStatus.PENDING, ToolCallStatus.IN_PROGRESS ->
+        ToolCallStatus.PENDING, ToolCallStatus.IN_PROGRESS -> {
             ContainedLoadingIndicator(
                 polygons = pickLoadingPolygons(toolCall.toolCallId ?: toolCall.title),
                 containerShape = MaterialTheme.shapes.medium,
@@ -62,14 +61,16 @@ internal fun ToolCallStatusIndicator(toolCall: ToolCallDisplay) {
                 indicatorColor = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.size(24.dp),
             )
+        }
 
-        ToolCallStatus.COMPLETED, ToolCallStatus.FAILED ->
+        ToolCallStatus.COMPLETED, ToolCallStatus.FAILED -> {
             SettledToolStatus(
                 kind = toolCall.kind,
                 failed = status == ToolCallStatus.FAILED,
                 containerColor = containerColor,
                 settle = settle,
             )
+        }
     }
 }
 

@@ -9,10 +9,6 @@ import com.agentclientprotocol.model.ToolKind
 import com.tamimarafat.ferngeist.core.model.ToolCallDisplay
 import com.tamimarafat.ferngeist.feature.chat.ui.ToolVerb
 import com.tamimarafat.ferngeist.feature.chat.ui.joinPhrases
-import com.tamimarafat.ferngeist.feature.chat.ui.toolgroup.RailRowFrame
-import com.tamimarafat.ferngeist.feature.chat.ui.toolgroup.ThoughtRowContent
-import com.tamimarafat.ferngeist.feature.chat.ui.toolgroup.ToolRowContent
-import com.tamimarafat.ferngeist.feature.chat.ui.toolgroup.description
 
 /** One resolved summary part: the phrase (or twice-string) for a verb and its count. */
 internal data class SummaryPart(
@@ -52,12 +48,19 @@ internal fun ToolCallDisplay.summaryVerb(): ToolVerb =
     } else {
         when (kind) {
             ToolKind.EXECUTE -> ToolVerb.EXECUTE
+
             ToolKind.READ -> ToolVerb.READ
+
             ToolKind.EDIT -> ToolVerb.EDIT
+
             ToolKind.DELETE -> ToolVerb.DELETE
+
             ToolKind.MOVE -> ToolVerb.MOVE
+
             ToolKind.SEARCH -> ToolVerb.SEARCH
+
             ToolKind.FETCH -> ToolVerb.FETCH
+
             // A THINK call renders no reasoning, so counting it as a thought would describe
             // nothing visible.
             ToolKind.THINK, ToolKind.SWITCH_MODE, ToolKind.OTHER, null -> ToolVerb.OTHER

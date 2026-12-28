@@ -116,13 +116,29 @@ fun ChatElicitationRequest.Form.defaultValues(): Map<String, ChatElicitationValu
         fields.mapNotNull { field ->
             val default =
                 when (val kind = field.kind) {
-                    is ElicitationFieldKind.Text -> kind.default?.let { ChatElicitationValue.TextValue(it) }
-                    is ElicitationFieldKind.SingleSelect -> kind.default?.let { ChatElicitationValue.TextValue(it) }
-                    is ElicitationFieldKind.BooleanField -> kind.default?.let { ChatElicitationValue.BooleanValue(it) }
-                    is ElicitationFieldKind.IntegerField -> kind.default?.let { ChatElicitationValue.IntegerValue(it) }
-                    is ElicitationFieldKind.NumberField -> kind.default?.let { ChatElicitationValue.NumberValue(it) }
-                    is ElicitationFieldKind.MultiSelect ->
+                    is ElicitationFieldKind.Text -> {
+                        kind.default?.let { ChatElicitationValue.TextValue(it) }
+                    }
+
+                    is ElicitationFieldKind.SingleSelect -> {
+                        kind.default?.let { ChatElicitationValue.TextValue(it) }
+                    }
+
+                    is ElicitationFieldKind.BooleanField -> {
+                        kind.default?.let { ChatElicitationValue.BooleanValue(it) }
+                    }
+
+                    is ElicitationFieldKind.IntegerField -> {
+                        kind.default?.let { ChatElicitationValue.IntegerValue(it) }
+                    }
+
+                    is ElicitationFieldKind.NumberField -> {
+                        kind.default?.let { ChatElicitationValue.NumberValue(it) }
+                    }
+
+                    is ElicitationFieldKind.MultiSelect -> {
                         kind.default.takeIf { it.isNotEmpty() }?.let { ChatElicitationValue.StringListValue(it) }
+                    }
                 }
             default?.let { field.key to it }
         }
@@ -205,10 +221,14 @@ private fun isMultiSelectValid(
 ): Boolean {
     val items = (value as? ChatElicitationValue.StringListValue)?.values ?: return false
     return when {
-        field.required && items.isEmpty() -> false
-        else ->
+        field.required && items.isEmpty() -> {
+            false
+        }
+
+        else -> {
             sizeWithin(items.size, kind.minItems, kind.maxItems) &&
                 (kind.options.isEmpty() || items.all { item -> kind.options.any { it.value == item } })
+        }
     }
 }
 

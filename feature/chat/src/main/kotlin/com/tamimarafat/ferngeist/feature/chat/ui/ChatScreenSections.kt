@@ -88,11 +88,13 @@ internal fun CollectChatEffects(
                     snackbarHostState.showSnackbar(localizeChatError(context, effect.message))
                 }
 
-                is com.tamimarafat.ferngeist.feature.chat.ChatEffect.SwitchSession ->
+                is com.tamimarafat.ferngeist.feature.chat.ChatEffect.SwitchSession -> {
                     onSwitchSession(effect.session, null)
+                }
 
-                is com.tamimarafat.ferngeist.feature.chat.ChatEffect.NavigateBack ->
+                is com.tamimarafat.ferngeist.feature.chat.ChatEffect.NavigateBack -> {
                     currentOnNavigateBack()
+                }
             }
         }
     }

@@ -324,12 +324,25 @@ internal fun distributeTableColumnWidths(
 ): IntArray {
     val totalPreferred = preferredWidths.sum()
     return when {
-        preferredWidths.isEmpty() -> IntArray(0)
-        availableWidth <= 0 -> IntArray(preferredWidths.size)
-        totalPreferred == 0 -> evenWidths(preferredWidths.size, availableWidth)
-        totalPreferred <= availableWidth ->
+        preferredWidths.isEmpty() -> {
+            IntArray(0)
+        }
+
+        availableWidth <= 0 -> {
+            IntArray(preferredWidths.size)
+        }
+
+        totalPreferred == 0 -> {
+            evenWidths(preferredWidths.size, availableWidth)
+        }
+
+        totalPreferred <= availableWidth -> {
             preferredWidths.copyOf().also { it[it.lastIndex] += availableWidth - totalPreferred }
-        else -> cappedToReadableWidth(preferredWidths, availableWidth, minColumnWidth)
+        }
+
+        else -> {
+            cappedToReadableWidth(preferredWidths, availableWidth, minColumnWidth)
+        }
     }
 }
 

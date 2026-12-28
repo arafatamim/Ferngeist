@@ -211,9 +211,13 @@ fun FerngeistNavHost(
                 selectedProject = workspace.selectedProject,
             )
         when (action) {
-            WorkspaceRouteAction.None -> Unit
-            WorkspaceRouteAction.AbsorbIntoWorkspace -> absorbIntoWorkspace(navController, entry, workspace)
-            is WorkspaceRouteAction.RestoreCompact ->
+            WorkspaceRouteAction.None -> {}
+
+            WorkspaceRouteAction.AbsorbIntoWorkspace -> {
+                absorbIntoWorkspace(navController, entry, workspace)
+            }
+
+            is WorkspaceRouteAction.RestoreCompact -> {
                 restoreCompact(
                     navController,
                     workspace,
@@ -221,7 +225,9 @@ fun FerngeistNavHost(
                     action.serverId,
                     action.sessionId,
                 )
-            is WorkspaceRouteAction.RestoreCompactProject ->
+            }
+
+            is WorkspaceRouteAction.RestoreCompactProject -> {
                 restoreCompact(
                     navController = navController,
                     workspace = workspace,
@@ -229,6 +235,7 @@ fun FerngeistNavHost(
                     serverId = action.serverId,
                     sessionId = action.sessionId,
                 )
+            }
         }
     }
 
@@ -273,9 +280,13 @@ private fun absorbIntoWorkspace(
     val serverId = args.getString("serverId")
     val sessionId = args.getString("sessionId")
     when {
-        serverId == null -> Unit
-        sessionId == null -> workspace.selectAgent(serverId)
-        else ->
+        serverId == null -> {}
+
+        sessionId == null -> {
+            workspace.selectAgent(serverId)
+        }
+
+        else -> {
             workspace.selectSession(
                 WorkspaceSelection(
                     serverId = serverId,
@@ -285,6 +296,7 @@ private fun absorbIntoWorkspace(
                     updatedAt = args.getLong("updatedAt", -1L).takeIf { it >= 0 },
                 ),
             )
+        }
     }
     navController.popBackStack(SERVER_LIST_ROUTE, inclusive = false)
 }

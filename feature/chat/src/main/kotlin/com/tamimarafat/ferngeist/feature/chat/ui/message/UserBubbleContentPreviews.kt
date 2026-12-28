@@ -81,7 +81,12 @@ internal fun UserBubbleEmbeddedTextPreview() =
                 listOf(
                     ContentBlock.Resource(
                         EmbeddedResourceResource.TextResourceContents(
-                            text = "fun main() {\n    greet(\"hello\")\n}",
+                            text =
+                                """
+                                |fun main() {
+                                |    greet("hello")
+                                |}
+                                """.trimMargin(),
                             uri = "file:///tmp/Main.kt",
                             mimeType = "text/plain",
                         ),

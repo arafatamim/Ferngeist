@@ -42,17 +42,30 @@ fun compactCommitDate(
 ): String {
     val context = LocalContext.current
     return when (val age = relativeAge(nowMillis, thenMillis)) {
-        RelativeAge.Now -> stringResource(CommonR.string.chat_git_date_now)
-        is RelativeAge.Minutes -> compactDuration(age.count, MeasureUnit.MINUTE)
-        is RelativeAge.Hours -> compactDuration(age.count, MeasureUnit.HOUR)
+        RelativeAge.Now -> {
+            stringResource(CommonR.string.chat_git_date_now)
+        }
+
+        is RelativeAge.Minutes -> {
+            compactDuration(age.count, MeasureUnit.MINUTE)
+        }
+
+        is RelativeAge.Hours -> {
+            compactDuration(age.count, MeasureUnit.HOUR)
+        }
+
         // The date column is narrow, so a weekday out-reads "3d" here.
-        is RelativeAge.Days ->
+        is RelativeAge.Days -> {
             DateUtils.formatDateTime(
                 context,
                 thenMillis,
                 DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY,
             )
+        }
+
         // Without a year flag DateUtils adds the year only when it is not the current one.
-        RelativeAge.Older -> DateUtils.formatDateTime(context, thenMillis, DateUtils.FORMAT_ABBREV_MONTH)
+        RelativeAge.Older -> {
+            DateUtils.formatDateTime(context, thenMillis, DateUtils.FORMAT_ABBREV_MONTH)
+        }
     }
 }

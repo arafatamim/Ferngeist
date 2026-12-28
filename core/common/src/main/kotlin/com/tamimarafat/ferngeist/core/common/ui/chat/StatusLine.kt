@@ -271,8 +271,11 @@ private fun TurnStatus.lineColor(): Color =
         // A solid primary tone a few steps nearer the surface in either theme (80 in light,
         // 40 in dark): the timer's hue, quieter than the title, without a faded look.
         TurnStatus.WORKING, TurnStatus.FINISHED -> MaterialTheme.colorScheme.inversePrimary
+
         TurnStatus.NEEDS_ATTENTION -> MaterialTheme.colorScheme.tertiary
+
         TurnStatus.ERROR -> MaterialTheme.colorScheme.error
+
         TurnStatus.UNKNOWN -> MaterialTheme.colorScheme.outlineVariant
     }
 

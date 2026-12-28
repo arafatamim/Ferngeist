@@ -397,11 +397,11 @@ class ProjectViewModel
                 )
                 return
             }
-            chats.forEach { runCatching { sessionCatalog.closeSession(it.target.id, it.summary.id) } }
+            chats.forEach { val _ = runCatching { sessionCatalog.closeSession(it.target.id, it.summary.id) } }
             if (!ops.remove(request)) return
             val picked = (scope.value as? WorktreeScope.Worktree)?.path
             if (picked != null && isSameCwd(picked, path)) selectScope(WorktreeScope.All)
-            chats.forEach { runCatching { sessionCatalog.deleteSession(it.target.id, it.summary.id) } }
+            chats.forEach { val _ = runCatching { sessionCatalog.deleteSession(it.target.id, it.summary.id) } }
             projectCatalog.refresh(gatewaySourceId, force = true)
         }
     }

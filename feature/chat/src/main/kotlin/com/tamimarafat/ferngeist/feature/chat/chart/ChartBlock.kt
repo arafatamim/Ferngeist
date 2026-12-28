@@ -59,8 +59,11 @@ internal fun ChartBlock(
                 Text(text = all.single().measure.title, style = MaterialTheme.typography.labelMedium)
             }
             when (chart.kind) {
-                ChartKind.BAR -> ChartBars(labels = chart.labels, drawn = drawn)
-                ChartKind.LINE ->
+                ChartKind.BAR -> {
+                    ChartBars(labels = chart.labels, drawn = drawn)
+                }
+
+                ChartKind.LINE -> {
                     ChartLines(
                         labels = chart.labels,
                         drawn = drawn,
@@ -70,6 +73,7 @@ internal fun ChartBlock(
                                 drawn.joinToString { it.measure.title },
                             ),
                     )
+                }
             }
         }
     }

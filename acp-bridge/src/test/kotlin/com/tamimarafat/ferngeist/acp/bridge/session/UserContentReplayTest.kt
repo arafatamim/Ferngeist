@@ -259,7 +259,7 @@ class UserContentReplayTest {
             val wire =
                 listOf(
                     ContentBlock.Text(
-                        "A<context ref=\"file:///a.txt\" mimeType=\"text/plain\" encoding=\"base64\">YQ==</context>B",
+                        """A<context ref="file:///a.txt" mimeType="text/plain" encoding="base64">YQ==</context>B""",
                         annotations = annotations,
                         _meta = metadata,
                     ),

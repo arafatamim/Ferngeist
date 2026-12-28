@@ -241,7 +241,8 @@ fun logConnectionFailure(
     phase: String,
     message: String,
 ) {
-    runCatching {
-        Log.e(LOG_TAG, "${server.name} $phase failed\n$message")
-    }
+    val _ =
+        runCatching {
+            Log.e(LOG_TAG, "${server.name} $phase failed\n$message")
+        }
 }

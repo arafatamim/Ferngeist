@@ -748,10 +748,11 @@ private fun expandedComposerMeasurePolicy(
                 ?: measurable.measure(editorConstraints)
         }
     layout(constraints.maxWidth, constraints.constrainHeight(placeables.sumOf { it.height })) {
-        placeables.fold(0) { y, placeable ->
-            placeable.placeRelative(0, y)
-            y + placeable.height
-        }
+        val _ =
+            placeables.fold(0) { y, placeable ->
+                placeable.placeRelative(0, y)
+                y + placeable.height
+            }
     }
 }
 

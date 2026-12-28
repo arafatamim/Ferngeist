@@ -61,20 +61,23 @@ internal fun ElicitationSheet(
     onOpenUrl: (ChatElicitationRequest.Url) -> Unit,
 ) {
     when (request) {
-        is ChatElicitationRequest.Form ->
+        is ChatElicitationRequest.Form -> {
             FormElicitationSheet(
                 request = request,
                 onSubmit = onSubmit,
                 onDecline = onDecline,
                 onCancel = onCancel,
             )
-        is ChatElicitationRequest.Url ->
+        }
+
+        is ChatElicitationRequest.Url -> {
             UrlElicitationSheet(
                 request = request,
                 onDecline = onDecline,
                 onCancel = onCancel,
                 onOpenUrl = onOpenUrl,
             )
+        }
     }
 }
 
@@ -192,7 +195,7 @@ private fun ElicitationFieldRow(
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         ElicitationFieldLabel(field = field)
         when (val kind = field.kind) {
-            is ElicitationFieldKind.Text ->
+            is ElicitationFieldKind.Text -> {
                 TextElicitationInput(
                     formKey = formKey,
                     field = field,
@@ -200,11 +203,17 @@ private fun ElicitationFieldRow(
                     value = value,
                     onChange = onChange,
                 )
-            is ElicitationFieldKind.SingleSelect ->
+            }
+
+            is ElicitationFieldKind.SingleSelect -> {
                 SingleSelectElicitationInput(kind = kind, value = value, onChange = onChange)
-            is ElicitationFieldKind.BooleanField ->
+            }
+
+            is ElicitationFieldKind.BooleanField -> {
                 BooleanElicitationInput(field = field, kind = kind, value = value, onChange = onChange)
-            is ElicitationFieldKind.IntegerField ->
+            }
+
+            is ElicitationFieldKind.IntegerField -> {
                 IntegerElicitationInput(
                     formKey = formKey,
                     field = field,
@@ -212,7 +221,9 @@ private fun ElicitationFieldRow(
                     value = value,
                     onChange = onChange,
                 )
-            is ElicitationFieldKind.NumberField ->
+            }
+
+            is ElicitationFieldKind.NumberField -> {
                 NumberElicitationInput(
                     formKey = formKey,
                     field = field,
@@ -220,8 +231,11 @@ private fun ElicitationFieldRow(
                     value = value,
                     onChange = onChange,
                 )
-            is ElicitationFieldKind.MultiSelect ->
+            }
+
+            is ElicitationFieldKind.MultiSelect -> {
                 MultiSelectElicitationInput(kind = kind, value = value, onChange = onChange)
+            }
         }
         field.description?.takeIf { it.isNotBlank() }?.let {
             Text(

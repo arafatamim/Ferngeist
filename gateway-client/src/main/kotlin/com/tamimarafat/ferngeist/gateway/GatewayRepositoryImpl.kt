@@ -804,6 +804,7 @@ internal fun gatewayRequestException(
                     }
                 }
             }
+
             else -> {
                 // Prefer the gateway's own error text: a failed connect carries the
                 // agent's exit error there, and callers render this message verbatim.

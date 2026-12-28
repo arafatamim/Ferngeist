@@ -87,10 +87,7 @@ import com.tamimarafat.ferngeist.core.git.R
 import com.tamimarafat.ferngeist.core.git.files.FileView
 import com.tamimarafat.ferngeist.core.git.syntax.SyntaxHighlighting
 import com.tamimarafat.ferngeist.core.git.syntax.SyntaxLanguageResolver
-import com.tamimarafat.ferngeist.core.git.ui.FileChip
-import com.tamimarafat.ferngeist.core.git.ui.FileTypeIcon
 import com.tamimarafat.ferngeist.core.git.ui.diff.diffLines
-import com.tamimarafat.ferngeist.core.git.ui.fileName
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
@@ -457,8 +454,11 @@ private fun FileSheetBody(
             else -> null
         }
     when {
-        file.isLoading -> FileBodyLoading()
-        notice != null ->
+        file.isLoading -> {
+            FileBodyLoading()
+        }
+
+        notice != null -> {
             Text(
                 text = notice,
                 style = MaterialTheme.typography.bodyMedium,
@@ -471,8 +471,13 @@ private fun FileSheetBody(
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
             )
-        previewRequested && document == null -> FileBodyLoading()
-        else ->
+        }
+
+        previewRequested && document == null -> {
+            FileBodyLoading()
+        }
+
+        else -> {
             Crossfade(
                 targetState = showRendered,
                 animationSpec = tween(durationMillis = MODE_CROSSFADE_MS, easing = FastOutSlowInEasing),
@@ -488,6 +493,7 @@ private fun FileSheetBody(
                     FileLines(file, lines, annotatedLines, softWrap, rawScroll, horizontalScroll)
                 }
             }
+        }
     }
 }
 

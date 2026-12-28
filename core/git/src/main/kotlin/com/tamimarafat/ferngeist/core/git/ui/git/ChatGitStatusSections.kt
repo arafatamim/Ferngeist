@@ -167,14 +167,16 @@ internal fun ColumnScope.GitCompareChangesBody(
     onFileClick: (ChatChangedFile) -> Unit,
 ) {
     when {
-        status != null ->
+        status != null -> {
             GitChangesBody(
                 status = status,
                 onFileClick = onFileClick,
                 flat = true,
                 emptyText = stringResource(R.string.chat_git_compare_identical, target),
             )
-        error != null ->
+        }
+
+        error != null -> {
             ErrorStateCard(
                 headline = stringResource(R.string.chat_git_compare_error_title),
                 body = localizeGitError(LocalContext.current, error),
@@ -186,7 +188,11 @@ internal fun ColumnScope.GitCompareChangesBody(
                 onCta = onRetry,
                 modifier = Modifier.padding(vertical = 16.dp),
             )
-        else -> GitFileListSkeleton()
+        }
+
+        else -> {
+            GitFileListSkeleton()
+        }
     }
 }
 

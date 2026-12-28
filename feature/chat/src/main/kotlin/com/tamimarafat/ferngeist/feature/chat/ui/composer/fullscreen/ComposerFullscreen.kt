@@ -128,7 +128,10 @@ private class ComposerPanelDrag(
         val distance = (previous + towardNextMode).coerceAtLeast(minimumDrag)
         dragDistance.floatValue = distance
         when {
-            !fullscreen && previous > minimumDrag && distance == minimumDrag -> onModeChange(ComposerMode.COLLAPSED)
+            !fullscreen && previous > minimumDrag && distance == minimumDrag -> {
+                onModeChange(ComposerMode.COLLAPSED)
+            }
+
             previous < threshold && distance >= threshold -> {
                 onModeChange(if (fullscreen) ComposerMode.EXPANDED else ComposerMode.FULLSCREEN)
             }

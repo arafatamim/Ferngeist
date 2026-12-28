@@ -520,22 +520,33 @@ private suspend fun syncSheetOffset(
     sheetMotion: FiniteAnimationSpec<Float>,
 ) {
     when {
-        !canReveal -> sheetRevealed.value = false
+        !canReveal -> {
+            sheetRevealed.value = false
+        }
+
         // Restored from navigation/saveable: offset is 0 but should be revealed.
         // Snap so the shared-title transition sees final bounds, not a settle.
-        sheetRevealed.value && recentsPx > 0 && sheetOffset.value == 0f ->
+        sheetRevealed.value && recentsPx > 0 && sheetOffset.value == 0f -> {
             sheetOffset.snapTo(recentsPx.toFloat())
-        sheetRevealed.value && recentsPx > 0 ->
+        }
+
+        sheetRevealed.value && recentsPx > 0 -> {
             sheetOffset.animateTo(
                 recentsPx.toFloat(),
                 sheetMotion,
             )
-        !sheetRevealed.value && sheetOffset.value > 0f ->
+        }
+
+        !sheetRevealed.value && sheetOffset.value > 0f -> {
             sheetOffset.animateTo(
                 0f,
                 sheetMotion,
             )
-        sheetOffset.value > recentsPx -> sheetOffset.snapTo(recentsPx.toFloat())
+        }
+
+        sheetOffset.value > recentsPx -> {
+            sheetOffset.snapTo(recentsPx.toFloat())
+        }
     }
 }
 
@@ -744,7 +755,7 @@ private fun FrontLayerContent(
                 val shown = pager.tabAt(page)
                 Box(Modifier.graphicsLayer { translationX = pageDirection * pager.overshootPx }) {
                     when (shown) {
-                        HomeTab.AGENTS ->
+                        HomeTab.AGENTS -> {
                             AgentsTab(
                                 servers = servers,
                                 uiState = uiState,
@@ -759,7 +770,9 @@ private fun FrontLayerContent(
                                 sharedTransitionScope = sharedTransitionScope,
                                 animatedContentScope = animatedContentScope,
                             )
-                        HomeTab.PROJECTS ->
+                        }
+
+                        HomeTab.PROJECTS -> {
                             ProjectsTab(
                                 projects = projects,
                                 gatewayHealth = gatewayHealth,
@@ -771,6 +784,7 @@ private fun FrontLayerContent(
                                 sharedTransitionScope = sharedTransitionScope,
                                 animatedContentScope = animatedContentScope,
                             )
+                        }
                     }
                     EdgeFade(
                         listState = listStateFor(shown),

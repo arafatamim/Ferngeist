@@ -91,7 +91,7 @@ class OpenChatsRestoreTest {
 
             val restarted = hubOver(dir, repo)
             advanceUntilIdle()
-            runCatching { restarted.closeSession("srv", "s1", GatewayEndpoint("http", "gw", "cred")) }
+            val _ = runCatching { restarted.closeSession("srv", "s1", GatewayEndpoint("http", "gw", "cred")) }
             advanceUntilIdle()
 
             assertEquals(setOf(chatIdFor("srv", "s1")), hubOver(dir).trackedChatIds.value)

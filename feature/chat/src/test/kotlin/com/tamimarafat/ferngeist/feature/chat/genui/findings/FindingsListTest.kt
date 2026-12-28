@@ -87,7 +87,7 @@ class FindingsListTest {
     @Test
     fun more_opensTheRestOfALongDetail() {
         val detail = "A sentence that goes on about what breaks. ".repeat(8).trim()
-        render("```findings\n- [low] Unused\n  $detail\n```\n")
+        render(listOf("```findings", "- [low] Unused", "  $detail", "```", "").joinToString("\n"))
 
         fun height() =
             compose
@@ -117,7 +117,15 @@ class FindingsListTest {
 
     @Test
     fun unreadableFence_staysACodeBlock() {
-        render("```findings\n- [low] Unused\nAnd a note.\n```\n")
+        render(
+            """
+            |```findings
+            |- [low] Unused
+            |And a note.
+            |```
+            |
+            """.trimMargin(),
+        )
 
         compose.onNodeWithText("And a note.", substring = true).assertExists()
     }
@@ -166,9 +174,12 @@ class FindingsListTest {
 
     private companion object {
         const val FENCE =
-            "```findings\n" +
-                "- [high] Token is logged (a/Login.kt:88)\n  A failed login logs it.\n" +
-                "- [medium] Second\n" +
-                "- [low] Third\n```\n"
+            """```findings
+- [high] Token is logged (a/Login.kt:88)
+  A failed login logs it.
+- [medium] Second
+- [low] Third
+```
+"""
     }
 }

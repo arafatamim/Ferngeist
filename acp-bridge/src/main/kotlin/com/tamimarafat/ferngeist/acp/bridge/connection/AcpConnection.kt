@@ -179,7 +179,7 @@ class AcpConnection(
                         authMethodsFlow.value = emptyList()
                     }
 
-                    else -> Unit
+                    else -> {}
                 }
             }
         }
@@ -401,7 +401,7 @@ class AcpConnection(
         message: String,
         throwable: Throwable? = null,
     ) {
-        runCatching { android.util.Log.e("AcpConnection", message, throwable) }
+        val _ = runCatching { android.util.Log.e("AcpConnection", message, throwable) }
     }
 
     internal fun toAuthRequiredException(error: Throwable): AcpAuthenticationRequiredException? {

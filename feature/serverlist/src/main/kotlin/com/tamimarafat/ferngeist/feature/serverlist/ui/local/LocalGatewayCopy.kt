@@ -32,9 +32,15 @@ internal data class LocalGatewayCopy(
 /** Copy for the setup screen, where [configured] means this phone already has a saved gateway. */
 internal fun LocalGatewayPhase.describe(configured: Boolean): LocalGatewayCopy? =
     when (this) {
-        LocalGatewayPhase.Checking -> null
-        LocalGatewayPhase.PortholeMissing -> portholeMissing
-        LocalGatewayPhase.Ready ->
+        LocalGatewayPhase.Checking -> {
+            null
+        }
+
+        LocalGatewayPhase.PortholeMissing -> {
+            portholeMissing
+        }
+
+        LocalGatewayPhase.Ready -> {
             LocalGatewayCopy(
                 icon = Icons.Rounded.Smartphone,
                 title =
@@ -50,26 +56,42 @@ internal fun LocalGatewayPhase.describe(configured: Boolean): LocalGatewayCopy? 
                         R.string.serverlist_local_gateway_ready_body
                     },
             )
-        is LocalGatewayPhase.Working ->
+        }
+
+        is LocalGatewayPhase.Working -> {
             LocalGatewayCopy(
                 icon = null,
                 title = R.string.serverlist_local_gateway_working_title,
                 body = R.string.serverlist_local_gateway_working_body,
             )
-        is LocalGatewayPhase.Failed -> failure.describe()
+        }
+
+        is LocalGatewayPhase.Failed -> {
+            failure.describe()
+        }
     }
 
 /** Copy for the banner over a list, where a gateway that is merely ready is a stopped one. */
 internal fun LocalGatewayPhase.describeInBanner(): LocalGatewayCopy =
     when (this) {
-        LocalGatewayPhase.PortholeMissing -> portholeMissing
-        is LocalGatewayPhase.Working -> describeStep()
-        is LocalGatewayPhase.Failed -> failure.describe()
-        LocalGatewayPhase.Checking, LocalGatewayPhase.Ready ->
+        LocalGatewayPhase.PortholeMissing -> {
+            portholeMissing
+        }
+
+        is LocalGatewayPhase.Working -> {
+            describeStep()
+        }
+
+        is LocalGatewayPhase.Failed -> {
+            failure.describe()
+        }
+
+        LocalGatewayPhase.Checking, LocalGatewayPhase.Ready -> {
             LocalGatewayCopy(
                 icon = Icons.Rounded.PowerOff,
                 title = R.string.serverlist_local_gateway_stopped_title,
             )
+        }
     }
 
 private val portholeMissing =
@@ -82,12 +104,14 @@ private val portholeMissing =
 
 internal fun LocalGatewayPhase.Working.describeStep(): LocalGatewayCopy =
     when (step) {
-        LocalGatewayStep.ACCESS ->
+        LocalGatewayStep.ACCESS -> {
             LocalGatewayCopy(
                 icon = null,
                 title = R.string.serverlist_local_gateway_access_title,
             )
-        LocalGatewayStep.INSTALL ->
+        }
+
+        LocalGatewayStep.INSTALL -> {
             LocalGatewayCopy(
                 icon = null,
                 title = R.string.serverlist_local_gateway_install_title,
@@ -99,64 +123,83 @@ internal fun LocalGatewayPhase.Working.describeStep(): LocalGatewayCopy =
                         GatewayInstallPart.GATEWAY -> R.string.serverlist_local_gateway_install_gateway
                     },
             )
-        LocalGatewayStep.START ->
+        }
+
+        LocalGatewayStep.START -> {
             LocalGatewayCopy(
                 icon = null,
                 title = R.string.serverlist_local_gateway_start_title,
             )
+        }
     }
 
 private fun LocalGatewayFailure.describe(): LocalGatewayCopy =
     when (this) {
-        LocalGatewayFailure.ACCESS_REFUSED ->
-            LocalGatewayCopy(
-                icon = Icons.Rounded.Block,
-                title = R.string.serverlist_local_gateway_refused_title,
-                body = R.string.serverlist_local_gateway_refused_body,
-            )
-        LocalGatewayFailure.PERMISSION_NEEDED ->
-            LocalGatewayCopy(
-                icon = Icons.Rounded.NotificationsActive,
-                title = R.string.serverlist_local_gateway_permission_title,
-                body = R.string.serverlist_local_gateway_permission_body,
-            )
-        LocalGatewayFailure.ACCESS_LOST ->
-            LocalGatewayCopy(
-                icon = Icons.Rounded.LinkOff,
-                title = R.string.serverlist_local_gateway_lost_title,
-                body = R.string.serverlist_local_gateway_lost_body,
-            )
-        LocalGatewayFailure.PORTHOLE_UNAVAILABLE ->
-            LocalGatewayCopy(
-                icon = Icons.Rounded.Update,
-                title = R.string.serverlist_local_gateway_unavailable_title,
-                body = R.string.serverlist_local_gateway_unavailable_body,
-                link = PortholeLink.DOWNLOAD,
-            )
-        LocalGatewayFailure.BUSY ->
-            LocalGatewayCopy(
-                icon = Icons.Rounded.HourglassEmpty,
-                title = R.string.serverlist_local_gateway_busy_title,
-                body = R.string.serverlist_local_gateway_busy_body,
-                link = PortholeLink.APP,
-            )
-        LocalGatewayFailure.INSTALL_FAILED ->
-            LocalGatewayCopy(
-                icon = Icons.Rounded.CloudOff,
-                title = R.string.serverlist_local_gateway_install_failed_title,
-                body = R.string.serverlist_local_gateway_install_failed_body,
-            )
-        LocalGatewayFailure.START_FAILED ->
-            LocalGatewayCopy(
-                icon = Icons.Rounded.PowerOff,
-                title = R.string.serverlist_local_gateway_start_failed_title,
-                body = R.string.serverlist_local_gateway_start_failed_body,
-                link = PortholeLink.APP,
-            )
-        LocalGatewayFailure.APP_OUTDATED ->
-            LocalGatewayCopy(
-                icon = Icons.Rounded.Update,
-                title = R.string.serverlist_local_gateway_outdated_title,
-                body = R.string.serverlist_local_gateway_outdated_body,
-            )
+        LocalGatewayFailure.ACCESS_REFUSED -> accessRefusedCopy
+        LocalGatewayFailure.PERMISSION_NEEDED -> permissionNeededCopy
+        LocalGatewayFailure.ACCESS_LOST -> accessLostCopy
+        LocalGatewayFailure.PORTHOLE_UNAVAILABLE -> portholeUnavailableCopy
+        LocalGatewayFailure.BUSY -> busyCopy
+        LocalGatewayFailure.INSTALL_FAILED -> installFailedCopy
+        LocalGatewayFailure.START_FAILED -> startFailedCopy
+        LocalGatewayFailure.APP_OUTDATED -> appOutdatedCopy
     }
+
+private val accessRefusedCopy =
+    LocalGatewayCopy(
+        icon = Icons.Rounded.Block,
+        title = R.string.serverlist_local_gateway_refused_title,
+        body = R.string.serverlist_local_gateway_refused_body,
+    )
+
+private val permissionNeededCopy =
+    LocalGatewayCopy(
+        icon = Icons.Rounded.NotificationsActive,
+        title = R.string.serverlist_local_gateway_permission_title,
+        body = R.string.serverlist_local_gateway_permission_body,
+    )
+
+private val accessLostCopy =
+    LocalGatewayCopy(
+        icon = Icons.Rounded.LinkOff,
+        title = R.string.serverlist_local_gateway_lost_title,
+        body = R.string.serverlist_local_gateway_lost_body,
+    )
+
+private val portholeUnavailableCopy =
+    LocalGatewayCopy(
+        icon = Icons.Rounded.Update,
+        title = R.string.serverlist_local_gateway_unavailable_title,
+        body = R.string.serverlist_local_gateway_unavailable_body,
+        link = PortholeLink.DOWNLOAD,
+    )
+
+private val busyCopy =
+    LocalGatewayCopy(
+        icon = Icons.Rounded.HourglassEmpty,
+        title = R.string.serverlist_local_gateway_busy_title,
+        body = R.string.serverlist_local_gateway_busy_body,
+        link = PortholeLink.APP,
+    )
+
+private val installFailedCopy =
+    LocalGatewayCopy(
+        icon = Icons.Rounded.CloudOff,
+        title = R.string.serverlist_local_gateway_install_failed_title,
+        body = R.string.serverlist_local_gateway_install_failed_body,
+    )
+
+private val startFailedCopy =
+    LocalGatewayCopy(
+        icon = Icons.Rounded.PowerOff,
+        title = R.string.serverlist_local_gateway_start_failed_title,
+        body = R.string.serverlist_local_gateway_start_failed_body,
+        link = PortholeLink.APP,
+    )
+
+private val appOutdatedCopy =
+    LocalGatewayCopy(
+        icon = Icons.Rounded.Update,
+        title = R.string.serverlist_local_gateway_outdated_title,
+        body = R.string.serverlist_local_gateway_outdated_body,
+    )

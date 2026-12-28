@@ -173,7 +173,7 @@ private fun MarkdownBlock(
     reveal: BlockReveal? = null,
 ) {
     when (block) {
-        is BlockNode.BlockQuote ->
+        is BlockNode.BlockQuote -> {
             QuoteBlock(
                 host = host,
                 block = block,
@@ -181,12 +181,17 @@ private fun MarkdownBlock(
                 modifier = modifier,
                 reveal = reveal,
             )
+        }
 
-        is BlockNode.FencedCodeBlock -> FencedBlock(block, styles, host, reveal, modifier)
+        is BlockNode.FencedCodeBlock -> {
+            FencedBlock(block, styles, host, reveal, modifier)
+        }
 
-        is BlockNode.Heading -> MarkdownHeading(block, styles, reveal, host?.chips, modifier)
+        is BlockNode.Heading -> {
+            MarkdownHeading(block, styles, reveal, host?.chips, modifier)
+        }
 
-        is BlockNode.ListBlock ->
+        is BlockNode.ListBlock -> {
             ListBlock(
                 host = host,
                 block = block,
@@ -194,6 +199,7 @@ private fun MarkdownBlock(
                 modifier = modifier,
                 reveal = reveal,
             )
+        }
 
         is BlockNode.TableBlock -> {
             // Tables render whole: a half-revealed grid reflows every column as cells fill.
@@ -207,9 +213,9 @@ private fun MarkdownBlock(
         }
 
         // List items are rendered by their ListBlock, which owns the marker column.
-        is BlockNode.ListItem -> Unit
+        is BlockNode.ListItem -> {}
 
-        else ->
+        else -> {
             MarkdownLeafBlock(
                 block = block,
                 styles = styles,
@@ -217,6 +223,7 @@ private fun MarkdownBlock(
                 host = host,
                 modifier = modifier,
             )
+        }
     }
 }
 
@@ -230,7 +237,7 @@ private fun MarkdownLeafBlock(
     modifier: Modifier = Modifier,
 ) {
     when (block) {
-        is BlockNode.TableRow ->
+        is BlockNode.TableRow -> {
             MarkdownText(
                 text =
                     block.cells
@@ -240,18 +247,21 @@ private fun MarkdownLeafBlock(
                 style = MarkdownTheme.typography.bodyMedium,
                 modifier = modifier,
             )
+        }
 
-        is BlockNode.TableCell ->
+        is BlockNode.TableCell -> {
             MarkdownInlineText(
                 text = block.children.toAnnotatedString(styles.inline),
                 style = MarkdownTheme.typography.bodyMedium,
                 modifier = modifier,
             )
+        }
 
-        is BlockNode.Paragraph ->
+        is BlockNode.Paragraph -> {
             ParagraphBlock(block, styles, reveal, host, modifier)
+        }
 
-        is BlockNode.IndentedCodeBlock ->
+        is BlockNode.IndentedCodeBlock -> {
             CodeBlock(
                 literal = block.literal,
                 languageHint = null,
@@ -261,6 +271,7 @@ private fun MarkdownLeafBlock(
                 modifier = modifier,
                 reveal = reveal,
             )
+        }
 
         is BlockNode.ThematicBreak -> {
             val alpha = rememberAtomicRevealAlpha(reveal)
@@ -272,7 +283,7 @@ private fun MarkdownLeafBlock(
         }
 
         // The "streaming..." suffix sits past the reveal length, so it stays hidden while revealing.
-        is BlockNode.MathBlock ->
+        is BlockNode.MathBlock -> {
             RevealText(
                 text =
                     AnnotatedString(
@@ -287,7 +298,11 @@ private fun MarkdownLeafBlock(
                 reveal = reveal,
                 modifier = modifier.fillMaxWidth(),
             )
-        else -> error("${block::class.simpleName} is not a leaf block")
+        }
+
+        else -> {
+            error("${block::class.simpleName} is not a leaf block")
+        }
     }
 }
 
@@ -317,8 +332,9 @@ private fun ParagraphBlock(
                 if (reveal != null) offset += segment.revealLength()
                 RevealGate(segmentReveal) {
                     when (segment) {
-                        is InlineSegment.Text ->
+                        is InlineSegment.Text -> {
                             RevealInlines(segment.nodes, styles, segmentReveal, host.chips)
+                        }
 
                         is InlineSegment.Image -> {
                             val alpha = rememberAtomicRevealAlpha(segmentReveal)

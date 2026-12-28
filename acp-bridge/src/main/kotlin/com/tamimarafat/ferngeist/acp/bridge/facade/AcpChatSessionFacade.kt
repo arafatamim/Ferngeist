@@ -435,9 +435,13 @@ class AcpChatSessionFacade(
     override suspend fun cancelStreaming(): Boolean {
         val sent = sessionBridge?.let { bridge -> runCatching { bridge.cancel() } }
         when {
-            sent == null || sent.getOrNull() == false ->
+            sent == null || sent.getOrNull() == false -> {
                 _operationError.emit(ChatOperationError("Session is not ready. Please retry in a moment.", false))
-            sent.isFailure -> _operationError.emit(ChatOperationError("Failed to cancel the current turn", false))
+            }
+
+            sent.isFailure -> {
+                _operationError.emit(ChatOperationError("Failed to cancel the current turn", false))
+            }
         }
         return sent?.getOrNull() == true
     }
@@ -642,6 +646,7 @@ class AcpChatSessionFacade(
                 _agentCapabilities.value = mapCapabilities(result.agentCapabilities)
                 result.agentCapabilities
             }
+
             is AcpInitializeResult.AuthenticationRequired -> {
                 chatAuthentication.show(
                     AcpAuthChallenge(
@@ -652,7 +657,10 @@ class AcpChatSessionFacade(
                 )
                 null
             }
-            null -> null
+
+            null -> {
+                null
+            }
         }
 
     /** Connects to the target's transport. Returns null when no config could be built. */
@@ -709,12 +717,15 @@ class AcpChatSessionFacade(
                     }
 
                     // Unreachable, not refused: the chat waits for the network instead of failing.
-                    is IOException -> reopenWhenOnline = true
+                    is IOException -> {
+                        reopenWhenOnline = true
+                    }
 
-                    else ->
+                    else -> {
                         // The gateway's own words: a 502 carries the agent's exit error,
                         // which is the only thing that explains why it did not come up.
                         _loadFailed.emit(error.message ?: "Failed to connect to ${target.name}.")
+                    }
                 }
                 null
             },
@@ -873,12 +884,23 @@ internal fun sendCapabilityRejection(
     files: List<ChatFileData>,
 ): String? =
     when {
-        capabilities == null -> null
-        images.isNotEmpty() && !capabilities.promptCapabilities.image ->
+        capabilities == null -> {
+            null
+        }
+
+        images.isNotEmpty() && !capabilities.promptCapabilities.image -> {
             "This agent does not advertise image prompt support."
-        audios.isNotEmpty() && !capabilities.promptCapabilities.audio ->
+        }
+
+        audios.isNotEmpty() && !capabilities.promptCapabilities.audio -> {
             "This agent does not advertise audio prompt support."
-        files.isNotEmpty() && !capabilities.promptCapabilities.embeddedContext ->
+        }
+
+        files.isNotEmpty() && !capabilities.promptCapabilities.embeddedContext -> {
             "This agent does not advertise file attachment support."
-        else -> null
+        }
+
+        else -> {
+            null
+        }
     }

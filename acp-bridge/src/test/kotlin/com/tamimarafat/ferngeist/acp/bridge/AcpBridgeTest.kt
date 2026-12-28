@@ -222,7 +222,7 @@ class AcpErrorFormattingTest {
         val formatted = formatAcpErrorMessage(error, "Request failed")
 
         assertTrue(formatted.startsWith("Internal error: "))
-        assertTrue(formatted.contains("\"missing\":\"CODEX_API_KEY\""))
+        assertTrue(formatted.contains(""""missing":"CODEX_API_KEY""""))
     }
 
     @Test

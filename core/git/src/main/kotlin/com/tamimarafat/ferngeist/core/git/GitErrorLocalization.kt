@@ -11,19 +11,23 @@ fun localizeGitError(
     message: String,
 ): String =
     when {
-        message.startsWith(GIT_DIFF_NO_WORKSPACE_PREFIX) ->
+        message.startsWith(GIT_DIFF_NO_WORKSPACE_PREFIX) -> {
             context.getString(
                 R.string.chat_git_diff_no_workspace,
                 message.removePrefix(GIT_DIFF_NO_WORKSPACE_PREFIX),
             )
+        }
 
-        message.startsWith(GIT_DIFF_FAILED_PREFIX) ->
+        message.startsWith(GIT_DIFF_FAILED_PREFIX) -> {
             context.getString(
                 R.string.chat_git_diff_load_failed,
                 message.removePrefix(GIT_DIFF_FAILED_PREFIX),
             )
+        }
 
-        else -> gitErrorResources[message]?.let(context::getString) ?: message
+        else -> {
+            gitErrorResources[message]?.let(context::getString) ?: message
+        }
     }
 
 private val gitErrorResources: Map<String, Int> =

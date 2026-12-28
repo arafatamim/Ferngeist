@@ -23,6 +23,8 @@ import com.tamimarafat.ferngeist.core.model.SessionSummary
 import com.tamimarafat.ferngeist.core.model.artifact.ChatArtifactReader
 import com.tamimarafat.ferngeist.core.model.iconUrl
 import com.tamimarafat.ferngeist.core.model.qualified
+import com.tamimarafat.ferngeist.feature.chat.ChatIntent.LoadTurnFileDiff
+import com.tamimarafat.ferngeist.feature.chat.ChatIntent.OpenFile
 import com.tamimarafat.ferngeist.feature.chat.activity.ActivityConfirmation
 import com.tamimarafat.ferngeist.feature.chat.artifact.storage.ArtifactCache
 import com.tamimarafat.ferngeist.feature.chat.deps.ChatLocalStores
@@ -591,41 +593,24 @@ class ChatViewModel
          */
         override suspend fun handleIntent(intent: ChatIntent) {
             when (intent) {
-                is ChatIntent.SendMessage -> {
-                    val canSendNow =
-                        state.value.isSessionReady &&
-                            state.value.connectionState == ChatConnectionState.Connected
-                    if (canSendNow) {
-                        offlineQueue.enqueueThenSend(
-                            intent.text,
-                            intent.images,
-                            intent.files,
-                            intent.audios,
-                            intent.resourceLinks,
-                        )
-                    } else {
-                        offlineQueue.enqueuePrompt(
-                            intent.text,
-                            intent.images,
-                            intent.files,
-                            intent.audios,
-                            intent.resourceLinks,
-                        )
-                    }
-                    state.value.gatewayWorkspaceConnection?.let { gitStatusLoader.refresh() }
-                }
+                is ChatIntent.SendMessage -> offlineQueue.send(intent, state, gitStatusLoader)
+
                 is ChatIntent.CancelStreaming -> sessionCoordinator.cancelStreaming()
-                is ChatIntent.SetConfigOption -> {
-                    // Recorded before the agent round trip, so the picker's recents move on the tap.
-                    stores.recentSelections.recordConfigPick(serverId, intent.optionId, intent.value)
-                    sessionCoordinator.setConfigOption(intent.optionId, intent.value)
-                }
+
+                is ChatIntent.SetConfigOption -> sessionCoordinator.apply(intent, stores.recentSelections, serverId)
+
                 is ChatIntent.GrantPermission -> sessionCoordinator.grantPermission(intent.toolCallId, intent.optionId)
+
                 is ChatIntent.DenyPermission -> sessionCoordinator.denyPermission(intent.toolCallId)
+
                 is ChatIntent.RetryLoad -> sessionCoordinator.loadSession()
+
                 is ChatIntent.Authenticate -> sessionCoordinator.authenticate(intent.methodId)
+
                 is ChatIntent.RetryMessage -> offlineQueue.retryMessage(intent.clientId)
+
                 is ChatIntent.RefreshGitStatus -> refreshGit()
+
                 ChatIntent.DismissAuthentication,
                 is ChatIntent.RemoveQueuedMessage,
                 is ChatIntent.ForceSendMessage,
@@ -657,14 +642,24 @@ class ChatViewModel
         /** The git sheet's history, commit and compare intents. */
         private fun handleGitSheetIntent(intent: ChatIntent) {
             when (intent) {
-                is ChatIntent.LoadGitLog -> gitHistoryLoader.loadLog(intent.more)
-                is ChatIntent.LoadGitCommit -> gitHistoryLoader.loadCommit(intent.sha)
-                is ChatIntent.LoadGitRefs -> gitStatusLoader.loadRefs()
+                is ChatIntent.LoadGitLog -> {
+                    gitHistoryLoader.loadLog(intent.more)
+                }
+
+                is ChatIntent.LoadGitCommit -> {
+                    gitHistoryLoader.loadCommit(intent.sha)
+                }
+
+                is ChatIntent.LoadGitRefs -> {
+                    gitStatusLoader.loadRefs()
+                }
+
                 is ChatIntent.SelectCompareRef -> {
                     compareChosenByReader = true
                     selectCompareRef(intent.ref)
                 }
-                else -> Unit
+
+                else -> {}
             }
         }
 
@@ -712,29 +707,34 @@ class ChatViewModel
         private suspend fun handleAuxIntent(intent: ChatIntent) {
             when (intent) {
                 ChatIntent.DismissAuthentication -> sessionFacade.dismissAuthentication()
+
                 is ChatIntent.RemoveQueuedMessage -> offlineQueue.removeQueuedMessage(intent.clientId)
+
                 is ChatIntent.ForceSendMessage -> offlineQueue.forceSend(intent.clientId)
+
                 is ChatIntent.LoadGitDiff -> gitFileDiffLoader.load(intent.path, intent.commit, intent.oldPath)
-                is ChatIntent.LoadTurnFileDiff ->
-                    gitTurnDiffLoader.loadTurnFile(
-                        intent.path,
-                        intent.oldPath,
-                        intent.revision,
-                    )
-                is ChatIntent.OpenFile ->
-                    fileLoader.open(intent.path, intent.commit, intent.compare, intent.oldPath, intent.line)
+
+                is LoadTurnFileDiff -> gitTurnDiffLoader.loadTurnFile(intent.path, intent.oldPath, intent.revision)
+
+                is OpenFile -> fileLoader.open(intent.path, intent.commit, intent.compare, intent.oldPath, intent.line)
+
                 is ChatIntent.CloseFile -> fileLoader.close()
+
                 is ChatIntent.LoadGitLog,
                 is ChatIntent.LoadGitCommit,
                 is ChatIntent.LoadGitRefs,
                 is ChatIntent.SelectCompareRef,
                 -> handleGitSheetIntent(intent)
+
                 is ChatIntent.MarkSwitcherHintSeen -> stores.switcherHints.markSeen()
+
                 is ChatIntent.CloseSession -> closeSwitcherSession(intent)
+
                 is ChatIntent.SubmitElicitation,
                 is ChatIntent.DeclineElicitation,
                 is ChatIntent.CancelElicitation,
                 -> handleElicitationIntent(intent)
+
                 else -> Unit
             }
         }
@@ -785,6 +785,31 @@ class ChatViewModel
  * The state a settled snapshot leaves on screen. [ChatState.error] is what the chat shows before the
  * snapshot, because a HYDRATING snapshot must not wipe a load error it has not replaced.
  */
+private suspend fun ChatOfflineQueueController.send(
+    intent: ChatIntent.SendMessage,
+    state: StateFlow<ChatState>,
+    gitStatusLoader: ChatGitStatusLoader,
+) {
+    val canSendNow =
+        state.value.isSessionReady && state.value.connectionState == ChatConnectionState.Connected
+    if (canSendNow) {
+        enqueueThenSend(intent.text, intent.images, intent.files, intent.audios, intent.resourceLinks)
+    } else {
+        enqueuePrompt(intent.text, intent.images, intent.files, intent.audios, intent.resourceLinks)
+    }
+    state.value.gatewayWorkspaceConnection?.let { gitStatusLoader.refresh() }
+}
+
+private suspend fun ChatSessionCoordinator.apply(
+    intent: ChatIntent.SetConfigOption,
+    recentSelections: RecentSelectionStore,
+    serverId: String,
+) {
+    // Recorded before the agent round trip, so the picker's recents move on the tap.
+    recentSelections.recordConfigPick(serverId, intent.optionId, intent.value)
+    setConfigOption(intent.optionId, intent.value)
+}
+
 private fun ChatState.withSnapshot(
     snapshot: ChatSessionSnapshot,
     messages: List<ChatMessage>,
@@ -825,11 +850,18 @@ private fun ChatState.withSnapshot(
                 !markdown.pendingInitialHydration,
         error =
             when {
-                failed ->
+                failed -> {
                     snapshot.error
                         ?: "Could not load this session. Check connection and retry."
-                loadErrorStands -> error
-                else -> null
+                }
+
+                loadErrorStands -> {
+                    error
+                }
+
+                else -> {
+                    null
+                }
             },
     )
 }

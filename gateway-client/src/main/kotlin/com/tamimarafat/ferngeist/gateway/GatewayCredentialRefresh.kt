@@ -69,20 +69,28 @@ private suspend fun refreshGatewayCredential(
     } catch (e: GatewayRequestException) {
         // Non-fatal: the gateway rejected the refresh (HTTP error, transient failure).
         // Fall back to the existing credential rather than blocking the caller.
-        runCatching {
-            Log.w(TAG, "refresh rejected for ${gatewaySource.name}, keeping existing credential: ${e.message}")
-        }
+        val _ =
+            runCatching {
+                Log.w(TAG, "refresh rejected for ${gatewaySource.name}, keeping existing credential: ${e.message}")
+            }
         null
     } catch (e: IOException) {
         // Non-fatal: network error during credential refresh.
         // Fall back to the existing credential.
-        runCatching {
-            Log.w(TAG, "network error refreshing ${gatewaySource.name}, keeping existing credential: ${e.message}")
-        }
+        val _ =
+            runCatching {
+                Log.w(TAG, "network error refreshing ${gatewaySource.name}, keeping existing credential: ${e.message}")
+            }
         null
     } catch (_: SerializationException) {
         // A malformed response cannot replace the credential we already have.
-        runCatching { Log.w(TAG, "invalid refresh response for ${gatewaySource.name}, keeping existing credential") }
+        val _ =
+            runCatching {
+                Log.w(
+                    TAG,
+                    "invalid refresh response for ${gatewaySource.name}, keeping existing credential",
+                )
+            }
         null
     }
 

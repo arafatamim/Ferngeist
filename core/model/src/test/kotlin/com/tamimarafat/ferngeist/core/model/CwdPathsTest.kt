@@ -6,7 +6,7 @@ import org.junit.Test
 class CwdPathsTest {
     @Test
     fun isSameCwd_ignoresSeparatorsCaseAndTrailingSlash() {
-        assertEquals(true, isSameCwd("C:\\work\\api\\.worktrees\\feat-x", "c:/work/api/.worktrees/feat-x/"))
+        assertEquals(true, isSameCwd("""C:\work\api\.worktrees\feat-x""", "c:/work/api/.worktrees/feat-x/"))
         assertEquals(false, isSameCwd("/work/api/.worktrees/feat-x", "/work/api"))
     }
 
@@ -21,13 +21,13 @@ class CwdPathsTest {
     fun hostPath_joinsInTheCwdsOwnSeparatorWithoutDotSegments() {
         assertEquals("/repo/src/A.kt", hostPath("/repo/", "./src/A.kt"))
         assertEquals("/a.png", hostPath("/", "a.png"))
-        assertEquals("C:\\work\\api\\src\\A.kt", hostPath("C:\\work\\api", "src/A.kt"))
+        assertEquals("""C:\work\api\src\A.kt""", hostPath("C:\\work\\api", "src/A.kt"))
     }
 
     @Test
     fun projectName_isTheLastFolder() {
         assertEquals("Ferngeist", projectName("/home/tamim/src/Ferngeist"))
-        assertEquals("Ferngeist", projectName("C:\\Users\\tamim\\src\\Ferngeist\\"))
+        assertEquals("Ferngeist", projectName("""C:\Users\tamim\src\Ferngeist\"""))
         assertEquals("Ferngeist", projectName("Ferngeist"))
     }
 
@@ -38,13 +38,13 @@ class CwdPathsTest {
         assertEquals(null, worktreeRepoOf("/work/apix.worktrees/feat-x"))
         assertEquals(null, worktreeRepoOf("/work/api"))
         assertEquals(null, worktreeRepoOf(".worktrees/feat-x"))
-        assertEquals("C:\\work\\api", worktreeRepoOf("C:\\work\\api\\.worktrees\\feat-x"))
+        assertEquals("C:\\work\\api", worktreeRepoOf("""C:\work\api\.worktrees\feat-x"""))
     }
 
     @Test
     fun worktreeBranchOf_namesTheFolderAfterTheWorktreesSegment() {
         assertEquals("feat-x", worktreeBranchOf("/work/api/.worktrees/feat-x"))
-        assertEquals("feat-x", worktreeBranchOf("C:\\work\\api\\.worktrees\\feat-x\\"))
+        assertEquals("feat-x", worktreeBranchOf("""C:\work\api\.worktrees\feat-x\"""))
         assertEquals(null, worktreeBranchOf("/work/api"))
         assertEquals(null, worktreeBranchOf(".worktrees/feat-x"))
     }

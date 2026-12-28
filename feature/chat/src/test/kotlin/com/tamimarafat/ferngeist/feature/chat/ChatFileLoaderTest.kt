@@ -26,7 +26,7 @@ class ChatFileLoaderTest {
     fun aPathInsideTheProjectIsReadRelativeToIt() {
         assertEquals("src/A.kt", "/repo/src/A.kt".relativeTo("/repo/"))
         assertEquals("src/A.kt", "./src/A.kt".relativeTo("/repo"))
-        assertEquals("src/A.kt", "C:\\repo\\src\\A.kt".relativeTo("C:\\repo"))
+        assertEquals("src/A.kt", """C:\repo\src\A.kt""".relativeTo("""C:\repo"""))
     }
 
     @Test
@@ -38,13 +38,41 @@ class ChatFileLoaderTest {
 
     @Test
     fun changedAndInsertedLinesAreMarkedAndADeletionMarksTheLineBelowIt() {
-        val file = markedFile(oldText = "a\nb\nc\nd\n", newText = "a\nB\nc\nnew\n")
+        val file =
+            markedFile(
+                oldText =
+                    """
+            |a
+            |b
+            |c
+            |d
+            |
+                    """.trimMargin(),
+                newText =
+                    """
+            |a
+            |B
+            |c
+            |new
+            |
+                    """.trimMargin(),
+            )
 
         // b -> B changed (1); d -> new changed (3).
         assertEquals(setOf(1, 3), file.changedLines)
         assertEquals(emptySet<Int>(), file.deletedAbove)
 
-        val deleted = markedFile(oldText = "a\nb\nc\n", newText = "a\nc\n")
+        val deleted =
+            markedFile(
+                oldText =
+                    """
+            |a
+            |b
+            |c
+            |
+                    """.trimMargin(),
+                newText = "a\nc\n",
+            )
         assertEquals(emptySet<Int>(), deleted.changedLines)
         assertEquals(setOf(1), deleted.deletedAbove)
     }
@@ -64,12 +92,32 @@ class ChatFileLoaderTest {
         runTest {
             val facade = workspace()
             facade.fetchGitDiffResults[FILE] =
-                listOf(ToolCallContent.Diff(path = FILE, oldText = "a\nb\n", newText = "a\nB\nb\n"))
+                listOf(
+                    ToolCallContent.Diff(
+                        path = FILE,
+                        oldText = "a\nb\n",
+                        newText =
+                            """
+                    |a
+                    |B
+                    |b
+                    |
+                            """.trimMargin(),
+                    ),
+                )
 
             val file = load(facade, path = "/repo/$FILE", commit = "abc1234")
 
             assertNotNull(file)
-            assertEquals("a\nB\nb\n", file!!.text)
+            assertEquals(
+                """
+                |a
+                |B
+                |b
+                |
+                """.trimMargin(),
+                file!!.text,
+            )
             assertEquals(setOf(1), file.changedLines)
             assertEquals("abc1234", file.commit)
             assertNull(file.compare)
@@ -81,12 +129,32 @@ class ChatFileLoaderTest {
         runTest {
             val facade = workspace()
             facade.fetchGitDiffResults[FILE] =
-                listOf(ToolCallContent.Diff(path = FILE, oldText = "a\nb\n", newText = "a\nb\nc\n"))
+                listOf(
+                    ToolCallContent.Diff(
+                        path = FILE,
+                        oldText = "a\nb\n",
+                        newText =
+                            """
+                    |a
+                    |b
+                    |c
+                    |
+                            """.trimMargin(),
+                    ),
+                )
 
             val file = load(facade, path = "/repo/$FILE", compare = "origin/main")
 
             assertNotNull(file)
-            assertEquals("a\nb\nc\n", file!!.text)
+            assertEquals(
+                """
+                |a
+                |b
+                |c
+                |
+                """.trimMargin(),
+                file!!.text,
+            )
             assertNull(file.commit)
             assertEquals("origin/main", file.compare)
             assertEquals(listOf<String?>("origin/main"), facade.gitDiffCompareRequests)

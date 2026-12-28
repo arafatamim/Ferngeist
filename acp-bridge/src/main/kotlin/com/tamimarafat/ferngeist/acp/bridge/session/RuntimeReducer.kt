@@ -1,5 +1,9 @@
 package com.tamimarafat.ferngeist.acp.bridge.session
 
+import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent.CommandsUpdated
+import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent.ConfigOptionValueChanged
+import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent.LegacyModelOptionsUpdated
+import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent.ModelSelectionConfirmed
 import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.TurnTiming
 
@@ -132,45 +136,38 @@ private fun applySideFieldUpdates(
     current: RuntimeData,
     event: AppSessionEvent,
 ): SideFields {
-    var usage = current.usage
-    var availableCommands = current.availableCommands
-    var commandsAdvertised = current.commandsAdvertised
-    var nativeConfigOptions = current.nativeConfigOptions
-    var legacyModes = current.legacyModes
-    var legacyModel = current.legacyModel
-    var title = current.title
-
-    when (event) {
-        is AppSessionEvent.TurnComplete -> Unit
-        is AppSessionEvent.TurnEndUnheard -> Unit
-        is AppSessionEvent.UsageUpdated -> usage = mapUsage(event)
-        is AppSessionEvent.CommandsUpdated -> {
-            availableCommands = event.commands
-            commandsAdvertised = true
-        }
-        is AppSessionEvent.ModeChanged -> legacyModes = confirmModeChanged(legacyModes, event.modeId)
-        is AppSessionEvent.ModesUpdated -> legacyModes = mapModes(event, legacyModes)
-        is AppSessionEvent.ConfigOptionsUpdated -> nativeConfigOptions = event.options
-        is AppSessionEvent.ConfigOptionValueChanged -> {
-            nativeConfigOptions = applyConfigValueChange(nativeConfigOptions, event)
-        }
-        is AppSessionEvent.LegacyModelOptionsUpdated -> legacyModel = mapLegacyModel(event)
-        is AppSessionEvent.ModelSelectionConfirmed -> {
-            legacyModel = confirmModelSelection(legacyModel, event.modelId)
-        }
-        is AppSessionEvent.SessionInfoUpdated -> title = event.title ?: title
-        else -> Unit
+    val fields =
+        SideFields(
+            usage = current.usage,
+            availableCommands = current.availableCommands,
+            commandsAdvertised = current.commandsAdvertised,
+            nativeConfigOptions = current.nativeConfigOptions,
+            legacyModes = current.legacyModes,
+            legacyModel = current.legacyModel,
+            title = current.title,
+        )
+    return when (event) {
+        is AppSessionEvent.UsageUpdated -> fields.copy(usage = mapUsage(event))
+        is CommandsUpdated -> fields.copy(availableCommands = event.commands, commandsAdvertised = true)
+        is AppSessionEvent.ModeChanged -> fields.withMode(event.modeId)
+        is AppSessionEvent.ModesUpdated -> fields.copy(legacyModes = mapModes(event, fields.legacyModes))
+        is AppSessionEvent.ConfigOptionsUpdated -> fields.copy(nativeConfigOptions = event.options)
+        is ConfigOptionValueChanged -> fields.withConfigValue(event)
+        is LegacyModelOptionsUpdated -> fields.copy(legacyModel = mapLegacyModel(event))
+        is ModelSelectionConfirmed -> fields.withModel(event.modelId)
+        is AppSessionEvent.SessionInfoUpdated -> fields.copy(title = event.title ?: fields.title)
+        else -> fields
     }
-    return SideFields(
-        usage = usage,
-        availableCommands = availableCommands,
-        commandsAdvertised = commandsAdvertised,
-        nativeConfigOptions = nativeConfigOptions,
-        legacyModes = legacyModes,
-        legacyModel = legacyModel,
-        title = title,
-    )
 }
+
+private fun SideFields.withMode(modeId: String): SideFields =
+    copy(legacyModes = confirmModeChanged(legacyModes, modeId))
+
+private fun SideFields.withConfigValue(event: AppSessionEvent.ConfigOptionValueChanged): SideFields =
+    copy(nativeConfigOptions = applyConfigValueChange(nativeConfigOptions, event))
+
+private fun SideFields.withModel(modelId: String?): SideFields =
+    copy(legacyModel = confirmModelSelection(legacyModel, modelId))
 
 /**
  * Every path that closes a reply (turn end, cancel, a failed send, a steer, a new prompt)

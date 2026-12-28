@@ -99,36 +99,53 @@ private fun AnnotatedString.Builder.appendInlineNodes(
 ) {
     nodes.forEach { node ->
         when (node) {
-            is InlineNode.CodeSpan -> appendWithChips(node.literal, chips, styles.code)
+            is InlineNode.CodeSpan -> {
+                appendWithChips(node.literal, chips, styles.code)
+            }
 
-            is InlineNode.Emphasis ->
+            is InlineNode.Emphasis -> {
                 withStyle(styles.emphasis) {
                     appendInlineNodes(node.children, styles, chips)
                 }
+            }
 
-            is InlineNode.HardBreak -> append("\n")
+            is InlineNode.HardBreak -> {
+                append("\n")
+            }
 
-            is InlineNode.Link -> appendLink(node, styles, chips)
+            is InlineNode.Link -> {
+                appendLink(node, styles, chips)
+            }
 
-            is InlineNode.SoftBreak -> append("\n")
+            is InlineNode.SoftBreak -> {
+                append("\n")
+            }
 
-            is InlineNode.Image -> appendInlineNodes(node.alt, styles)
+            is InlineNode.Image -> {
+                appendInlineNodes(node.alt, styles)
+            }
 
-            is InlineNode.Strikethrough ->
+            is InlineNode.Strikethrough -> {
                 withStyle(styles.strike) {
                     appendInlineNodes(node.children, styles, chips)
                 }
+            }
 
-            is InlineNode.Strong ->
+            is InlineNode.Strong -> {
                 withStyle(styles.strong) {
                     appendInlineNodes(node.children, styles, chips)
                 }
+            }
 
-            is InlineNode.Text -> appendWithChips(node.literal, chips)
+            is InlineNode.Text -> {
+                appendWithChips(node.literal, chips)
+            }
 
             // ponytail: math renders as its raw source. No LaTeX renderer is wired up; swap in a
             // MathRenderer only if an agent actually emits $$ math in chat.
-            is InlineNode.MathSpan -> append(node.latex)
+            is InlineNode.MathSpan -> {
+                append(node.latex)
+            }
         }
     }
 }
@@ -149,12 +166,17 @@ private fun AnnotatedString.Builder.appendLink(
             append(suffix)
             append(")")
         }
-        isWebDestination(node.destination) ->
+
+        isWebDestination(node.destination) -> {
             withLink(LinkAnnotation.Url(url = node.destination, styles = styles.link)) {
                 appendInlineNodes(node.children, styles)
             }
+        }
+
         // A host path means nothing to the browser; its attachment card opens it.
-        else -> appendInlineNodes(node.children, styles)
+        else -> {
+            appendInlineNodes(node.children, styles)
+        }
     }
 }
 

@@ -4,6 +4,7 @@ import com.agentclientprotocol.annotations.UnstableApi
 import com.agentclientprotocol.client.Client
 import com.agentclientprotocol.client.ClientOperationsFactory
 import com.agentclientprotocol.client.ClientSession
+import com.agentclientprotocol.client.ClientSubagentSession
 import com.agentclientprotocol.common.ClientSessionOperations
 import com.agentclientprotocol.common.Event
 import com.agentclientprotocol.common.SessionCreationParameters
@@ -92,8 +93,15 @@ class SessionGatewayTest {
 
         override val sessionId: SessionId get() = error("unused")
         override val parameters: SessionCreationParameters get() = error("unused")
+
+        @Deprecated("Unused SDK member.")
         override val client: Client get() = error("unused")
         override val operations: ClientSessionOperations get() = error("unused")
+        override val subagents: List<ClientSubagentSession> get() = error("unused")
+        override val cwd: String get() = error("unused")
+        override val additionalDirectories: List<String> get() = error("unused")
+
+        override suspend fun forget() = Unit
 
         // ClientSession requires a suspending RPC that returns the event stream.
         @Suppress("SuspendFunWithFlowReturnType")
@@ -117,6 +125,8 @@ class SessionGatewayTest {
 
         override val modesSupported: Boolean get() = false
         override val availableModes: List<SessionMode> get() = emptyList()
+
+        @Deprecated("Unused SDK member.")
         override val currentMode: StateFlow<SessionModeId> get() = error("unused")
 
         override suspend fun setMode(
@@ -134,6 +144,8 @@ class SessionGatewayTest {
         ): SetSessionModelResponse = error("unused")
 
         override val configOptionsSupported: Boolean get() = false
+
+        @Deprecated("Unused SDK member.")
         override val configOptions: StateFlow<List<SessionConfigOption>> get() = error("unused")
 
         var configId: SessionConfigId? = null
@@ -693,9 +705,10 @@ class SessionGatewayTest {
 
             val first =
                 launch {
-                    runCatching {
-                        gateway.sendSessionMessage("s1", listOf(ContentBlock.Text("hello")))
-                    }
+                    val _ =
+                        runCatching {
+                            gateway.sendSessionMessage("s1", listOf(ContentBlock.Text("hello")))
+                        }
                 }
             collecting.await()
             gateway.cancelSession("s1")
@@ -729,9 +742,10 @@ class SessionGatewayTest {
             // A cancel lands after the turn is over (user tapped STOP late).
             gateway.cancelSession("s1")
             // Turn 2 must not inherit that stale mark.
-            runCatching {
-                gateway.sendSessionMessage("s1", listOf(ContentBlock.Text("second")))
-            }
+            val _ =
+                runCatching {
+                    gateway.sendSessionMessage("s1", listOf(ContentBlock.Text("second")))
+                }
 
             assertEquals(listOf("end_turn", "error"), turnReasons(bridge))
         }
@@ -760,9 +774,10 @@ class SessionGatewayTest {
 
             val first =
                 launch {
-                    runCatching {
-                        gateway.sendSessionMessage("s1", listOf(ContentBlock.Text("first")))
-                    }
+                    val _ =
+                        runCatching {
+                            gateway.sendSessionMessage("s1", listOf(ContentBlock.Text("first")))
+                        }
                 }
             collecting.await()
             val cancelling = launch { gateway.cancelSession("s1") }

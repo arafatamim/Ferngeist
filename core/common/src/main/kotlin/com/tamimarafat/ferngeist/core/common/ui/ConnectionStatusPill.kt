@@ -47,7 +47,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.tamimarafat.ferngeist.core.common.R
-import com.tamimarafat.ferngeist.core.common.ui.handCursor
 import com.tamimarafat.ferngeist.core.model.ChatConnectionState
 import java.text.NumberFormat
 
@@ -127,9 +126,10 @@ private fun ConnectionUsageTooltipBody(
             costAmount?.let { amount ->
                 val costFmt =
                     NumberFormat.getCurrencyInstance(LocalLocale.current.platformLocale).apply {
-                        costCurrency?.let {
-                            runCatching { currency = java.util.Currency.getInstance(it) }
-                        }
+                        val _ =
+                            costCurrency?.let {
+                                runCatching { currency = java.util.Currency.getInstance(it) }
+                            }
                         maximumFractionDigits = 2
                     }
                 Text(stringResource(R.string.common_cost_amount, costFmt.format(amount)))
@@ -165,15 +165,28 @@ private fun ConnectionStateIcon(
         label = "StatusIcon",
     ) { kind ->
         when (kind) {
-            StatusIconKind.CONNECTING -> ConnectingSunnyIcon()
-            StatusIconKind.USAGE_RING ->
+            StatusIconKind.CONNECTING -> {
+                ConnectingSunnyIcon()
+            }
+
+            StatusIconKind.USAGE_RING -> {
                 UsageRingIcon(
                     totalTokens = totalTokens ?: 0,
                     contextWindowTokens = contextWindowTokens ?: 1,
                 )
-            StatusIconKind.CONNECTED -> StatusDot(color = MaterialTheme.colorScheme.primary)
-            StatusIconKind.FAILED -> StatusDot(color = MaterialTheme.colorScheme.error)
-            StatusIconKind.DISCONNECTED -> StatusDot(color = MaterialTheme.colorScheme.outline)
+            }
+
+            StatusIconKind.CONNECTED -> {
+                StatusDot(color = MaterialTheme.colorScheme.primary)
+            }
+
+            StatusIconKind.FAILED -> {
+                StatusDot(color = MaterialTheme.colorScheme.error)
+            }
+
+            StatusIconKind.DISCONNECTED -> {
+                StatusDot(color = MaterialTheme.colorScheme.outline)
+            }
         }
     }
 }
@@ -193,15 +206,25 @@ private fun statusIconKind(
     contextWindowTokens: Long?,
 ): StatusIconKind =
     when (connectionState) {
-        is ChatConnectionState.Connecting -> StatusIconKind.CONNECTING
-        is ChatConnectionState.Connected ->
+        is ChatConnectionState.Connecting -> {
+            StatusIconKind.CONNECTING
+        }
+
+        is ChatConnectionState.Connected -> {
             if (totalTokens != null && contextWindowTokens != null && contextWindowTokens > 0) {
                 StatusIconKind.USAGE_RING
             } else {
                 StatusIconKind.CONNECTED
             }
-        is ChatConnectionState.Failed -> StatusIconKind.FAILED
-        is ChatConnectionState.Disconnected -> StatusIconKind.DISCONNECTED
+        }
+
+        is ChatConnectionState.Failed -> {
+            StatusIconKind.FAILED
+        }
+
+        is ChatConnectionState.Disconnected -> {
+            StatusIconKind.DISCONNECTED
+        }
     }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

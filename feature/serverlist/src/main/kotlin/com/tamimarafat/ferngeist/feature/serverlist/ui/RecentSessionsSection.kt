@@ -274,13 +274,17 @@ private const val BADGE_ENTRY_TURN = -90f
 @ReadOnlyComposable
 private fun targetDeviceLabel(target: LaunchableTarget): String =
     when (target) {
-        is LaunchableTarget.GatewayAgent -> target.gatewaySource.name
-        is LaunchableTarget.Manual ->
+        is LaunchableTarget.GatewayAgent -> {
+            target.gatewaySource.name
+        }
+
+        is LaunchableTarget.Manual -> {
             stringResource(
                 R.string.serverlist_gateway_url_format,
                 target.server.scheme,
                 target.server.host,
             )
+        }
     }
 
 /**

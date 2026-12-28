@@ -102,10 +102,17 @@ internal fun gitLogFailure(
     pinnedHead: Boolean,
 ): Throwable =
     when {
-        error.statusCode == HTTP_NOT_FOUND && gatewayErrorMessage(error.responseBody) == null ->
+        error.statusCode == HTTP_NOT_FOUND && gatewayErrorMessage(error.responseBody) == null -> {
             GitHistoryUnsupportedException()
-        error.statusCode == HTTP_BAD_REQUEST && pinnedHead -> GitHistoryHeadGoneException(error)
-        else -> error
+        }
+
+        error.statusCode == HTTP_BAD_REQUEST && pinnedHead -> {
+            GitHistoryHeadGoneException(error)
+        }
+
+        else -> {
+            error
+        }
     }
 
 /** Same unknown-route test as [gitLogFailure]: a runtime-gone 404 carries an `{"error"}` envelope and stays ordinary. */

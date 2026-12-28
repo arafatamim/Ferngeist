@@ -25,9 +25,11 @@ internal data class ScrollPolicy(
 
     fun on(event: ScrollEvent): ScrollPolicy =
         when (event) {
-            ScrollEvent.Sent ->
+            ScrollEvent.Sent -> {
                 copy(readerScrolled = false, reachedEnd = false, pinnedToEnd = false, following = true, gliding = true)
-            is ScrollEvent.Released ->
+            }
+
+            is ScrollEvent.Released -> {
                 copy(
                     readerScrolled = true,
                     pinnedToEnd = false,
@@ -35,14 +37,39 @@ internal data class ScrollPolicy(
                     gliding = false,
                     reachedEnd = reachedEnd && event.towardEnd,
                 )
-            ScrollEvent.ReachedEnd -> copy(reachedEnd = true)
-            ScrollEvent.GlideArrived -> copy(gliding = false)
-            is ScrollEvent.JumpedToBottom -> copy(following = true, pinnedToEnd = event.live)
-            is ScrollEvent.Rested -> rested(event)
-            is ScrollEvent.FollowEnded -> copy(pinnedToEnd = pinnedToEnd && event.live)
-            is ScrollEvent.Easing -> copy(easing = event.active)
-            is ScrollEvent.RestorePending -> copy(restorePending = event.pending)
-            is ScrollEvent.Restored -> copy(following = event.isFollowing, restorePending = false)
+            }
+
+            ScrollEvent.ReachedEnd -> {
+                copy(reachedEnd = true)
+            }
+
+            ScrollEvent.GlideArrived -> {
+                copy(gliding = false)
+            }
+
+            is ScrollEvent.JumpedToBottom -> {
+                copy(following = true, pinnedToEnd = event.live)
+            }
+
+            is ScrollEvent.Rested -> {
+                rested(event)
+            }
+
+            is ScrollEvent.FollowEnded -> {
+                copy(pinnedToEnd = pinnedToEnd && event.live)
+            }
+
+            is ScrollEvent.Easing -> {
+                copy(easing = event.active)
+            }
+
+            is ScrollEvent.RestorePending -> {
+                copy(restorePending = event.pending)
+            }
+
+            is ScrollEvent.Restored -> {
+                copy(following = event.isFollowing, restorePending = false)
+            }
         }
 
     private fun rested(event: ScrollEvent.Rested): ScrollPolicy {

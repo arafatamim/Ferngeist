@@ -24,7 +24,7 @@ internal fun CustomAgentDeleteDialogHost(
     onDismiss: () -> Unit,
 ) {
     when (pending) {
-        is CustomAgentDelete.Confirm ->
+        is CustomAgentDelete.Confirm -> {
             CustomAgentDeleteDialog(
                 title = stringResource(R.string.serverlist_custom_agent_delete_title),
                 body = stringResource(R.string.serverlist_custom_agent_delete_body, pending.agent.displayName),
@@ -32,7 +32,9 @@ internal fun CustomAgentDeleteDialogHost(
                 onConfirm = { onConfirm(false) },
                 onDismiss = onDismiss,
             )
-        is CustomAgentDelete.Running ->
+        }
+
+        is CustomAgentDelete.Running -> {
             CustomAgentDeleteDialog(
                 title = stringResource(R.string.serverlist_custom_agent_delete_running_title),
                 body = stringResource(R.string.serverlist_custom_agent_delete_running_body),
@@ -40,7 +42,9 @@ internal fun CustomAgentDeleteDialogHost(
                 onConfirm = { onConfirm(true) },
                 onDismiss = onDismiss,
             )
-        null -> Unit
+        }
+
+        null -> {}
     }
 }
 

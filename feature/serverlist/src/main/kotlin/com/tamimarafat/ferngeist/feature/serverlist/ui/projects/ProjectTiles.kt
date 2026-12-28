@@ -106,14 +106,21 @@ internal fun ProjectHeroTile(
                 StatusLabelLine(
                     label =
                         when {
-                            headline == TurnStatus.WORKING ->
+                            headline == TurnStatus.WORKING -> {
                                 pluralStringResource(
                                     R.plurals.home_projects_chats_working,
                                     presentation.working,
                                     presentation.working,
                                 )
-                            headline != null -> turnStatusLabel(headline)
-                            else -> null
+                            }
+
+                            headline != null -> {
+                                turnStatusLabel(headline)
+                            }
+
+                            else -> {
+                                null
+                            }
                         },
                     status = presentation.activity.status,
                 )

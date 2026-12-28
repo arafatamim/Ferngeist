@@ -7,7 +7,7 @@ import com.agentclientprotocol.client.ClientOperationsFactory
 import com.agentclientprotocol.client.ClientSession
 import com.agentclientprotocol.common.ClientSessionOperations
 import com.agentclientprotocol.common.SessionCreationParameters
-import com.agentclientprotocol.model.ClientCapabilities
+import com.agentclientprotocol.common.SessionEvent
 import com.agentclientprotocol.model.Implementation
 import com.agentclientprotocol.model.PermissionOption
 import com.agentclientprotocol.model.RequestPermissionResponse
@@ -31,7 +31,6 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
@@ -44,23 +43,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(UnstableApi::class, ExperimentalCoroutinesApi::class)
-class SessionConfigCapabilityTransportTest {
-    @Test
-    fun `initialize advertises boolean session config capability`() =
-        runTest {
-            val delegate = ScriptedTransport()
-            val client = Client(newProtocol(delegate))
-            initializeClient(client, delegate)
-
-            val initialize = delegate.request("initialize")
-            val clientCapabilities =
-                initialize.params!!.jsonObject["clientCapabilities"]!!.jsonObject
-            val session = clientCapabilities["session"]!!.jsonObject
-            val configOptions = session["configOptions"]!!.jsonObject
-
-            assertEquals(JsonObject(emptyMap()), configOptions["boolean"])
-        }
-
+class BooleanConfigOptionCapabilityTest {
+    // The SDK refuses a boolean change from a client that did not advertise the capability.
     @Test
     fun `boolean config change uses boolean request and maps boolean response`() =
         runTest {
@@ -147,13 +131,13 @@ class SessionConfigCapabilityTransportTest {
     private fun newProtocol(delegate: Transport): Protocol =
         Protocol(
             parentScope = CoroutineScope(UnconfinedTestDispatcher()),
-            transport = SessionConfigCapabilityTransport(delegate),
-            options = ProtocolOptions(protocolDebugName = "SessionConfigCapabilityTransportTest"),
+            transport = delegate,
+            options = ProtocolOptions(protocolDebugName = "BooleanConfigOptionCapabilityTest"),
         ).also { it.start() }
 
     private fun clientInfo(): ClientInfo =
         ClientInfo(
-            capabilities = ClientCapabilities(),
+            capabilities = ferngeistClientCapabilities(),
             implementation = Implementation(name = "Ferngeist", version = "1.0.0"),
         )
 
@@ -164,10 +148,7 @@ class SessionConfigCapabilityTransportTest {
             _meta: JsonElement?,
         ): RequestPermissionResponse = error("unused")
 
-        override suspend fun notify(
-            notification: SessionUpdate,
-            _meta: JsonElement?,
-        ) = Unit
+        override suspend fun notify(event: SessionEvent) = Unit
     }
 
     private class ScriptedTransport : Transport {

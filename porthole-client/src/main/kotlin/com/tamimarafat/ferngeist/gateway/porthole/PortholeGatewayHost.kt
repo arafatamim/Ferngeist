@@ -123,7 +123,9 @@ internal class PortholeGatewayHost(
             tail = seen.takeLast(TAIL_CHARS)
             when {
                 output.state == STATE_RUNNING -> if (output.bytes.isEmpty()) delay(POLL_INTERVAL)
+
                 output.state == STATE_EXITED && output.exitCode == 0 -> return LocalHostResult.Done
+
                 // The last chunk and the final state can arrive together, with more output behind them.
                 output.bytes.isEmpty() -> return commandFailed(tail)
             }

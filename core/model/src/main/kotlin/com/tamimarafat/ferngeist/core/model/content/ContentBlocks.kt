@@ -85,13 +85,14 @@ fun ContentBlock.chatAudio(): ChatAudioData? =
 fun ContentBlock.chatFile(): ChatFileData? {
     val resource = (this as? ContentBlock.Resource)?.resource ?: return null
     return when (resource) {
-        is EmbeddedResourceResource.BlobResourceContents ->
+        is EmbeddedResourceResource.BlobResourceContents -> {
             ChatFileData(
                 name = resource.uri.substringAfterLast('/').ifBlank { "file" },
                 base64 = resource.blob,
                 mimeType = resource.mimeType?.takeIf(String::isNotBlank) ?: "application/octet-stream",
                 sizeBytes = decodedSize(resource.blob),
             )
+        }
 
         is EmbeddedResourceResource.TextResourceContents -> {
             val bytes = resource.text.toByteArray(StandardCharsets.UTF_8)

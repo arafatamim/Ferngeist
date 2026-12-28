@@ -61,11 +61,21 @@ internal fun validateCustomAgent(
 @StringRes
 private fun commandError(command: String): Int? =
     when {
-        command.isAbsoluteHostPath() -> null
-        command.contains(' ') || command.contains('\t') -> R.string.serverlist_custom_agent_error_command_single_name
-        command.contains('/') || command.contains('\\') ->
+        command.isAbsoluteHostPath() -> {
+            null
+        }
+
+        command.contains(' ') || command.contains('\t') -> {
+            R.string.serverlist_custom_agent_error_command_single_name
+        }
+
+        command.contains('/') || command.contains('\\') -> {
             R.string.serverlist_custom_agent_error_command_absolute_or_name
-        else -> null
+        }
+
+        else -> {
+            null
+        }
     }
 
 /** Splits the arguments field on whitespace; the gateway rejects empty entries. */

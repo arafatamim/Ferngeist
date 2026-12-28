@@ -408,16 +408,22 @@ private fun ServerListEventEffects(
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
-                is ServerListEvent.NavigateToSessions ->
+                is ServerListEvent.NavigateToSessions -> {
                     currentOnNavigateToSessions(
                         event.serverId,
                         event.serverName,
                         event.sessions,
                         event.openCreateSessionDialog,
                     )
+                }
 
-                is ServerListEvent.StartChat -> currentOnQuickChat(event.session)
-                is ServerListEvent.ShowError -> snackbarHostState.showSnackbar(event.message)
+                is ServerListEvent.StartChat -> {
+                    currentOnQuickChat(event.session)
+                }
+
+                is ServerListEvent.ShowError -> {
+                    snackbarHostState.showSnackbar(event.message)
+                }
             }
         }
     }
@@ -504,7 +510,7 @@ private fun ServerListContent(
     ) {
         when {
             // The splash covers the initial queries on a cold start.
-            servers.isEmpty() ->
+            servers.isEmpty() -> {
                 EmptyServerContent(
                     heroSession = heroSession,
                     olderSessions = olderSessions,
@@ -513,7 +519,9 @@ private fun ServerListContent(
                     sharedTransitionScope = sharedTransitionScope,
                     animatedContentScope = animatedContentScope,
                 )
-            else ->
+            }
+
+            else -> {
                 AgentsBackdrop(
                     pager = pager,
                     heroSession = heroSession,
@@ -535,6 +543,7 @@ private fun ServerListContent(
                     sharedTransitionScope = sharedTransitionScope,
                     animatedContentScope = animatedContentScope,
                 )
+            }
         }
     }
 }

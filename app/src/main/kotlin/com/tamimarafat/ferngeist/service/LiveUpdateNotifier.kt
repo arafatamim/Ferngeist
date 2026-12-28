@@ -264,18 +264,24 @@ private fun formatElapsed(
 ): String {
     val seconds = elapsedMs / MILLIS_PER_SECOND
     return when {
-        seconds < SECONDS_PER_MINUTE -> context.getString(R.string.live_update_elapsed_seconds, seconds)
-        seconds < SECONDS_PER_HOUR ->
+        seconds < SECONDS_PER_MINUTE -> {
+            context.getString(R.string.live_update_elapsed_seconds, seconds)
+        }
+
+        seconds < SECONDS_PER_HOUR -> {
             context.getString(
                 R.string.live_update_elapsed_minutes,
                 seconds / SECONDS_PER_MINUTE,
             )
-        else ->
+        }
+
+        else -> {
             context.getString(
                 R.string.live_update_elapsed_hours,
                 seconds / SECONDS_PER_HOUR,
                 seconds % SECONDS_PER_HOUR / SECONDS_PER_MINUTE,
             )
+        }
     }
 }
 

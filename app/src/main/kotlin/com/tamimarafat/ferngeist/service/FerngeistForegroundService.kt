@@ -139,12 +139,18 @@ class FerngeistForegroundService : Service() {
      */
     private fun handleTerminalAction(intent: Intent?): Boolean {
         when (intent?.action) {
-            ACTION_STOP -> stopSelf()
+            ACTION_STOP -> {
+                stopSelf()
+            }
+
             ACTION_DISCONNECT_ALL -> {
                 chatConnectionHub.disconnectAll()
                 stopSelf()
             }
-            else -> return false
+
+            else -> {
+                return false
+            }
         }
         return true
     }

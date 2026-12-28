@@ -399,7 +399,7 @@ private fun List<ChatMessage>.foldedInto(
 ): List<ChatMessage> =
     mapNotNull {
         when (it.clientId) {
-            merged.clientId ->
+            merged.clientId -> {
                 it.copy(
                     contentBlocks =
                         userContentBlocks(
@@ -410,8 +410,15 @@ private fun List<ChatMessage>.foldedInto(
                             merged.resourceLinks,
                         ),
                 )
-            in folded -> null
-            else -> it
+            }
+
+            in folded -> {
+                null
+            }
+
+            else -> {
+                it
+            }
         }
     }
 

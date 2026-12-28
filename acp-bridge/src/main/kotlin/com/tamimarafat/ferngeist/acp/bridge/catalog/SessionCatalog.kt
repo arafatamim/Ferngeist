@@ -253,7 +253,9 @@ class SessionCatalog(
                     "Authentication transport is no longer available. Please try again.",
                 )
         return when (val result = transport.authenticate(methodId)) {
-            is AcpAuthenticateResult.Failure -> ListingAuthentication.Failed(result.message)
+            is AcpAuthenticateResult.Failure -> {
+                ListingAuthentication.Failed(result.message)
+            }
 
             is AcpAuthenticateResult.Success -> {
                 listingSessions[serverId]?.let { it.authTransport = null }
@@ -683,14 +685,17 @@ class SessionCatalog(
      */
     private suspend fun buildListingConfig(target: LaunchableTarget): Result<AcpConnectionConfig> =
         when (target) {
-            is LaunchableTarget.GatewayAgent ->
+            is LaunchableTarget.GatewayAgent -> {
                 buildGatewayLaunchContext(
                     runtimeLauncher = repositories.runtimeLauncher,
                     server = target,
                     claimedAcpSessionIds = hub.trackedSessionIds(),
                 ).map { it.config }
+            }
 
-            is LaunchableTarget.Manual -> Result.success(target.toConnectionConfig())
+            is LaunchableTarget.Manual -> {
+                Result.success(target.toConnectionConfig())
+            }
         }
 }
 

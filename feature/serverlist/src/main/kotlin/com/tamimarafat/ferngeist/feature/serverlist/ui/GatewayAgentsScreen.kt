@@ -191,7 +191,7 @@ private fun GatewayAgentsBody(
     modifier: Modifier = Modifier,
 ) {
     when {
-        uiState.agents.isNotEmpty() || (!uiState.isLoading && uiState.loadError == null) ->
+        uiState.agents.isNotEmpty() || (!uiState.isLoading && uiState.loadError == null) -> {
             AgentList(
                 agents = uiState.agents,
                 addedAgentIds = uiState.addedAgentIds,
@@ -200,10 +200,18 @@ private fun GatewayAgentsBody(
                 showLocalHint = runsHere && uiState.loadError == null && uiState.addedAgentIds.isEmpty(),
                 modifier = modifier,
             )
-        uiState.isLoading -> LoadingContent(modifier = modifier)
+        }
+
+        uiState.isLoading -> {
+            LoadingContent(modifier = modifier)
+        }
+
         // The banner has the cause and the button that fixes it; Retry here could only fail.
-        runsHere && localGatewayBannerShows() -> Unit
-        else -> ErrorContent(message = uiState.loadError.orEmpty(), onRetry = onRetry, modifier = modifier)
+        runsHere && localGatewayBannerShows() -> {}
+
+        else -> {
+            ErrorContent(message = uiState.loadError.orEmpty(), onRetry = onRetry, modifier = modifier)
+        }
     }
 }
 
@@ -336,7 +344,7 @@ private fun AgentCard(
                         when {
                             // Custom agents are deletable at any time, so they carry the long press;
                             // tapping still only adds them when they can be added.
-                            isCustom ->
+                            isCustom -> {
                                 Modifier
                                     .handCursor()
                                     .onSecondaryClick { showActionsMenu = true }
@@ -346,15 +354,20 @@ private fun AgentCard(
                                     ).semantics {
                                         contentDescription = agent.displayName
                                     }
-                            canAdd ->
+                            }
+
+                            canAdd -> {
                                 Modifier
                                     .handCursor()
                                     .clickable(onClick = onClick)
                                     .semantics {
                                         contentDescription = agent.displayName
                                     }
-                            else ->
+                            }
+
+                            else -> {
                                 Modifier
+                            }
                         },
                     ),
             shape = RoundedCornerShape(24.dp),

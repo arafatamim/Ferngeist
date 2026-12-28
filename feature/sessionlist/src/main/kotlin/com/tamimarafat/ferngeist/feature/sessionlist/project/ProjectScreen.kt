@@ -117,7 +117,7 @@ fun ProjectScreen(
     val selectedAgentId by viewModel.selectedAgentId.collectAsState()
     val newChatAgent by viewModel.newChatAgent.collectAsState()
     val onNewChat = {
-        if (newChatAgent == null || selectedAgentId == null && agents.size > 1) {
+        if (newChatAgent == null || (selectedAgentId == null && agents.size > 1)) {
             showAgentSheet = true
         } else {
             viewModel.newChat()
@@ -322,10 +322,17 @@ private fun ProjectEvents(
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
-                is SessionListEvent.NavigateToChat ->
+                is SessionListEvent.NavigateToChat -> {
                     currentOnNavigateToChat(event.serverId, event.sessionId, event.cwd, event.updatedAt, event.title)
-                is SessionListEvent.ShowError -> snackbarHostState.showSnackbar(event.message)
-                is SessionListEvent.ConfirmRemoveWorktree -> currentOnConfirmRemove(event)
+                }
+
+                is SessionListEvent.ShowError -> {
+                    snackbarHostState.showSnackbar(event.message)
+                }
+
+                is SessionListEvent.ConfirmRemoveWorktree -> {
+                    currentOnConfirmRemove(event)
+                }
             }
         }
     }

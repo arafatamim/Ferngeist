@@ -33,7 +33,10 @@ internal class ProjectSnapshotCache(
                     val retained = snapshot.retainAgents(agents)
                     if (retained != snapshot) publish(key, retained)
                 }
-                key !in listingKeys -> forget(key)
+
+                key !in listingKeys -> {
+                    forget(key)
+                }
             }
         }
     }

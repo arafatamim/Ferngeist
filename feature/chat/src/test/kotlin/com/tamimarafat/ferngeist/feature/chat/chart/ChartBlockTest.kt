@@ -99,7 +99,7 @@ class ChartBlockTest {
 
     @Test
     fun chartFence_drawsItsTitleTableAndRequestedLine() {
-        show("```chart line \"p95 by build\"\n$THREE_BUILDS```\n")
+        show("""```chart line "p95 by build"""" + "\n$THREE_BUILDS```\n")
 
         compose.onNodeWithText("p95 by build").assertExists()
         compose.onNodeWithText("b101").assertExists()
@@ -128,7 +128,14 @@ class ChartBlockTest {
 
     @Test
     fun chartFence_withoutATable_staysACodeBlock() {
-        show("```chart\n{\"type\": \"bar\"}\n```\n")
+        show(
+            """
+            |```chart
+            |{"type": "bar"}
+            |```
+            |
+            """.trimMargin(),
+        )
 
         compose.onNodeWithText("\"type\"", substring = true).assertExists()
     }
@@ -172,15 +179,35 @@ class ChartBlockTest {
     private companion object {
         val HOST = MarkdownHost(artifacts = null, images = null, audio = null, quote = null, reply = null, chips = null)
         const val SAME_UNIT =
-            "| Test | main (ms) | branch (ms) |\n|---|---|---|\n" +
-                "| parse | 30 | 20 |\n| reduce | 40 | 35 |\n| layout | 50 | 45 |\n| draw | 60 | 55 |\n"
+            """| Test | main (ms) | branch (ms) |
+|---|---|---|
+| parse | 30 | 20 |
+| reduce | 40 | 35 |
+| layout | 50 | 45 |
+| draw | 60 | 55 |
+"""
         const val DIFFERENT_UNITS =
-            "| Codec | Time (ms) | Size (MB) |\n|---|---|---|\n" +
-                "| zstd | 38 | 12 |\n| gzip | 95 | 14 |\n| brotli | 410 | 11 |\n| lz4 | 12 | 19 |\n"
+            """| Codec | Time (ms) | Size (MB) |
+|---|---|---|
+| zstd | 38 | 12 |
+| gzip | 95 | 14 |
+| brotli | 410 | 11 |
+| lz4 | 12 | 19 |
+"""
         const val THREE_BUILDS =
-            "| Build | p95 (ms) |\n|---|---|\n| b101 | 182 |\n| b102 | 175 |\n| b103 | 161 |\n"
+            """| Build | p95 (ms) |
+|---|---|
+| b101 | 182 |
+| b102 | 175 |
+| b103 | 161 |
+"""
         const val BUILDS =
-            "| Build | main (ms) | branch (ms) |\n|---|---|---|\n" +
-                "| b101 | 182 | 171 |\n| b102 | 175 | 160 |\n| b103 | 161 | 149 |\n| b104 | 168 | 141 |\n"
+            """| Build | main (ms) | branch (ms) |
+|---|---|---|
+| b101 | 182 | 171 |
+| b102 | 175 | 160 |
+| b103 | 161 | 149 |
+| b104 | 168 | 141 |
+"""
     }
 }

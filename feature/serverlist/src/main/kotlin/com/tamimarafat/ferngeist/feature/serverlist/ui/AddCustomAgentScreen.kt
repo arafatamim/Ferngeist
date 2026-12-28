@@ -79,7 +79,9 @@ fun AddCustomAgentScreen(
                 // A not-detected result is not an error the user must acknowledge:
                 // the catalog card carries the warning (Task 5).
                 AddCustomAgentEvent.Created -> currentOnCreate()
+
                 is AddCustomAgentEvent.CreatedNotDetected -> currentOnCreate()
+
                 is AddCustomAgentEvent.ShowError -> snackbarHostState.showSnackbar(event.message)
             }
         }

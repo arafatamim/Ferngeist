@@ -18,7 +18,11 @@ class SyntaxSpansTest {
 
     @Test
     fun `styling keeps every character and every span in bounds`() {
-        val code = "val answer = \"forty-two\" // done\n"
+        val code =
+            """
+            |val answer = "forty-two" // done
+            |
+            """.trimMargin()
         val tokens = tokenizer.tokenize(code, "kotlin")
         val styled = buildSyntaxAnnotatedString(code, tokens, colors)
 

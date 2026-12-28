@@ -245,10 +245,17 @@ private fun formatResetsIn(
     val hours = minutes % MINUTES_PER_DAY / MINUTES_PER_HOUR
     val parts =
         when {
-            days > 0 -> listOf(Measure(days, MeasureUnit.DAY), Measure(hours, MeasureUnit.HOUR))
-            hours > 0 ->
+            days > 0 -> {
+                listOf(Measure(days, MeasureUnit.DAY), Measure(hours, MeasureUnit.HOUR))
+            }
+
+            hours > 0 -> {
                 listOf(Measure(hours, MeasureUnit.HOUR), Measure(minutes % MINUTES_PER_HOUR, MeasureUnit.MINUTE))
-            else -> listOf(Measure(minutes, MeasureUnit.MINUTE))
+            }
+
+            else -> {
+                listOf(Measure(minutes, MeasureUnit.MINUTE))
+            }
         }
     val format = MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.NARROW)
     return parts.joinToString(" ") { format.formatMeasures(it) }

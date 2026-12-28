@@ -516,8 +516,7 @@ private fun knownRoots(
     val cached = snapshots[gateway.id]
     val fallbackPaths =
         targets.flatMap { target ->
-            snapshots
-                .get(agentKey(target.id))
+            snapshots[agentKey(target.id)]
                 ?.listings
                 ?.get(target.id)
                 .orEmpty()

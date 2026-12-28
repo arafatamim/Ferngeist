@@ -219,17 +219,23 @@ internal class SessionWorktrees(
     private suspend fun reportCreateRejection(error: GatewayRequestException) {
         val gatewayMessage = gatewayErrorMessage(error.responseBody)
         when (error.statusCode) {
-            HTTP_BAD_REQUEST ->
+            HTTP_BAD_REQUEST -> {
                 _error.value =
                     gatewayMessage ?: text(R.string.sessionlist_worktree_error_branch_invalid)
-            HTTP_CONFLICT -> _error.value = text(R.string.sessionlist_worktree_error_branch_exists)
+            }
+
+            HTTP_CONFLICT -> {
+                _error.value = text(R.string.sessionlist_worktree_error_branch_exists)
+            }
+
             // 422: not a repo, unknown base, or `git worktree add` failed.
-            else ->
+            else -> {
                 emitEvent(
                     SessionListEvent.ShowError(
                         gatewayMessage ?: text(R.string.sessionlist_worktree_error_create),
                     ),
                 )
+            }
         }
     }
 
@@ -307,16 +313,20 @@ internal class SessionWorktrees(
         } catch (error: GatewayRequestException) {
             removed = error.statusCode == HTTP_NOT_FOUND
             when (error.statusCode) {
-                HTTP_CONFLICT ->
+                HTTP_CONFLICT -> {
                     if (force) {
                         emitRemovalFailure(error.responseBody)
                     } else {
                         emitEvent(request.copy(discardChanges = true))
                     }
+                }
 
                 // Already gone: the list was stale, so re-read it below.
-                HTTP_NOT_FOUND -> Unit
-                else -> emitRemovalFailure(error.responseBody)
+                HTTP_NOT_FOUND -> {}
+
+                else -> {
+                    emitRemovalFailure(error.responseBody)
+                }
             }
         } catch (error: CancellationException) {
             throw error

@@ -39,6 +39,7 @@ fun Project.configureKtlintAndDetekt() {
 
     configure<KtlintExtension> {
         android.set(true)
+        version.set(rootProject.libs.versions.ktlint.get())
         verbose.set(true)
         outputToConsole.set(true)
         ignoreFailures.set(false)
@@ -62,9 +63,9 @@ fun Project.configureKtlintAndDetekt() {
         val debugTestCompile = tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>()
             .find { it.name == debugCompile.name.replace("Kotlin", "UnitTestKotlin") }
         tasks.withType<Detekt>().configureEach {
-            classpath.from(debugCompile.libraries)
+            libraries.from(debugCompile.libraries)
             debugTestCompile?.let {
-                classpath.from(it.libraries)
+                libraries.from(it.libraries)
                 dependsOn(it)
             }
             dependsOn(debugCompile)
@@ -113,6 +114,17 @@ fun Project.configureKtlintAndDetekt() {
         }
     }
 
+}
+
+// Hilt's annotation processor reads Kotlin metadata only up to the version its bundled
+// kotlin-metadata-jvm knows, so its processor classpaths get the compiler's own.
+allprojects {
+    configurations.matching { it.name.contains("AnnotationProcessor", ignoreCase = true) || it.name.startsWith("ksp") }
+        .configureEach {
+            resolutionStrategy {
+                force("org.jetbrains.kotlin:kotlin-metadata-jvm:${rootProject.libs.versions.kotlin.get()}")
+            }
+        }
 }
 
 val sqliteTmpDir: File = layout.projectDirectory.dir(".gradle/sqlite-tmp").asFile

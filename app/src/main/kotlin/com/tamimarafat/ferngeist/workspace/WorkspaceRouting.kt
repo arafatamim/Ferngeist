@@ -51,15 +51,21 @@ fun workspaceRouteAction(
     selectedProject: WorkspaceProject? = null,
 ): WorkspaceRouteAction =
     when {
-        !compact && isWorkspaceMirroredRoute(route) -> WorkspaceRouteAction.AbsorbIntoWorkspace
+        !compact && isWorkspaceMirroredRoute(route) -> {
+            WorkspaceRouteAction.AbsorbIntoWorkspace
+        }
 
-        compact && route == SERVER_LIST_ROUTE && selectedProject != null ->
+        compact && route == SERVER_LIST_ROUTE && selectedProject != null -> {
             WorkspaceRouteAction.RestoreCompactProject(selectedProject, selectedServerId, selectedSessionId)
+        }
 
-        compact && route == SERVER_LIST_ROUTE && selectedServerId != null ->
+        compact && route == SERVER_LIST_ROUTE && selectedServerId != null -> {
             WorkspaceRouteAction.RestoreCompact(selectedServerId, selectedSessionId)
+        }
 
-        else -> WorkspaceRouteAction.None
+        else -> {
+            WorkspaceRouteAction.None
+        }
     }
 
 /** True for the routes the wide workspace replaces with its own panes. */

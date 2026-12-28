@@ -1,6 +1,5 @@
 package com.tamimarafat.ferngeist.core.git.ui.diff
 
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import com.agentclientprotocol.model.ToolCallContent
 import com.tamimarafat.ferngeist.core.git.ui.DIFF_BLOCK_COUNT
@@ -63,16 +62,19 @@ fun buildFullDiffRows(
                 sourceChunk.lines.forEach { fullRows.add(LineDiffRow.Delete(it)) }
                 oldPos += sourceChunk.lines.size
             }
+
             DeltaType.INSERT -> {
                 targetChunk.lines.forEach { fullRows.add(LineDiffRow.Insert(it)) }
             }
+
             DeltaType.CHANGE -> {
                 sourceChunk.lines.forEach { fullRows.add(LineDiffRow.Delete(it)) }
                 targetChunk.lines.forEach { fullRows.add(LineDiffRow.Insert(it)) }
                 oldPos += sourceChunk.lines.size
             }
+
             // Equal runs are emitted positionally before each non-equal delta.
-            DeltaType.EQUAL -> Unit
+            DeltaType.EQUAL -> {}
         }
     }
 
@@ -233,14 +235,24 @@ fun ToolCallContent.Diff.lineStats(): DiffStats {
         }
     return patch.getDeltas().fold(DiffStats(0, 0)) { total, delta ->
         when (delta.type) {
-            DeltaType.INSERT -> DiffStats(total.additions + delta.target.lines.size, total.deletions)
-            DeltaType.DELETE -> DiffStats(total.additions, total.deletions + delta.source.lines.size)
-            DeltaType.CHANGE ->
+            DeltaType.INSERT -> {
+                DiffStats(total.additions + delta.target.lines.size, total.deletions)
+            }
+
+            DeltaType.DELETE -> {
+                DiffStats(total.additions, total.deletions + delta.source.lines.size)
+            }
+
+            DeltaType.CHANGE -> {
                 DiffStats(
                     total.additions + delta.target.lines.size,
                     total.deletions + delta.source.lines.size,
                 )
-            DeltaType.EQUAL -> total
+            }
+
+            DeltaType.EQUAL -> {
+                total
+            }
         }
     }
 }

@@ -39,8 +39,15 @@ internal fun turnOutcomeAfter(
  */
 internal fun turnOutcomeFor(stopReason: String): TurnStatus =
     when (stopReason) {
-        "end_turn" -> TurnStatus.FINISHED
-        "refusal", "max_tokens", "max_turn_requests", AppSessionEvent.STOP_REASON_FAILED ->
+        "end_turn" -> {
+            TurnStatus.FINISHED
+        }
+
+        "refusal", "max_tokens", "max_turn_requests", AppSessionEvent.STOP_REASON_FAILED -> {
             TurnStatus.ERROR
-        else -> TurnStatus.UNKNOWN
+        }
+
+        else -> {
+            TurnStatus.UNKNOWN
+        }
     }

@@ -158,9 +158,13 @@ private fun CompactServerList(
         onNavigateToGateways = { navController.navigate("gateways") },
         onNavigateToEditServer = { server ->
             when (server) {
-                is LaunchableTarget.GatewayAgent ->
+                is LaunchableTarget.GatewayAgent -> {
                     navController.navigate("gateway_agents/${server.gatewaySource.id}")
-                is LaunchableTarget.Manual -> navController.navigate("edit_server/${server.id}")
+                }
+
+                is LaunchableTarget.Manual -> {
+                    navController.navigate("edit_server/${server.id}")
+                }
             }
         },
         onNavigateToSessions = { serverId, serverName, _, openCreateSessionDialog ->
@@ -221,10 +225,13 @@ private fun WorkspaceServerList(
                 onNavigateToGateways = { navController.navigate("gateways") },
                 onNavigateToEditServer = { server ->
                     when (server) {
-                        is LaunchableTarget.GatewayAgent ->
+                        is LaunchableTarget.GatewayAgent -> {
                             navController.navigate("gateway_agents/${server.gatewaySource.id}")
-                        is LaunchableTarget.Manual ->
+                        }
+
+                        is LaunchableTarget.Manual -> {
                             navController.navigate("edit_server/${server.id}")
+                        }
                     }
                 },
                 // Drilling an agent fills the middle pane instead of pushing a route; the

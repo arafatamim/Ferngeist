@@ -285,6 +285,7 @@ internal class TurnStatusCatalog(
                         publish(gateway.id, frame.snapshot.copy(turns = visible))
                         onSnapshot()
                     }
+
                     is GatewayTurnStreamFrame.Changes -> {
                         val started = gatewayStartedAt ?: return@collect
                         frame.removed.forEach(entries::remove)
@@ -314,7 +315,9 @@ internal class TurnStatusCatalog(
             // Only our own cancellation closes the socket from this side, and that never gets
             // here, so a stream that just ended (1000, 1001, no close reason) was the gateway's.
             StreamEnd.Ended, StreamEnd.Failed -> StreamAction.RECONNECT
+
             is StreamEnd.Closed -> closeAction(end.code)
+
             is StreamEnd.Refused -> refusalAction(end.status)
         }
 
@@ -329,7 +332,9 @@ internal class TurnStatusCatalog(
         when (status) {
             // The gateway predates the stream: no status for it, and nothing to poll.
             HTTP_NOT_FOUND -> StreamAction.STOP
+
             HTTP_UNAUTHORIZED, HTTP_FORBIDDEN -> StreamAction.STOP
+
             else -> StreamAction.RECONNECT
         }
 

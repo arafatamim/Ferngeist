@@ -102,4 +102,4 @@ internal fun Modifier.sharedCardBounds(
         }
     }
 
-/** The shared bounds a card and the screen it opens into match on. */
+// The shared bounds a card and the screen it opens into match on.

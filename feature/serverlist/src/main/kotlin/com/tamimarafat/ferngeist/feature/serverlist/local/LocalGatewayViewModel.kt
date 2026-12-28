@@ -134,15 +134,27 @@ class LocalGatewayViewModel
 
         override suspend fun handleIntent(intent: LocalGatewayIntent) {
             when (intent) {
-                LocalGatewayIntent.Refresh -> refresh()
-                LocalGatewayIntent.UserReturned -> userReturn?.complete(Unit)
-                LocalGatewayIntent.Start -> state.value.existing?.let { work { start(it) } }
+                LocalGatewayIntent.Refresh -> {
+                    refresh()
+                }
+
+                LocalGatewayIntent.UserReturned -> {
+                    userReturn?.complete(Unit)
+                }
+
+                LocalGatewayIntent.Start -> {
+                    state.value.existing?.let { work { start(it) } }
+                }
+
                 LocalGatewayIntent.Stop -> {
                     host.stopGateway()
                     // Asks Porthole again, so a stop that did not happen is not shown as one.
                     refresh()
                 }
-                is LocalGatewayIntent.SetUp -> work { setUp(intent.name) }
+
+                is LocalGatewayIntent.SetUp -> {
+                    work { setUp(intent.name) }
+                }
             }
         }
 
@@ -190,13 +202,19 @@ class LocalGatewayViewModel
             val refused = perform(LocalGatewayStep.ACCESS) { host.requestAccess() }
             val existing = state.value.existing
             return when {
-                refused != null -> refused
+                refused != null -> {
+                    refused
+                }
+
                 // Restarting a gateway that still answers would end the chats running on it.
                 existing != null && stillConnects(existing) -> {
                     emitEffect(LocalGatewayEffect.Connected(existing.id))
                     null
                 }
-                else -> installAndConnect(name, existing)
+
+                else -> {
+                    installAndConnect(name, existing)
+                }
             }
         }
 
@@ -243,8 +261,11 @@ class LocalGatewayViewModel
                 result = action()
             }
             return when (result) {
-                LocalHostResult.Done -> null
-                is LocalHostResult.NeedsUser ->
+                LocalHostResult.Done -> {
+                    null
+                }
+
+                is LocalHostResult.NeedsUser -> {
                     LocalGatewayPhase.Failed(
                         if (step == LocalGatewayStep.ACCESS) {
                             LocalGatewayFailure.ACCESS_REFUSED
@@ -252,7 +273,11 @@ class LocalGatewayViewModel
                             LocalGatewayFailure.PERMISSION_NEEDED
                         },
                     )
-                is LocalHostResult.Failed -> LocalGatewayPhase.Failed(result.reason.during(step), result.detail)
+                }
+
+                is LocalHostResult.Failed -> {
+                    LocalGatewayPhase.Failed(result.reason.during(step), result.detail)
+                }
             }
         }
 
@@ -352,13 +377,23 @@ private fun newAdminToken(): String {
 
 private fun LocalHostFailure.during(step: LocalGatewayStep): LocalGatewayFailure =
     when (this) {
-        LocalHostFailure.ACCESS_LOST -> LocalGatewayFailure.ACCESS_LOST
-        LocalHostFailure.UNAVAILABLE -> LocalGatewayFailure.PORTHOLE_UNAVAILABLE
-        LocalHostFailure.BUSY -> LocalGatewayFailure.BUSY
-        LocalHostFailure.COMMAND_FAILED ->
+        LocalHostFailure.ACCESS_LOST -> {
+            LocalGatewayFailure.ACCESS_LOST
+        }
+
+        LocalHostFailure.UNAVAILABLE -> {
+            LocalGatewayFailure.PORTHOLE_UNAVAILABLE
+        }
+
+        LocalHostFailure.BUSY -> {
+            LocalGatewayFailure.BUSY
+        }
+
+        LocalHostFailure.COMMAND_FAILED -> {
             if (step == LocalGatewayStep.START) {
                 LocalGatewayFailure.START_FAILED
             } else {
                 LocalGatewayFailure.INSTALL_FAILED
             }
+        }
     }

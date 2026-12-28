@@ -56,10 +56,22 @@ fun compactRelativeTime(
     now: Long,
 ): String =
     when (val age = relativeAge(now, updatedAt)) {
-        RelativeAge.Now -> stringResource(R.string.chat_git_date_now)
-        is RelativeAge.Minutes -> compactDuration(age.count, MeasureUnit.MINUTE)
-        is RelativeAge.Hours -> compactDuration(age.count, MeasureUnit.HOUR)
-        is RelativeAge.Days -> compactDuration(age.count, MeasureUnit.DAY)
+        RelativeAge.Now -> {
+            stringResource(R.string.chat_git_date_now)
+        }
+
+        is RelativeAge.Minutes -> {
+            compactDuration(age.count, MeasureUnit.MINUTE)
+        }
+
+        is RelativeAge.Hours -> {
+            compactDuration(age.count, MeasureUnit.HOUR)
+        }
+
+        is RelativeAge.Days -> {
+            compactDuration(age.count, MeasureUnit.DAY)
+        }
+
         RelativeAge.Older -> {
             val locale = LocalConfiguration.current.locales[0]
             val pattern = DateFormat.getBestDateTimePattern(locale, "MMMd")

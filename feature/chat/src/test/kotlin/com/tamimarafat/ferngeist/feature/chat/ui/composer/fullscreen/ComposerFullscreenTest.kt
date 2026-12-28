@@ -353,7 +353,7 @@ class ComposerFullscreenTest {
         val layouts = mutableListOf<TextLayoutResult>()
         compose
             .onNodeWithText("Claude Sonnet", useUnmergedTree = true)
-            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { val _ = it(layouts) }
         val layout = layouts.single()
         val visibleEnd = layout.getLineEnd(0, visibleEnd = true)
         assertTrue(

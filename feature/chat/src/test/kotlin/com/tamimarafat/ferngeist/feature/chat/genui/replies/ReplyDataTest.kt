@@ -30,7 +30,15 @@ class ReplyDataTest {
     fun parse_blankAndDuplicateOptions_areDropped() {
         assertEquals(
             ReplyParse.Valid(listOf("Show the diff", "Run the tests")),
-            parseReplies("-   Show the diff  \n\n-\n- Show the diff\n- Run the tests"),
+            parseReplies(
+                """
+                |-   Show the diff  
+                |
+                |-
+                |- Show the diff
+                |- Run the tests
+                """.trimMargin(),
+            ),
         )
     }
 

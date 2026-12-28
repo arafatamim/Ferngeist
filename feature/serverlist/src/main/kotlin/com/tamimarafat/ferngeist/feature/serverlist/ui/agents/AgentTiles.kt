@@ -96,10 +96,17 @@ internal fun AgentHeroTile(
                 StatusLabelLine(
                     label =
                         when {
-                            headline == TurnStatus.WORKING ->
+                            headline == TurnStatus.WORKING -> {
                                 pluralStringResource(R.plurals.home_agents_chats_working, working, working)
-                            headline != null -> turnStatusLabel(headline)
-                            else -> null
+                            }
+
+                            headline != null -> {
+                                turnStatusLabel(headline)
+                            }
+
+                            else -> {
+                                null
+                            }
                         },
                     status = status,
                 )

@@ -314,7 +314,7 @@ private fun ColumnScope.GitCommitFiles(
     onFileClick: (ChatChangedFile) -> Unit,
 ) {
     when {
-        error != null ->
+        error != null -> {
             ErrorStateCard(
                 headline = stringResource(R.string.chat_git_commit_error_title),
                 body = localizeGitError(LocalContext.current, error),
@@ -326,14 +326,21 @@ private fun ColumnScope.GitCommitFiles(
                 onCta = onRetry,
                 modifier = Modifier.padding(vertical = 16.dp),
             )
-        files == null || isLoading -> GitFileListSkeleton()
-        files.isEmpty() ->
+        }
+
+        files == null || isLoading -> {
+            GitFileListSkeleton()
+        }
+
+        files.isEmpty() -> {
             Text(
                 text = stringResource(R.string.chat_git_commit_no_files),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(16.dp),
             )
+        }
+
         else -> {
             GitStatusSummaryCard(
                 additions = files.sumOf { it.added },
@@ -364,10 +371,13 @@ private val previewCommit =
         parents = listOf("0901beff"),
         subject = "feat(chat): draw the commit history graph beside each entry",
         body =
-            "Lanes come from layoutGraph, one per open branch, so a linear history stays a " +
-                "single straight line.\n\nBends span a full row and spill into the neighbour, which " +
-                "drops the straight half it would have drawn. Rows are a fixed 48dp so segments " +
-                "meet exactly at the boundary.\n\nRefs: #212",
+            """
+            |Lanes come from layoutGraph, one per open branch, so a linear history stays a single straight line.
+            |
+            |Bends span a full row and spill into the neighbour, which drops the straight half it would have drawn. Rows are a fixed 48dp so segments meet exactly at the boundary.
+            |
+            |Refs: #212
+            """.trimMargin(),
         authorName = "Tamim Arafat",
         authorEmail = "tamim@example.com",
         authorTimeMillis = 1_792_000_000_000L,

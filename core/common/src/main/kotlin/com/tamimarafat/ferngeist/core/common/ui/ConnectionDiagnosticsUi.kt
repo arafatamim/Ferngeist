@@ -39,14 +39,19 @@ internal fun formatCompactTokens(
             val value = (tokens / TOKENS_PER_B.toDouble()).roundToInt()
             "${NumberFormat.getIntegerInstance(locale).format(value)}B"
         }
+
         absolute >= TOKENS_PER_M -> {
             val value = (tokens / TOKENS_PER_M.toDouble()).roundToInt()
             "${NumberFormat.getIntegerInstance(locale).format(value)}M"
         }
+
         absolute >= TOKENS_PER_K -> {
             val value = (tokens / TOKENS_PER_K.toDouble()).roundToInt()
             "${NumberFormat.getIntegerInstance(locale).format(value)}k"
         }
-        else -> NumberFormat.getIntegerInstance(locale).format(tokens)
+
+        else -> {
+            NumberFormat.getIntegerInstance(locale).format(tokens)
+        }
     }
 }

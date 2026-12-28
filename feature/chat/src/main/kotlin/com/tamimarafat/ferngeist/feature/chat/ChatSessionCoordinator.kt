@@ -125,12 +125,16 @@ internal class ChatSessionCoordinator(
         runCatching { load() }.onFailure { error ->
             when (error) {
                 // The screen closed mid-load, and an error (not an exception) is not ours to show.
-                is CancellationException, !is Exception -> throw error
-                else ->
+                is CancellationException, !is Exception -> {
+                    throw error
+                }
+
+                else -> {
                     callbacks.onLoadFailed(
                         error.message?.takeIf { it.isNotBlank() }
                             ?: "Could not load this session. Check connection and retry.",
                     )
+                }
             }
         }
     }

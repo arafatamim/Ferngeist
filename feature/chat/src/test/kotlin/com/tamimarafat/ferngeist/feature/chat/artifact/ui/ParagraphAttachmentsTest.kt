@@ -203,7 +203,13 @@ class ParagraphAttachmentsTest {
                                 id = "prose",
                                 contentBlock =
                                     ContentBlock.Text(
-                                        "First /tmp/report.pdf and /tmp/report.pdf.\n\nSecond /tmp/report.pdf.\n\nDone.",
+                                        """
+                                        |First /tmp/report.pdf and /tmp/report.pdf.
+                                        |
+                                        |Second /tmp/report.pdf.
+                                        |
+                                        |Done.
+                                        """.trimMargin(),
                                     ),
                             ),
                         ),

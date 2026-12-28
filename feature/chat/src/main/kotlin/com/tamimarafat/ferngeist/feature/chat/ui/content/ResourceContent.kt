@@ -71,11 +71,15 @@ internal fun ResourceLinkContentBlock(
 @Composable
 internal fun ResourceContentBlock(resource: EmbeddedResourceResource) {
     when (resource) {
-        is EmbeddedResourceResource.TextResourceContents -> EmbeddedTextAttachment(resource)
-        is EmbeddedResourceResource.BlobResourceContents ->
+        is EmbeddedResourceResource.TextResourceContents -> {
+            EmbeddedTextAttachment(resource)
+        }
+
+        is EmbeddedResourceResource.BlobResourceContents -> {
             ContentBlock.Resource(resource).chatFile()?.let { file ->
                 FileAttachmentCard(file.name, file.sizeBytes)
             }
+        }
     }
 }
 

@@ -155,14 +155,21 @@ private fun AddGatewayFlow(
             onCheckStatus = viewModel::checkStatus,
             onNext = {
                 when (stepIndex) {
-                    0 -> stepIndex = 1
-                    1 -> stepIndex = 2
-                    else ->
+                    0 -> {
+                        stepIndex = 1
+                    }
+
+                    1 -> {
+                        stepIndex = 2
+                    }
+
+                    else -> {
                         if (ui.uiState.importedPairingPayload != null) {
                             viewModel.saveGateway()
                         } else {
                             pairingDialogRequest += 1
                         }
+                    }
                 }
             },
         )
@@ -582,17 +589,20 @@ private fun ColumnScope.StepBody(
     onCheckStatus: () -> Unit,
 ) {
     when (stepIndex) {
-        0 -> RunFerngeistPairStep()
+        0 -> {
+            RunFerngeistPairStep()
+        }
 
-        1 ->
+        1 -> {
             ImportPairingStep(
                 pairingQrPayload = pairingQrPayload,
                 importedPayload = uiState.importedPairingPayload,
                 onUpdatePayload = onUpdatePayload,
                 onScanQr = onScanQr,
             )
+        }
 
-        else ->
+        else -> {
             ReviewGatewayStep(
                 name = name,
                 onUpdateName = onUpdateName,
@@ -607,6 +617,7 @@ private fun ColumnScope.StepBody(
                 importedPayload = uiState.importedPairingPayload,
                 onCheckStatus = onCheckStatus,
             )
+        }
     }
 }
 

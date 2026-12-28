@@ -95,11 +95,17 @@ internal fun List<AssistantSegment>.displayBlocks(): List<SegmentBlock> {
         val span = subList(index, end)
         blocks +=
             when {
-                span.any { it.kind == AssistantSegment.Kind.TOOL_CALL } ->
+                span.any { it.kind == AssistantSegment.Kind.TOOL_CALL } -> {
                     SegmentBlock.Group(key = span.first().id, items = span.foldRuns())
-                span.first().kind == AssistantSegment.Kind.RESOURCE_LINK ->
+                }
+
+                span.first().kind == AssistantSegment.Kind.RESOURCE_LINK -> {
                     SegmentBlock.LinkRow(key = span.first().id, segments = span)
-                else -> span.foldRuns().single()
+                }
+
+                else -> {
+                    span.foldRuns().single()
+                }
             }
         index = end
     }
@@ -121,7 +127,7 @@ private fun List<AssistantSegment>.spanEnd(start: Int): Int {
 private fun continuesSpan(
     first: AssistantSegment.Kind,
     next: AssistantSegment.Kind,
-): Boolean = next == first || first in activityKinds && next in activityKinds
+): Boolean = next == first || (first in activityKinds && next in activityKinds)
 
 /** Adjacent MESSAGE or THOUGHT segments joined into runs; every other segment on its own. */
 private fun List<AssistantSegment>.foldRuns(): List<SegmentBlock> {

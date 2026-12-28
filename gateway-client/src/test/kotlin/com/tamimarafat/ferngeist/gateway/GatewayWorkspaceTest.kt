@@ -442,30 +442,32 @@ class GatewayWorkspaceTest {
                         ),
                     compare = ref,
                 )
-            runCatching {
-                repo.fetchGitDiff(
-                    connection =
-                        ProjectGitTarget(
-                            cwd = "/repo",
-                            scheme = "http",
-                            host = "h",
-                            gatewayCredential = "t",
-                        ),
-                    query = GatewayDiffQuery(path = "a.kt", compare = ref),
-                )
-            }
-            runCatching {
-                repo.fetchGitLog(
-                    connection =
-                        ProjectGitTarget(
-                            cwd = "/repo",
-                            scheme = "http",
-                            host = "h",
-                            gatewayCredential = "t",
-                        ),
-                    query = GatewayLogQuery(head = null, skip = 0, limit = 50, compare = ref, beyond = 1),
-                )
-            }
+            val _ =
+                runCatching {
+                    repo.fetchGitDiff(
+                        connection =
+                            ProjectGitTarget(
+                                cwd = "/repo",
+                                scheme = "http",
+                                host = "h",
+                                gatewayCredential = "t",
+                            ),
+                        query = GatewayDiffQuery(path = "a.kt", compare = ref),
+                    )
+                }
+            val _ =
+                runCatching {
+                    repo.fetchGitLog(
+                        connection =
+                            ProjectGitTarget(
+                                cwd = "/repo",
+                                scheme = "http",
+                                host = "h",
+                                gatewayCredential = "t",
+                            ),
+                        query = GatewayLogQuery(head = null, skip = 0, limit = 50, compare = ref, beyond = 1),
+                    )
+                }
 
             assertEquals(ref, status.compare)
             assertEquals(listOf(ref, ref, ref), requests.map { it.url.parameters["compare"] })

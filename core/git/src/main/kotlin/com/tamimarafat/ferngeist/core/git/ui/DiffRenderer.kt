@@ -233,30 +233,37 @@ private fun DiffRowItem(
 ) {
     val (prefix, bgColor, textColor) =
         when (row) {
-            is LineDiffRow.Delete ->
+            is LineDiffRow.Delete -> {
                 Triple(
                     "- ",
                     MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f),
                     LocalGitSemanticColors.current.deleted,
                 )
-            is LineDiffRow.Insert ->
+            }
+
+            is LineDiffRow.Insert -> {
                 Triple(
                     "+ ",
                     MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
                     LocalGitSemanticColors.current.added,
                 )
-            is LineDiffRow.Equal ->
+            }
+
+            is LineDiffRow.Equal -> {
                 Triple(
                     "  ",
                     Color.Transparent,
                     MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                 )
-            is LineDiffRow.Omitted ->
+            }
+
+            is LineDiffRow.Omitted -> {
                 Triple(
                     "  ",
                     MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
                     MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
         }
 
     Row(

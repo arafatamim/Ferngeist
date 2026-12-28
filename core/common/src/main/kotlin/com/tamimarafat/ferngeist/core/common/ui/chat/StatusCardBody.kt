@@ -153,9 +153,12 @@ private fun Placeable.activeStampTop(
     val overlapsBand = !band.isEmpty() && centred <= band.last && centred + height > band.first
     return when {
         lastBaseline > firstBaseline -> titleDrop + (headline.height - height) / 2
+
         status == TurnStatus.WORKING -> titleDrop + firstBaseline - this[FirstBaseline]
+
         // A dot can sit beside a dropped title while the stamp stays above it.
         status == TurnStatus.FINISHED || overlapsBand -> firstBaseline - this[FirstBaseline]
+
         else -> centred
     }.coerceAtLeast(0)
 }

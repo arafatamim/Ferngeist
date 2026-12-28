@@ -30,7 +30,10 @@ class ChartFenceTest {
     fun body_mustBeExactlyOneTable() {
         listOf(
             "",
-            "{\"type\": \"bar\"}\n",
+            """
+            |{"type": "bar"}
+            |
+            """.trimMargin(),
             "| Test | Time |\n",
             "$TABLE\nAnd a note.\n",
             "$TABLE\n$TABLE",
@@ -49,6 +52,10 @@ class ChartFenceTest {
     }
 
     private companion object {
-        const val TABLE = "| Test | Time |\n|---|---|\n| parse | 30 |\n| draw | 60 |\n"
+        const val TABLE = """| Test | Time |
+|---|---|
+| parse | 30 |
+| draw | 60 |
+"""
     }
 }

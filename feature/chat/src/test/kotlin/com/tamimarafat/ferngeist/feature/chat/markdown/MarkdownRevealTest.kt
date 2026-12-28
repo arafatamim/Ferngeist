@@ -103,28 +103,62 @@ class MarkdownRevealTest {
 
     @Test
     fun `a replies fence costs one step because its chips are drawn whole`() {
-        val blocks = parse("```replies\n- Show the diff\n```\n")
+        val blocks =
+            parse(
+                """
+            |```replies
+            |- Show the diff
+            |```
+            |
+                """.trimMargin(),
+            )
 
         assertEquals(1, blocks.sumOf { it.revealLength() })
     }
 
     @Test
     fun `a chart fence costs one step because its table is drawn whole`() {
-        val blocks = parse("```chart bar\n| a | b |\n| - | - |\n| x | 10 |\n```\n")
+        val blocks =
+            parse(
+                """
+            |```chart bar
+            || a | b |
+            || - | - |
+            || x | 10 |
+            |```
+            |
+                """.trimMargin(),
+            )
 
         assertEquals(1, blocks.sumOf { it.revealLength() })
     }
 
     @Test
     fun `a findings fence costs one step because its list is drawn whole`() {
-        val blocks = parse("```findings\n- [low] Unused (a.kt:3)\n```\n")
+        val blocks =
+            parse(
+                """
+            |```findings
+            |- [low] Unused (a.kt:3)
+            |```
+            |
+                """.trimMargin(),
+            )
 
         assertEquals(1, blocks.sumOf { it.revealLength() })
     }
 
     @Test
     fun `an ordinary fence still costs its source length`() {
-        val fence = parse("```kotlin\nval a = 1\n```\n").filterIsInstance<BlockNode.FencedCodeBlock>().single()
+        val fence =
+            parse(
+                """
+            |```kotlin
+            |val a = 1
+            |```
+            |
+                """.trimMargin(),
+            ).filterIsInstance<BlockNode.FencedCodeBlock>().single()
 
         assertEquals(fence.literal.length, fence.revealLength())
     }
@@ -133,10 +167,24 @@ class MarkdownRevealTest {
     fun `a replies fence is recognised in any case and other fences are not`() {
         val fences =
             parse(
-                "```replies\n- a\n```\n\n" +
-                    "```  Replies  \n- b\n```\n\n" +
-                    "```reply\n- c\n```\n\n" +
-                    "```kotlin\nval a = 1\n```\n",
+                """
+                |```replies
+                |- a
+                |```
+                |
+                |```  Replies  
+                |- b
+                |```
+                |
+                |```reply
+                |- c
+                |```
+                |
+                |```kotlin
+                |val a = 1
+                |```
+                |
+                """.trimMargin(),
             ).filterIsInstance<BlockNode.FencedCodeBlock>()
 
         assertEquals(listOf(true, true, false, false), fences.map { it.isRepliesFence })
@@ -146,8 +194,15 @@ class MarkdownRevealTest {
     fun `reveal length counts the characters the renderer draws, not markdown source`() {
         val blocks =
             MarkdownEngine(MarkdownDialect.GfmCompat)
-                .append("**Bold** and `code`\n\n- one\n- two\n")
-                .snapshot.document.blocks
+                .append(
+                    """
+                    |**Bold** and `code`
+                    |
+                    |- one
+                    |- two
+                    |
+                    """.trimMargin(),
+                ).snapshot.document.blocks
 
         assertEquals("Bold and code".length + "one".length + "two".length, blocks.sumOf { it.revealLength() })
     }

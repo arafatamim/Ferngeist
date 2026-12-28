@@ -37,7 +37,7 @@ class LocalGatewayTransportTest {
     private val openStreams = AtomicInteger()
     private val mostOpenStreams = AtomicInteger()
     private val client = gatewayHttpClient(PortholeStreams())
-    private var reply = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"
+    private var reply = listOf("HTTP/1.1 200 OK", "Content-Length: 2", "", "ok").joinToString("\r\n")
 
     @After
     fun tearDown() {
@@ -84,7 +84,7 @@ class LocalGatewayTransportTest {
     @Test
     fun `provisioning authenticates on the admin port and binds the credential to a proof key`() {
         val body = """{"deviceId":"d1","deviceName":"Pixel","token":"tok","expiresAt":"2027-01-01T00:00:00Z"}"""
-        reply = "HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\n\r\n$body"
+        reply = listOf("HTTP/1.1 200 OK", "Content-Length: ${body.length}", "", "$body").joinToString("\r\n")
         val headers = ConcurrentLinkedQueue<String>()
         serve(headers = headers)
         val repository = GatewayRepositoryImpl(client, Json { ignoreUnknownKeys = true })
@@ -99,7 +99,7 @@ class LocalGatewayTransportTest {
 
     @Test
     fun `a refused provisioning reports the gateway's status code`() {
-        reply = "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n"
+        reply = listOf("HTTP/1.1 403 Forbidden", "Content-Length: 0", "", "").joinToString("\r\n")
         serve()
         val repository = GatewayRepositoryImpl(client, Json)
         val error =
@@ -119,7 +119,7 @@ class LocalGatewayTransportTest {
         thread(isDaemon = true) {
             while (!gateway.isClosed) {
                 val socket = runCatching { gateway.accept() }.getOrNull() ?: break
-                thread(isDaemon = true) { runCatching { socket.use { answer(it, delayMs, headers) } } }
+                thread(isDaemon = true) { val _ = runCatching { socket.use { answer(it, delayMs, headers) } } }
             }
         }
     }

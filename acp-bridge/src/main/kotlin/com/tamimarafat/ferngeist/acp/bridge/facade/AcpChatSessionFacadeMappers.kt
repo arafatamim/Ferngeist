@@ -39,11 +39,21 @@ private const val MAX_SEND_ERROR_CHARS = 240
 
 internal fun mapConnectionState(acp: AcpConnectionState): ChatConnectionState =
     when (acp) {
-        AcpConnectionState.Disconnected -> ChatConnectionState.Disconnected
-        AcpConnectionState.Connecting -> ChatConnectionState.Connecting
-        AcpConnectionState.Connected -> ChatConnectionState.Connected
-        is AcpConnectionState.Failed ->
+        AcpConnectionState.Disconnected -> {
+            ChatConnectionState.Disconnected
+        }
+
+        AcpConnectionState.Connecting -> {
+            ChatConnectionState.Connecting
+        }
+
+        AcpConnectionState.Connected -> {
+            ChatConnectionState.Connected
+        }
+
+        is AcpConnectionState.Failed -> {
             ChatConnectionState.Failed(acp.error.message)
+        }
     }
 
 internal fun mapDiagnostics(diag: ConnectionDiagnostics): ChatConnectionDiagnostics =
@@ -105,21 +115,28 @@ internal fun mapSnapshot(
 
 internal fun mapLoadState(acp: SessionLoadState): ChatLoadState =
     when (acp) {
-        SessionLoadState.IDLE ->
+        SessionLoadState.IDLE -> {
             // Treat IDLE as hydrating so the UI shows a loading state until a snapshot arrives.
             ChatLoadState.HYDRATING
-        SessionLoadState.HYDRATING ->
+        }
+
+        SessionLoadState.HYDRATING -> {
             ChatLoadState.HYDRATING
-        SessionLoadState.READY ->
+        }
+
+        SessionLoadState.READY -> {
             ChatLoadState.READY
-        SessionLoadState.FAILED ->
+        }
+
+        SessionLoadState.FAILED -> {
             ChatLoadState.FAILED
+        }
     }
 
 internal fun mapConfigOption(option: SessionConfigOption): ChatConfigOption {
     val category = option.category?.let { mapConfigCategory(it) }
     return when (option) {
-        is SessionConfigOption.Select ->
+        is SessionConfigOption.Select -> {
             ChatConfigOption.Select(
                 id = option.id,
                 name = option.name,
@@ -136,7 +153,9 @@ internal fun mapConfigOption(option: SessionConfigOption): ChatConfigOption {
                         )
                     },
             )
-        is SessionConfigOption.BooleanOption ->
+        }
+
+        is SessionConfigOption.BooleanOption -> {
             ChatConfigOption.BooleanOption(
                 id = option.id,
                 name = option.name,
@@ -144,7 +163,9 @@ internal fun mapConfigOption(option: SessionConfigOption): ChatConfigOption {
                 category = category,
                 currentValue = option.currentValue,
             )
-        is SessionConfigOption.Unknown ->
+        }
+
+        is SessionConfigOption.Unknown -> {
             ChatConfigOption.Unknown(
                 id = option.id,
                 name = option.name,
@@ -153,6 +174,7 @@ internal fun mapConfigOption(option: SessionConfigOption): ChatConfigOption {
                 kind = option.kind,
                 currentValue = option.currentValue?.let { mapConfigValue(it) },
             )
+        }
     }
 }
 
@@ -197,12 +219,18 @@ internal fun toAcpConfigValue(chat: ChatConfigValue): SessionConfigValue =
 internal fun userFacingSendError(error: Throwable): String {
     val message =
         when {
-            error.isRequestTimeout() -> "Request timed out. Please try again."
+            error.isRequestTimeout() -> {
+                "Request timed out. Please try again."
+            }
+
             error.isInvalidParams() -> {
                 val detail = formatAcpErrorMessage(error, "")
                 "Send failed: invalid parameters." + if (detail.isBlank()) "" else " $detail"
             }
-            else -> formatAcpErrorMessage(error, "Send failed due to an unknown error.")
+
+            else -> {
+                formatAcpErrorMessage(error, "Send failed due to an unknown error.")
+            }
         }
     return if (message.length > MAX_SEND_ERROR_CHARS) {
         message.take(MAX_SEND_ERROR_CHARS).trimEnd() + "…"

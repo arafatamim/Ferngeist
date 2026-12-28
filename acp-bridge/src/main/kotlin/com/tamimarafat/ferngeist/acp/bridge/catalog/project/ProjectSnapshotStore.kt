@@ -1,7 +1,6 @@
 package com.tamimarafat.ferngeist.acp.bridge.catalog.project
 
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException

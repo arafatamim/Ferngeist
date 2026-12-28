@@ -118,15 +118,23 @@ class ChatGitHistoryLoader(
         more: Boolean,
     ) {
         when {
-            error is GitHistoryUnsupportedException ->
+            error is GitHistoryUnsupportedException -> {
                 update { copy(unsupported = true, isLoading = false, isLoadingMore = false) }
+            }
+
             // A rewrite collected the pinned head, so its offsets mean nothing now: start over.
             error is GitHistoryHeadGoneException -> {
                 update { copy(isLoadingMore = false) }
                 loadLog(more = false)
             }
-            more -> update { copy(isLoadingMore = false, moreError = error.messageOr(LOG_FAILED)) }
-            else -> update { copy(isLoading = false, error = error.messageOr(LOG_FAILED)) }
+
+            more -> {
+                update { copy(isLoadingMore = false, moreError = error.messageOr(LOG_FAILED)) }
+            }
+
+            else -> {
+                update { copy(isLoading = false, error = error.messageOr(LOG_FAILED)) }
+            }
         }
     }
 

@@ -70,10 +70,12 @@ fun cardPresentation(
     val variant =
         when {
             direct -> CardVariant.DIRECT
+
             working > 0 ||
                 unread > 0 ||
                 activity.status == TurnStatus.NEEDS_ATTENTION ||
                 activity.status == TurnStatus.ERROR -> CardVariant.HERO
+
             else -> CardVariant.TILE
         }
     return CardPresentation(

@@ -42,12 +42,9 @@ private val previewHost =
     )
 
 private const val TRANSCRIPT =
-    "I recorded the full-history run as " +
-        "[Recorded test](/tmp/ferngeist-elicitation-probe/live-full-history-test.mp4) " +
-        "and saved the logs to /tmp/ferngeist-elicitation-probe/session.log.\n\n" +
-        "The coverage report is at [report/index.html](report/index.html), and the fix itself lives in " +
-        "src/main/kotlin/App.kt. The summary went to /home/u/Downloads/Quarterly results 2026.pdf " +
-        "and \"/home/u/Downloads/Quarterly results 2026.pdf\" is also attached."
+    """I recorded the full-history run as [Recorded test](/tmp/ferngeist-elicitation-probe/live-full-history-test.mp4) and saved the logs to /tmp/ferngeist-elicitation-probe/session.log.
+
+The coverage report is at [report/index.html](report/index.html), and the fix itself lives in src/main/kotlin/App.kt. The summary went to /home/u/Downloads/Quarterly results 2026.pdf and "/home/u/Downloads/Quarterly results 2026.pdf" is also attached."""
 
 @Composable
 private fun PreviewSurface(content: @Composable () -> Unit) {

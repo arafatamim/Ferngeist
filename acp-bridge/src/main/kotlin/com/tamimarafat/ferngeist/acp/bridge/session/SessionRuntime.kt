@@ -89,9 +89,11 @@ internal data class RuntimeData(
     fun after(updateSeq: Long?): RuntimeData =
         when {
             updateSeq == null -> this
+
             // The gateway numbers a prompt's echo but sends it only in a catch-up, so a live
             // client sees a skipped number where its prompt was: the gateway took that prompt.
             updateSeq > lastSeq + 1 -> copy(messages = messages.confirmingLastSent(), lastSeq = updateSeq)
+
             else -> copy(lastSeq = updateSeq)
         }
 }
@@ -224,18 +226,24 @@ class SessionRuntime(
             // snapshot flag from the messages instead of hard-coding it, keeping the two in sync.
             val finalizedMessages =
                 when {
-                    heldTurnEnd != null -> SessionMessageReducer.finishStreaming(buffered.messages)
+                    heldTurnEnd != null -> {
+                        SessionMessageReducer.finishStreaming(buffered.messages)
+                    }
+
                     // The gateway still runs the turn: its reply goes on in the last bubble.
-                    turnRunning ->
+                    turnRunning -> {
                         SessionMessageReducer.reopenTrailingReply(
                             SessionMessageReducer.finishStreaming(buffered.messages),
                         )
-                    else ->
+                    }
+
+                    else -> {
                         failUnfinishedToolCalls(
                             buffered.messages.map { message ->
                                 if (message.isStreaming) message.copy(isStreaming = false) else message
                             },
                         )
+                    }
                 }
             // A replay that brings no config keeps the attached session's: a gap refill
             // starts after attach already pushed it, and the raw load reply is not mapped.
@@ -668,7 +676,7 @@ private fun RuntimeData.settledBy(
     when {
         // A reply closed by a reattach ended while this client was away; stamping it now would
         // time the outage, not the turn, so it gets no time at all.
-        event.endsUnheard() ->
+        event.endsUnheard() -> {
             copy(
                 openReplyId = null,
                 turnStartedAt = null,
@@ -676,7 +684,9 @@ private fun RuntimeData.settledBy(
                 // Only a dropped stream leaves the turn open; an attach's unheard close settles it.
                 turnUnresolved = event is AppSessionEvent.TurnComplete,
             )
-        event is AppSessionEvent.TurnComplete ->
+        }
+
+        event is AppSessionEvent.TurnComplete -> {
             copy(
                 turnDurationMs = event.durationMs,
                 turnFinishedAt =
@@ -686,12 +696,18 @@ private fun RuntimeData.settledBy(
                 turnAnswered = turnAnswered || closesPrompt,
                 turnUnresolved = false,
             )
-        turnAnswered && isStreaming ->
+        }
+
+        turnAnswered && isStreaming -> {
             copy(
                 messages = SessionMessageReducer.finishStreaming(messages),
                 isStreaming = false,
             )
-        else -> this
+        }
+
+        else -> {
+            this
+        }
     }
 
 /** A turn end that says nothing of how the turn went; a dropped stream's agent may still be running it. */

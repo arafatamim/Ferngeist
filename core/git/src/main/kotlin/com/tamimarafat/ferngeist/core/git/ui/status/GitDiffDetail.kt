@@ -202,7 +202,10 @@ fun ColumnScope.GitDiffDetailBody(
 ) {
     // Content: loading / error / binary / empty / rendered diff.
     when {
-        file == null && inCommit -> GitDiffSkeleton(modifier = modifier)
+        file == null && inCommit -> {
+            GitDiffSkeleton(modifier = modifier)
+        }
+
         file == null -> {
             // Requested path no longer in status (e.g. refreshed while open).
             // The header back arrow above remains available to return to the list.
@@ -214,7 +217,11 @@ fun ColumnScope.GitDiffDetailBody(
                 modifier = modifier.padding(horizontal = 16.dp, vertical = 16.dp),
             )
         }
-        isLoading -> GitDiffSkeleton(modifier = modifier)
+
+        isLoading -> {
+            GitDiffSkeleton(modifier = modifier)
+        }
+
         file.binary -> {
             Text(
                 text = stringResource(R.string.chat_git_binary),
@@ -223,6 +230,7 @@ fun ColumnScope.GitDiffDetailBody(
                 modifier = modifier.padding(16.dp),
             )
         }
+
         error != null -> {
             ErrorStateCard(
                 headline = stringResource(R.string.chat_diff_error_title),
@@ -236,6 +244,7 @@ fun ColumnScope.GitDiffDetailBody(
                 modifier = modifier.padding(vertical = 16.dp),
             )
         }
+
         diff == null || diffPath != file.path || diff.isEmpty() -> {
             // No diff for this path yet (idle), a stale diff from another
             // file, or the gateway reported no changes for this path.
@@ -246,6 +255,7 @@ fun ColumnScope.GitDiffDetailBody(
                 modifier = modifier.padding(16.dp),
             )
         }
+
         else -> {
             // Loaded unified diff; DiffRenderer owns horizontal scrolling,
             // the outer Column provides the only vertical scroll container.

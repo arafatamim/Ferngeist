@@ -64,7 +64,11 @@ internal class ChatNotifications
                         approvalRenewals.remove(change.key)?.cancel()
                         manager.cancel(change.key.tag, CHAT_CARD_ID)
                     }
-                    is CardChange.CancelChat -> cancelChat(change.chatId)
+
+                    is CardChange.CancelChat -> {
+                        cancelChat(change.chatId)
+                    }
+
                     is CardChange.Post -> {
                         approvalRenewals.remove(change.key)?.cancel()
                         post(change)
@@ -131,11 +135,18 @@ internal class ChatNotifications
             val gateway = card.gateway
             val title =
                 when {
-                    gateway == null -> chatTitle
+                    gateway == null -> {
+                        chatTitle
+                    }
+
                     // The gateway titles every turn end "Turn Complete", even a refusal, and never names the chat.
-                    card.key.purpose == Purpose.COMPLETION ->
+                    card.key.purpose == Purpose.COMPLETION -> {
                         chatTitle ?: context.getString(R.string.notification_turn_ended)
-                    else -> gateway.title ?: chatTitle
+                    }
+
+                    else -> {
+                        gateway.title ?: chatTitle
+                    }
                 }
             return title ?: context.getString(R.string.push_default_title)
         }

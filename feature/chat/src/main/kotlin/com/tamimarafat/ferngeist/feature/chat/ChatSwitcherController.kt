@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.stateIn
  * so [ChatViewModel] only forwards intents and exposes the resulting state.
  */
 internal class ChatSwitcherController(
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     private val presence: ChatSessionPresence,
     private val chatListings: ChatListings,
     private val launchableTargetRepository: LaunchableTargetRepository,

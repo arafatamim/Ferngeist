@@ -57,9 +57,15 @@ class GatewayHttpClientTest {
     fun `a redirected turn stream upgrade is followed to the final answer`() {
         serveWith { requestLine ->
             if ("/moved" in requestLine) {
-                "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"
+                listOf("HTTP/1.1 404 Not Found", "Content-Length: 0", "", "").joinToString("\r\n")
             } else {
-                "HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:${server.localPort}/moved\r\nContent-Length: 0\r\n\r\n"
+                listOf(
+                    "HTTP/1.1 302 Found",
+                    "Location: http://127.0.0.1:${server.localPort}/moved",
+                    "Content-Length: 0",
+                    "",
+                    "",
+                ).joinToString("\r\n")
             }
         }
 
@@ -79,7 +85,8 @@ class GatewayHttpClientTest {
         }
 
     /** Answers every request on every connection with [status], keeping connections alive. */
-    private fun refuseUpgradesWith(status: String) = serveWith { "HTTP/1.1 $status\r\nContent-Length: 0\r\n\r\n" }
+    private fun refuseUpgradesWith(status: String) =
+        serveWith { listOf("HTTP/1.1 $status", "Content-Length: 0", "", "").joinToString("\r\n") }
 
     /** Answers every request on every connection with [respond]'s reply, keeping connections alive. */
     private fun serveWith(respond: (requestLine: String) -> String) {

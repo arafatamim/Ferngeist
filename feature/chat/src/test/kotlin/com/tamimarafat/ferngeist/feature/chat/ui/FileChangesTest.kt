@@ -26,7 +26,6 @@ import com.tamimarafat.ferngeist.feature.chat.ui.files.titleWithFile
 import com.tamimarafat.ferngeist.feature.chat.ui.files.titleWithoutFile
 import com.tamimarafat.ferngeist.feature.chat.ui.transcript.toTurns
 import kotlinx.collections.immutable.toPersistentList
-import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put

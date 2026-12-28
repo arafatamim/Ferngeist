@@ -131,15 +131,22 @@ fun ChatConfigOption.Select.selectedChoice(): ChatConfigChoice? {
 
 fun ChatConfigOption.displayValueLabel(): String? =
     when (this) {
-        is ChatConfigOption.Select -> selectedChoice()?.label ?: currentValue
-        is ChatConfigOption.BooleanOption -> currentValue.toString()
-        is ChatConfigOption.Unknown ->
+        is ChatConfigOption.Select -> {
+            selectedChoice()?.label ?: currentValue
+        }
+
+        is ChatConfigOption.BooleanOption -> {
+            currentValue.toString()
+        }
+
+        is ChatConfigOption.Unknown -> {
             when (val value = currentValue) {
                 is ChatConfigValue.StringValue -> value.value
                 is ChatConfigValue.BoolValue -> value.value.toString()
                 is ChatConfigValue.UnknownValue -> value.debugValue
                 null -> null
             }
+        }
     }
 
 data class ChatCommand(

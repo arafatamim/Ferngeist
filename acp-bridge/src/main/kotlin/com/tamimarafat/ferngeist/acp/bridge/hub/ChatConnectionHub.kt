@@ -258,10 +258,11 @@ class ChatConnectionHub(
      */
     private fun restoreEntries(saved: List<OpenChat>) {
         saved.filter { chat -> retainedServers?.contains(chat.serverId) != false }.forEach { chat ->
-            entries.getOrPut(chatIdFor(chat.serverId, chat.sessionId)) {
-                coldEntry(chat.serverId, chat.sessionId, chat.cwd, chat.lastFocusedMs, openScreens = 0)
-                    .copy(restored = true)
-            }
+            val _ =
+                entries.getOrPut(chatIdFor(chat.serverId, chat.sessionId)) {
+                    coldEntry(chat.serverId, chat.sessionId, chat.cwd, chat.lastFocusedMs, openScreens = 0)
+                        .copy(restored = true)
+                }
         }
         republish()
     }
@@ -640,14 +641,15 @@ class ChatConnectionHub(
         gateway ?: return
         scope.launch(limits.ioDispatcher) {
             // Best-effort: the reaper still collects a session this misses.
-            runCatching {
-                gatewayRepository.closeSession(
-                    gateway.scheme,
-                    gateway.host,
-                    gateway.gatewayCredential,
-                    gateway.resume.sessionId,
-                )
-            }
+            val _ =
+                runCatching {
+                    gatewayRepository.closeSession(
+                        gateway.scheme,
+                        gateway.host,
+                        gateway.gatewayCredential,
+                        gateway.resume.sessionId,
+                    )
+                }
         }
     }
 

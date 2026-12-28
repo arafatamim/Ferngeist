@@ -119,12 +119,19 @@ class AddGatewayViewModel
             val address = "${_scheme.value}://$host"
             val problem =
                 when {
-                    host.isBlank() -> "Gateway host is required"
+                    host.isBlank() -> {
+                        "Gateway host is required"
+                    }
+
                     // A pairing code must not reach into the user's Porthole workspace. Matched anywhere
                     // in the text, since a crafted scheme or "user@host" also leads there.
-                    host != existingGateway?.host && address.contains(LOCAL_GATEWAY_HOST, ignoreCase = true) ->
+                    host != existingGateway?.host && address.contains(LOCAL_GATEWAY_HOST, ignoreCase = true) -> {
                         resources.getString(R.string.serverlist_error_reserved_host)
-                    else -> return host
+                    }
+
+                    else -> {
+                        return host
+                    }
                 }
             showMessage(problem)
             return null

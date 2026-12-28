@@ -42,7 +42,7 @@ internal fun ServerListUiState.withLaunchFailure(outcome: AgentLaunchOutcome.Fai
 /** Applies an agent event a launch raised on its own: the agent's identity, or a failure. */
 internal fun ServerListUiState.withLaunchEvent(event: AgentLaunchEvent): ServerListUiState =
     when (event) {
-        is AgentLaunchEvent.Initialized ->
+        is AgentLaunchEvent.Initialized -> {
             copy(
                 connectedServerState =
                     connectedServerState?.copy(
@@ -50,8 +50,11 @@ internal fun ServerListUiState.withLaunchEvent(event: AgentLaunchEvent): ServerL
                         isInitializing = false,
                     ),
             )
+        }
 
-        is AgentLaunchEvent.Failed -> withLaunchError(event.message)
+        is AgentLaunchEvent.Failed -> {
+            withLaunchError(event.message)
+        }
     }
 
 /** A failure during an auth attempt lands on the auth prompt; any other lands as the connection error. */

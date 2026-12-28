@@ -2,7 +2,6 @@ package com.tamimarafat.ferngeist.feature.chat
 
 import android.content.Context
 import com.tamimarafat.ferngeist.core.git.localizeGitError
-import com.tamimarafat.ferngeist.feature.chat.R
 
 private const val GATEWAY_UNPAIRED_PREFIX = "Gateway is not paired for "
 private const val RECONNECT_PREFIX = "Failed to reconnect to "
@@ -23,11 +22,12 @@ internal fun localizeChatError(
     message: String,
 ): String =
     when {
-        message.startsWith(GATEWAY_UNPAIRED_PREFIX) ->
+        message.startsWith(GATEWAY_UNPAIRED_PREFIX) -> {
             context.getString(
                 R.string.chat_session_error_gateway_unpaired,
                 message.removePrefix(GATEWAY_UNPAIRED_PREFIX).removeSuffix("."),
             )
+        }
 
         message.startsWith(RECONNECT_PREFIX) && RECONNECT_SEPARATOR in message -> {
             val (server, cause) =
@@ -35,7 +35,9 @@ internal fun localizeChatError(
             context.getString(R.string.chat_session_error_reconnect, server, cause)
         }
 
-        else -> chatErrorResources[message]?.let(context::getString) ?: localizeGitError(context, message)
+        else -> {
+            chatErrorResources[message]?.let(context::getString) ?: localizeGitError(context, message)
+        }
     }
 
 private val chatErrorResources: Map<String, Int> =
