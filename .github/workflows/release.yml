@@ -217,6 +217,14 @@ jobs:
           SUPPLY_JSON_KEY_FILE: ${{ runner.temp }}/play-service-account.json
         run: bundle exec fastlane deploy track:beta aab:"$(ls "$RUNNER_TEMP"/Ferngeist-*.aab)"
 
+      # Play does not offer open testing builds to accounts opted in to internal testing, so
+      # internal testers need the preview on their own track. If only this step fails, run the lane
+      # by hand: re-running the job would upload an already used versionCode.
+      - name: Promote to Play internal testing
+        env:
+          SUPPLY_JSON_KEY_FILE: ${{ runner.temp }}/play-service-account.json
+        run: bundle exec fastlane promote from:beta to:internal
+
       - name: Remove credentials
         if: always()
         run: rm -f "$RUNNER_TEMP/play-service-account.json"
