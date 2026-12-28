@@ -1,0 +1,8 @@
+Second preview of 1.9.0. Please tell us what breaks!
+
+• New agent protocol library and other updates. Please check connecting, reopening chats, changing mode or model, and permission prompts
+• Charts, suggested replies and code review checklists
+• Beta: run the gateway on this phone with Porthole (arm64 only)
+• Fixed running tools shown as failed when the connection drops
+
+The chart, reply and findings formats may still change.
