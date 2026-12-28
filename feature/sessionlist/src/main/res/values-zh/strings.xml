@@ -38,6 +38,7 @@
     <string name="sessionlist_scope_projects">项目</string>
     <string name="sessionlist_scope_all_projects">所有项目</string>
     <string name="sessionlist_scope_other_project">其他项目…</string>
+    <string name="sessionlist_quick_chat_folder">电脑上的完整文件夹路径</string>
     <string name="sessionlist_scope_all">所有聊天</string>
     <string name="sessionlist_scope_main">主检出</string>
     <string name="sessionlist_scope_new_worktree">新建 worktree…</string>

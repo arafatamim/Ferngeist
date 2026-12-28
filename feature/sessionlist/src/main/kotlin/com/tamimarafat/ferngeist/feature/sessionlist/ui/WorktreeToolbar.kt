@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -209,7 +210,12 @@ private fun NewChatButton(
     }
 }
 
-/** Project and worktree filters; keep the selected project alongside the most recent ones. */
+/**
+ * Project and worktree filters; keep the selected project alongside the most recent ones.
+ *
+ * With [onStartChat] it picks where a new chat starts instead: a project is then required, so
+ * "All projects" is not offered, and the create button stays pinned below the scrolling rows.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun AgentFiltersSheet(
@@ -220,13 +226,24 @@ internal fun AgentFiltersSheet(
     options: List<ScopeOption>,
     onDismiss: () -> Unit,
     onSelectProject: (String) -> Unit,
-    onOtherProject: (() -> Unit)?,
+    onOtherProject: () -> Unit,
     onSelectScope: (WorktreeScope) -> Unit,
     onNewWorktree: () -> Unit,
     onRemoveWorktree: (String) -> Unit,
     onStartChat: (() -> Unit)? = null,
 ) {
-    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
+    val choosingChatLocation = onStartChat != null
+    val sheetState =
+        rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            // Half open, the pinned create button would sit below the screen's edge.
+            enabledValues =
+                if (choosingChatLocation) {
+                    setOf(SheetValue.Hidden, SheetValue.Expanded)
+                } else {
+                    SheetValue.entries.toSet()
+                },
+        )
     val coroutineScope = rememberCoroutineScope()
     // Slide the sheet away first; the action then runs on a settled screen.
     val thenClose: (() -> Unit) -> Unit = { action ->
@@ -237,12 +254,8 @@ internal fun AgentFiltersSheet(
     }
     // The picked project stays listed even when it has fallen out of the recent ones.
     val listed =
-        if (onOtherProject == null) {
-            projects
-        } else {
-            (projects.take(MAX_RECENT_PROJECTS) + listOfNotNull(repo?.takeIf { it.isNotBlank() }))
-                .distinctBy(::cwdKey)
-        }
+        (projects.take(MAX_RECENT_PROJECTS) + listOfNotNull(repo?.takeIf { it.isNotBlank() }))
+            .distinctBy(::cwdKey)
     // Names alone, unless two projects share one; then the path tells them apart.
     val sharedNames =
         listed
@@ -254,6 +267,7 @@ internal fun AgentFiltersSheet(
         Column(
             modifier =
                 Modifier
+                    .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 16.dp),
@@ -265,9 +279,10 @@ internal fun AgentFiltersSheet(
                 modifier = Modifier.padding(start = 8.dp, bottom = 12.dp),
             )
             Text(stringResource(R.string.sessionlist_scope_projects), style = MaterialTheme.typography.titleSmall)
-            val offset = if (onOtherProject == null) 0 else 1
+            val showAllProjects = !choosingChatLocation
+            val offset = if (showAllProjects) 1 else 0
             val count = listed.size + offset
-            if (onOtherProject != null) {
+            if (showAllProjects) {
                 ScopeRow(
                     selected = repo.isNullOrBlank(),
                     label = stringResource(R.string.sessionlist_scope_all_projects),
@@ -287,63 +302,41 @@ internal fun AgentFiltersSheet(
                     onClick = { onSelectProject(path) },
                 )
             }
-            onOtherProject?.let { other ->
-                Spacer(Modifier.height(12.dp))
-                SegmentedListItem(
-                    onClick = { thenClose(other) },
-                    shapes = ListItemDefaults.segmentedShapes(0, 1),
-                    modifier = Modifier.handCursor(),
-                    leadingContent = { Icon(Icons.Outlined.Edit, contentDescription = null) },
-                ) {
-                    Text(stringResource(R.string.sessionlist_scope_other_project))
-                }
+            Spacer(Modifier.height(12.dp))
+            SegmentedListItem(
+                onClick = { thenClose(onOtherProject) },
+                shapes = ListItemDefaults.segmentedShapes(0, 1),
+                modifier = Modifier.handCursor(),
+                leadingContent = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+            ) {
+                Text(stringResource(R.string.sessionlist_scope_other_project))
             }
-            SheetWorktreeAndStart(
-                worktreesEnabled,
-                scope,
-                options,
-                onSelectScope,
-                onNewWorktree,
-                onRemoveWorktree,
-                onStartChat,
-                thenClose,
-            )
+            if (worktreesEnabled) {
+                Spacer(Modifier.height(16.dp))
+                Text(stringResource(R.string.sessionlist_filter_worktree), style = MaterialTheme.typography.titleSmall)
+                WorktreeRows(
+                    scope = scope,
+                    options = options,
+                    onSelectScope = onSelectScope,
+                    onNewWorktree = { thenClose(onNewWorktree) },
+                    onRemoveWorktree = { id -> thenClose { onRemoveWorktree(id) } },
+                )
+            }
+        }
+        if (onStartChat != null) {
+            Button(
+                onClick = { thenClose(onStartChat) },
+                enabled = !repo.isNullOrBlank(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).handCursor(),
+            ) {
+                Text(stringResource(R.string.sessionlist_empty_action))
+            }
         }
     }
 }
 
 private fun sheetTitle(onStartChat: (() -> Unit)?): Int =
     if (onStartChat == null) R.string.sessionlist_filters else R.string.sessionlist_new_session_desc
-
-@Composable
-private fun ColumnScope.SheetWorktreeAndStart(
-    worktreesEnabled: Boolean,
-    scope: WorktreeScope,
-    options: List<ScopeOption>,
-    onSelectScope: (WorktreeScope) -> Unit,
-    onNewWorktree: () -> Unit,
-    onRemoveWorktree: (String) -> Unit,
-    onStartChat: (() -> Unit)?,
-    thenClose: (() -> Unit) -> Unit,
-) {
-    if (worktreesEnabled) {
-        Spacer(Modifier.height(16.dp))
-        Text(stringResource(R.string.sessionlist_filter_worktree), style = MaterialTheme.typography.titleSmall)
-        WorktreeRows(
-            scope = scope,
-            options = options,
-            onSelectScope = onSelectScope,
-            onNewWorktree = { thenClose(onNewWorktree) },
-            onRemoveWorktree = { id -> thenClose { onRemoveWorktree(id) } },
-        )
-    }
-    if (onStartChat != null) {
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = { thenClose(onStartChat) }) {
-            Text(stringResource(R.string.sessionlist_empty_action))
-        }
-    }
-}
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

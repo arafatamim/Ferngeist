@@ -38,6 +38,7 @@
     <string name="sessionlist_scope_projects">প্রকল্প</string>
     <string name="sessionlist_scope_all_projects">সব প্রকল্প</string>
     <string name="sessionlist_scope_other_project">অন্য প্রকল্প…</string>
+    <string name="sessionlist_quick_chat_folder">কম্পিউটারে ফোল্ডারের সম্পূর্ণ পাথ</string>
     <string name="sessionlist_scope_all">সব চ্যাট</string>
     <string name="sessionlist_scope_main">মূল চেকআউট</string>
     <string name="sessionlist_scope_new_worktree">নতুন worktree…</string>

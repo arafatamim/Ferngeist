@@ -41,6 +41,7 @@
     <string name="sessionlist_scope_projects">Проекты</string>
     <string name="sessionlist_scope_all_projects">Все проекты</string>
     <string name="sessionlist_scope_other_project">Другой проект…</string>
+    <string name="sessionlist_quick_chat_folder">Полный путь к папке на компьютере</string>
     <string name="sessionlist_scope_all">Все чаты</string>
     <string name="sessionlist_scope_main">Основная копия</string>
     <string name="sessionlist_scope_new_worktree">Новый worktree…</string>

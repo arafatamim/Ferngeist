@@ -6,6 +6,7 @@
 - *(home)* Animate the Projects section and its pinned title as projects appear or disappear.
 - *(home)* Label the quick-chat action “New quick chat” with a chat icon.
 - *(home)* Show the six most recently updated projects in quick chat.
+- *(home)* Start a quick chat in a new project folder with “Other project…”.
 - *(chat)* Give the composer a rounder expanded panel and a capsule-shaped collapsed bar.
 - *(chat)* Tap a suggested reply to send it, or long-press it to edit it first. Only the latest turn offers them, below its status line.
 - *(sessions)* Use grouped expressive action menus with icons and a separate delete action on chat cards.
@@ -17,6 +18,7 @@
 - *(gateway)* Show bundled agent logos when the gateway provides no registry logo.
 - *(chat)* Prompts sent while the agent is working now wait for the turn to end. Swipe one up to steer it into the running turn, or to stop the turn and send it when the agent can't be steered.
 - *(gateway)* Beta: run the gateway and its agents on this phone through Porthole, set up from Add gateway without a pairing code. Stop it, or start it again, from its agents screen.
+- *(sessions)* Start a new session straight away when a project is already picked. Without one, the new-session sheet keeps its create button in view.
 ### Fixes
 
 - *(chat)* Fade queued prompts out as they are swiped away or sent, instead of cutting them off.

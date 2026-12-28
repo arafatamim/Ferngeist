@@ -71,19 +71,24 @@ internal fun SheetTitle(text: String) {
     )
 }
 
-/** One segmented group of [agents]; an agent its gateway cannot launch stays listed, disabled. */
+/**
+ * One segmented group of [agents]; an agent its gateway cannot launch stays listed, disabled.
+ * [showGateway] names each agent's computer, for when they are not all on the same one.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun AgentRows(
     agents: List<LaunchableTarget.GatewayAgent>,
     firstLastUsed: Boolean,
     statuses: Map<String, GatewayProjectLine.Agent>,
+    enabled: Boolean = true,
+    showGateway: Boolean = false,
     onPick: (LaunchableTarget.GatewayAgent) -> Unit,
 ) {
     agents.forEachIndexed { index, agent ->
         SegmentedListItem(
             onClick = { onPick(agent) },
-            enabled = statuses[agent.id]?.launchAvailable != false,
+            enabled = enabled && statuses[agent.id]?.launchAvailable != false,
             shapes = ListItemDefaults.segmentedShapes(index, agents.size),
             modifier = Modifier.handCursor(),
             leadingContent = { AgentMark(agent, size = 32.dp, active = false) },
@@ -113,7 +118,10 @@ internal fun AgentRows(
                             }
                         }
                     }
-                reason?.let { Text(it) }
+                val gateway = agent.gatewaySource.name.takeIf { showGateway }
+                listOfNotNull(gateway, reason)
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { Text(it.joinToString(" · ")) }
             },
         ) {
             Text(agent.name, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -617,8 +617,11 @@ class SessionListViewModel
                 refreshSessions(isUserInitiated = true)
                 if (pendingCreateAfterCwd) {
                     pendingCreateAfterCwd = false
-                    // In scope, so a picked worktree gets the chat rather than its repo.
-                    createSessionInScope()
+                    // In scope, so a picked worktree gets the chat rather than its repo. From [cwd], not
+                    // the settings flow, which may not have caught up with the write above yet.
+                    if (normalized.isNotBlank()) {
+                        createSession(scopeCwd(normalized, effectiveScope(scopeSelection.value, normalized)))
+                    }
                 }
             }
         }

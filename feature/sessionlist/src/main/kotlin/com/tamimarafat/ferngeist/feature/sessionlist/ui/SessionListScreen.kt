@@ -197,15 +197,7 @@ fun SessionListScreen(
         onRemoveWorktree = viewModel::requestRemoveWorktree,
         onCloseSession = viewModel::closeSession,
         onDeleteSession = viewModel::deleteSession,
-        createSession = {
-            if (currentCwd.isNullOrBlank()) {
-                state.project.cwdDialogValue.value = currentCwd.orEmpty()
-                viewModel.setPendingCreateAfterCwd()
-                state.project.showCwdDialog.value = true
-            } else {
-                viewModel.createSessionInScope()
-            }
-        },
+        createSession = viewModel::createSessionInScope,
         createWorktreeSession = {
             viewModel.clearWorktreeError()
             state.worktree.showWorktreeSheet.value = true
@@ -287,6 +279,15 @@ private fun SessionListScaffold(
         } else {
             Modifier
         }
+    // A picked project already says where the chat goes; only without one is there a question to ask.
+    val startNewChat = {
+        if (currentCwd.isNullOrBlank()) {
+            choosingChatLocation = true
+            showFilters = true
+        } else {
+            createSession()
+        }
+    }
 
     Box(
         modifier =
@@ -334,10 +335,7 @@ private fun SessionListScaffold(
                     worktreesEnabled = state.repoScope.scopeEnabled,
                     scope = scope,
                     options = state.repoScope.scopeOptions,
-                    onNewChat = {
-                        choosingChatLocation = true
-                        showFilters = true
-                    },
+                    onNewChat = startNewChat,
                     filterButton = {
                         FiltersButton(
                             expanded = state.repoScope.toolbarExpanded.value,
@@ -359,10 +357,7 @@ private fun SessionListScaffold(
                 onRemoveWorktree = onRemoveWorktree,
                 onCloseSession = onCloseSession,
                 onDeleteSession = onDeleteSession,
-                createSession = {
-                    choosingChatLocation = true
-                    showFilters = true
-                },
+                createSession = startNewChat,
                 onChatOpen = onChatOpen,
                 sharedTransitionScope = sharedTransitionScope,
                 animatedContentScope = animatedContentScope,

@@ -39,6 +39,7 @@
     <string name="sessionlist_scope_projects">Proyectos</string>
     <string name="sessionlist_scope_all_projects">Todos los proyectos</string>
     <string name="sessionlist_scope_other_project">Otro proyecto…</string>
+    <string name="sessionlist_quick_chat_folder">Ruta completa de la carpeta en el equipo</string>
     <string name="sessionlist_scope_all">Todos los chats</string>
     <string name="sessionlist_scope_main">Copia principal</string>
     <string name="sessionlist_scope_new_worktree">Nuevo worktree…</string>
