@@ -275,7 +275,8 @@
     <string name="embedded_blob_unavailable">সংযুক্তি পাওয়া যাচ্ছে না।</string>
     <string name="embedded_blob_too_large">সংযুক্তিটি ১০০ MB ক্যাশ সীমা ছাড়িয়েছে।</string>
     <string name="chart_canvas_description">চার্ট: %1$s</string>
-    <string name="suggested_reply_description">আপনার বার্তায় %1$s যোগ করুন</string>
+    <string name="suggested_reply_description">%1$s পাঠান</string>
+    <string name="suggested_reply_draft">আপনার বার্তায় যোগ করুন</string>
     <plurals name="findings_count">
         <item quantity="one">%1$dটি সমস্যা</item>
         <item quantity="other">%1$dটি সমস্যা</item>

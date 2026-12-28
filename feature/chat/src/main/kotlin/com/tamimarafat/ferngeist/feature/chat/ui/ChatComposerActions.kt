@@ -16,13 +16,19 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
+internal data class SendHandlers(
+    val sendMessage: () -> Unit,
+    val sendCommand: (String) -> Unit,
+    val sendReply: (String) -> Unit,
+)
+
 internal fun CoroutineScope.rememberSendHandlers(
     viewModel: ChatViewModel,
     state: ChatState,
     mutations: ChatScreenMutations,
     focusManager: FocusManager,
     scrollHandle: ChatScrollHandle,
-): Pair<() -> Unit, (String) -> Unit> {
+): SendHandlers {
     // --- Send message (composer) ---
     val sendMessage: () -> Unit = {
         val hasContent =
@@ -56,9 +62,14 @@ internal fun CoroutineScope.rememberSendHandlers(
         }
     }
 
-    // --- Slash-command send (commands sheet) ---
-    val sendCommand = sendCommandHandler(viewModel, state, mutations, scrollHandle)
-    return sendMessage to sendCommand
+    // --- Text sent on its own (commands sheet, suggested reply): the composer keeps what it holds ---
+    val sendText: (String) -> Unit = { text ->
+        confirmOrSend(viewModel, mutations) {
+            viewModel.dispatch(ChatIntent.SendMessage(text))
+            scrollHandle.onSendMessage()
+        }
+    }
+    return SendHandlers(sendMessage, sendCommandHandler(state, mutations, sendText), sendText)
 }
 
 private fun CoroutineScope.recordSentSlashCommand(
@@ -72,11 +83,10 @@ private fun CoroutineScope.recordSentSlashCommand(
     launch { recents.addSelection(commandRecentsKey(state.serverId), command.name) }
 }
 
-private fun CoroutineScope.sendCommandHandler(
-    viewModel: ChatViewModel,
+private fun sendCommandHandler(
     state: ChatState,
     mutations: ChatScreenMutations,
-    scrollHandle: ChatScrollHandle,
+    sendText: (String) -> Unit,
 ): (String) -> Unit =
     { command ->
         if (state.isSessionReady) {
@@ -92,10 +102,7 @@ private fun CoroutineScope.sendCommandHandler(
                 mutations.openComposer()
                 mutations.composerFocusTrigger.value++
             } else {
-                confirmOrSend(viewModel, mutations) {
-                    viewModel.dispatch(ChatIntent.SendMessage(slashCommand))
-                    scrollHandle.onSendMessage()
-                }
+                sendText(slashCommand)
             }
         }
     }

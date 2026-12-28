@@ -10,6 +10,7 @@ import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.SavedStateHandle
 import com.tamimarafat.ferngeist.core.model.ChatCommand
+import com.tamimarafat.ferngeist.core.model.content
 import com.tamimarafat.ferngeist.feature.chat.ChatState
 import com.tamimarafat.ferngeist.feature.chat.ChatViewModelTestBase
 import com.tamimarafat.ferngeist.feature.chat.FakeRecentSelectionStore
@@ -132,6 +133,36 @@ class GuardedSendTest : ChatViewModelTestBase() {
 
             assertEquals("", mutations.messageText.text.toString())
             assertFalse(mutations.composerMode.value.isExpanded)
+        }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun suggestedReply_goesOutOnItsOwnAndLeavesTheDraft() =
+        runTest {
+            val viewModel =
+                createViewModel(
+                    savedStateHandle =
+                        SavedStateHandle(
+                            mapOf(
+                                "serverId" to "suggested-reply",
+                                "sessionId" to "chat",
+                                "updatedAt" to System.currentTimeMillis(),
+                            ),
+                        ),
+                )
+            val mutations = mutations()
+            val handlers =
+                rememberSendHandlers(viewModel, ChatState(), mutations, focusManager, ChatScrollHandle(LazyListState()))
+
+            handlers.sendReply("Run the tests")
+            runCurrent()
+            checkNotNull(mutations.pendingSend.value).invoke()
+            runCurrent()
+
+            val queued = viewModel.state.value.pendingMessages
+            assertEquals(listOf("Run the tests"), queued.map { it.content })
+            assertEquals("Keep my draft", mutations.messageText.text.toString())
+            assertTrue(mutations.composerMode.value.isExpanded)
         }
 
     @Test

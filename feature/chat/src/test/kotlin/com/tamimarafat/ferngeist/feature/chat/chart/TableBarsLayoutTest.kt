@@ -105,7 +105,7 @@ class TableBarsLayoutTest {
         transcript: Boolean = true,
     ): List<Int> {
         val blocks = IncrementalMarkdown().apply { update(markdown) }.document.blocks
-        val fences = fencePlacement(blocks, growing = streaming, endsReply = true).takeIf { transcript }
+        val fences = fencePlacement(blocks, growing = streaming).takeIf { transcript }
         content.value = { MarkdownBlocks(blocks = blocks, host = HOST.copy(fences = fences)) }
         if (!shown) {
             shown = true

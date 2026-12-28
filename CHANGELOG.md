@@ -7,6 +7,7 @@
 - *(home)* Label the quick-chat action “New quick chat” with a chat icon.
 - *(home)* Show the six most recently updated projects in quick chat.
 - *(chat)* Give the composer a rounder expanded panel and a capsule-shaped collapsed bar.
+- *(chat)* Tap a suggested reply to send it, or long-press it to edit it first. Only the latest turn offers them, below its status line.
 - *(sessions)* Use grouped expressive action menus with icons and a separate delete action on chat cards.
 - *(sessions)* Combine project, agent, and worktree filters in sheets so floating toolbars fit narrow screens.
 - *(theme)* Use the complete wallpaper-derived dynamic color scheme where available, with a fern palette as fallback.

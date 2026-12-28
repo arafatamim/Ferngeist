@@ -299,7 +299,8 @@
     <string name="embedded_blob_unavailable">Adjunto no disponible.</string>
     <string name="embedded_blob_too_large">El adjunto supera el límite de caché de 100 MB.</string>
     <string name="chart_canvas_description">Gráfico: %1$s</string>
-    <string name="suggested_reply_description">Añadir %1$s a tu mensaje</string>
+    <string name="suggested_reply_description">Enviar %1$s</string>
+    <string name="suggested_reply_draft">Añadir a tu mensaje</string>
     <plurals name="findings_count">
         <item quantity="one">%1$d problema</item>
         <item quantity="other">%1$d problemas</item>

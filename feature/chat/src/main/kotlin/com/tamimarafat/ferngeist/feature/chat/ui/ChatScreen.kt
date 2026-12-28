@@ -272,6 +272,7 @@ internal data class ChatScreenActions(
     val attachUris: (List<Uri>) -> Unit,
     val sendMessage: () -> Unit,
     val sendCommand: (String) -> Unit,
+    val sendReply: (String) -> Unit,
 )
 
 internal class ChatScreenState(
@@ -369,8 +370,9 @@ private fun rememberChatScreenState(
             ChatScreenActions(
                 attachmentPickers = attachmentPickers,
                 attachUris = { val _ = attachUris(it) },
-                sendMessage = sendHandlers.first,
-                sendCommand = sendHandlers.second,
+                sendMessage = sendHandlers.sendMessage,
+                sendCommand = sendHandlers.sendCommand,
+                sendReply = sendHandlers.sendReply,
             ),
     )
 }

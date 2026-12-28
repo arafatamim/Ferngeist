@@ -2,6 +2,7 @@ package com.tamimarafat.ferngeist.feature.chat.genui.replies
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -13,18 +14,17 @@ import com.agentclientprotocol.model.ToolKind
 import com.tamimarafat.ferngeist.core.model.AssistantSegment
 import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.ToolCallDisplay
+import com.tamimarafat.ferngeist.core.model.TurnTiming
 import com.tamimarafat.ferngeist.core.model.text
 import com.tamimarafat.ferngeist.feature.chat.MarkdownRenderedDocument
-import com.tamimarafat.ferngeist.feature.chat.genui.fencePlacement
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownBlocksLazy
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
-import com.tamimarafat.ferngeist.feature.chat.markdown.ProvideMarkdownTheme
 import com.tamimarafat.ferngeist.feature.chat.markdown.documentMarkdownTypography
 import com.tamimarafat.ferngeist.feature.chat.ui.MessageBubble
-import com.tamimarafat.ferngeist.feature.chat.ui.RenderedMarkdown
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentMap
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,31 +33,39 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Chips are for the end of a response. A fence followed by more text offers nothing: the option to
- * press would otherwise sit mid-answer while the reply keeps going. The same holds across a turn's
- * segments and replies — only the turn's final message can end with chips — and nothing draws while
- * that message still grows.
+ * Chips are for the end of the latest response, under its status line. A fence followed by more text
+ * offers nothing: the option to press would otherwise sit mid-answer while the reply keeps going. The
+ * same holds across a turn's segments and replies — only the turn's final message can end with chips —
+ * and nothing draws while that message still grows, or once a later turn follows.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w360dp-h800dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ReplyPlacementTest {
     private val host =
-        MarkdownHost(artifacts = null, images = null, audio = null, quote = null, reply = {}, chips = null)
+        MarkdownHost(
+            artifacts = null,
+            images = null,
+            audio = null,
+            quote = null,
+            reply = {},
+            chips = null,
+            send = {},
+        )
 
     @get:Rule
     val compose = createComposeRule()
 
     @Test
     fun textAfterTheFence_drawsNothing() {
-        render(TRAILING_TEXT_REPLY)
+        showMessage(messageOf(textSegment("reply", TRAILING_TEXT_REPLY)))
 
         compose.onAllNodesWithText("Show the diff").assertCountEquals(0)
     }
 
     @Test
     fun streamingMessage_drawsNothingEvenWithAFinalFence() {
-        render(FINAL_REPLY, streaming = true)
+        showMessage(messageOf(textSegment("reply", FINAL_REPLY)).copy(isStreaming = true))
 
         compose.onAllNodesWithText("Show the diff").assertCountEquals(0)
     }
@@ -71,7 +79,6 @@ class ReplyPlacementTest {
                 textSegment("reply", FINAL_REPLY),
                 toolSegment("call-2"),
             ),
-            turnCloses = true,
         )
 
         compose.onAllNodesWithText("Show the diff").assertCountEquals(0)
@@ -85,10 +92,27 @@ class ReplyPlacementTest {
                 toolSegment("call-1"),
                 textSegment("reply", FINAL_REPLY),
             ),
-            turnCloses = true,
         )
 
         compose.onNodeWithText("Show the diff").assertExists()
+    }
+
+    @Test
+    fun chips_sitBelowTheTurnStatusLine() {
+        val turn = TurnTiming(startedAt = 0L, finishedAt = 5_000L, cancelled = true)
+        showMessage(messageOf(textSegment("reply", FINAL_REPLY)).copy(turn = turn))
+
+        val status = compose.onNodeWithText("Interrupted", substring = true).getBoundsInRoot()
+        val chip = compose.onNodeWithText("Show the diff").getBoundsInRoot()
+
+        assertTrue(chip.top >= status.bottom)
+    }
+
+    @Test
+    fun fenceOfAnEarlierTurn_drawsNothing() {
+        showMessage(messageOf(textSegment("reply", FINAL_REPLY)), latestTurn = false)
+
+        compose.onAllNodesWithText("Show the diff").assertCountEquals(0)
     }
 
     @Test
@@ -100,7 +124,7 @@ class ReplyPlacementTest {
 
     @Test
     fun withoutAComposer_drawsNothing() {
-        render(FINAL_REPLY, host = host.copy(reply = null))
+        showMessage(messageOf(textSegment("reply", FINAL_REPLY)), host = host.copy(reply = null))
 
         compose.onAllNodesWithText("Show the diff").assertCountEquals(0)
     }
@@ -116,30 +140,11 @@ class ReplyPlacementTest {
         compose.onNodeWithText("- Show the diff", substring = true).assertExists()
     }
 
-    private fun render(
-        text: String,
-        streaming: Boolean = false,
-        host: MarkdownHost = this.host,
-    ) {
-        val document = documentOf(text)
-        val fences = fencePlacement(document.blocks, growing = streaming, endsReply = true)
-        compose.setContent {
-            MaterialTheme {
-                ProvideMarkdownTheme(documentMarkdownTypography()) {
-                    RenderedMarkdown(
-                        text = text,
-                        document = document,
-                        host = host.copy(fences = fences),
-                        reveal = null,
-                    )
-                }
-            }
-        }
-    }
-
     private fun showMessage(
         message: ChatMessage,
-        turnCloses: Boolean,
+        turnCloses: Boolean = true,
+        latestTurn: Boolean = true,
+        host: MarkdownHost = this.host,
     ) {
         val documents = documentsOf(message)
         compose.setContent {
@@ -153,6 +158,7 @@ class ReplyPlacementTest {
                     onToolCallClick = {},
                     host = host,
                     rails = null,
+                    latestTurn = latestTurn,
                 )
             }
         }

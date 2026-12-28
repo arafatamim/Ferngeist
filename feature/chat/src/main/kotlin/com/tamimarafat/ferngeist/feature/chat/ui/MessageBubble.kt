@@ -2,6 +2,7 @@ package com.tamimarafat.ferngeist.feature.chat.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
@@ -84,7 +85,9 @@ import com.tamimarafat.ferngeist.feature.chat.artifact.ui.LocalAttachmentSurface
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.LocalTurnPaths
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ResourceLinkCards
 import com.tamimarafat.ferngeist.feature.chat.displayBlocks
+import com.tamimarafat.ferngeist.feature.chat.genui.closingReplies
 import com.tamimarafat.ferngeist.feature.chat.genui.fencePlacement
+import com.tamimarafat.ferngeist.feature.chat.genui.replies.ReplyChips
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownBlocks
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.markdown.RunReveal
@@ -110,10 +113,11 @@ internal fun MessageBubble(
     turnSegments: List<AssistantSegment>?,
     onThoughtClick: (String) -> Unit,
     onToolCallClick: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    onRetryMessage: ((String) -> Unit)? = null,
     host: MarkdownHost,
     rails: ActiveRails?,
+    modifier: Modifier = Modifier,
+    onRetryMessage: ((String) -> Unit)? = null,
+    latestTurn: Boolean = false,
 ) {
     val isUser = message.role == ChatMessage.Role.USER
     val reveals =
@@ -158,6 +162,7 @@ internal fun MessageBubble(
             onRetryMessage = onRetryMessage,
             onImageClick = { fullscreenImage = it },
             host = host,
+            latestTurn = latestTurn,
         )
     }
 
@@ -181,6 +186,7 @@ private fun BubbleContent(
     onRetryMessage: ((String) -> Unit)?,
     onImageClick: (ChatImageData) -> Unit,
     host: MarkdownHost,
+    latestTurn: Boolean,
 ) {
     Box(
         modifier = Modifier.fillMaxWidth(),
@@ -206,6 +212,7 @@ private fun BubbleContent(
                 onToolCallClick = onToolCallClick,
                 onImageClick = onImageClick,
                 host = host,
+                latestTurn = latestTurn,
                 // Height springs to each new line instead of jumping by a line at a time. Only on a
                 // live bubble: on history it would animate unrelated size changes (rotation).
                 modifier =
@@ -562,6 +569,7 @@ private fun AssistantMessageContent(
     onToolCallClick: (String) -> Unit,
     onImageClick: (ChatImageData) -> Unit,
     host: MarkdownHost,
+    latestTurn: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
@@ -592,10 +600,6 @@ private fun AssistantMessageContent(
                             markdownDocuments = markdownDocuments,
                             isStreaming = message.isStreaming,
                             isTail = block === blocks.last(),
-                            // Only the closing reply can end the response: TurnReplies hands the
-                            // turn's segments to that reply alone, so an earlier one is followed
-                            // by more replies.
-                            endsReply = turnSegments != null && block === blocks.last(),
                             reveals = reveals,
                             host = proseHost,
                         ) { gateOpen = it }
@@ -615,6 +619,8 @@ private fun AssistantMessageContent(
                 }
             }
 
+            val closingProse =
+                (blocks.lastOrNull() as? SegmentBlock.Run)?.takeIf { it.kind == AssistantSegment.Kind.MESSAGE }
             TurnFooter(
                 message = message,
                 reveals = reveals,
@@ -622,6 +628,10 @@ private fun AssistantMessageContent(
                 turnSegments = turnSegments,
                 settled = gateOpen,
                 onToolCallClick = onToolCallClick,
+                replies = closingProse?.let { markdownDocuments[it.key]?.blocks?.closingReplies() },
+                onSend = host.send,
+                onDraft = host.reply,
+                latestTurn = latestTurn,
             )
         }
     }
@@ -729,7 +739,6 @@ private inline fun ColumnScope.AssistantProseBlock(
     markdownDocuments: ImmutableMap<String, MarkdownRenderedDocument>,
     isStreaming: Boolean,
     isTail: Boolean,
-    endsReply: Boolean,
     reveals: BubbleReveals,
     host: MarkdownHost,
     onSettle: (Boolean) -> Unit,
@@ -747,8 +756,8 @@ private inline fun ColumnScope.AssistantProseBlock(
         reveal.isOpen = isTail && isStreaming
     }
     // Prose only: reasoning rows render through ToolCallGroup, outside this. It is also the one
-    // place `replies` and `chart` fences draw as more than source.
-    val fences = fencePlacement(document?.blocks.orEmpty(), growing = isStreaming, endsReply = endsReply)
+    // place `chart` and `findings` fences draw as more than source.
+    val fences = fencePlacement(document?.blocks.orEmpty(), growing = isStreaming)
     val proseHost = remember(host, fences) { host.copy(fences = fences) }
     RenderedMarkdown(
         text = block.text,
@@ -761,7 +770,7 @@ private inline fun ColumnScope.AssistantProseBlock(
     onSettle(settled)
 }
 
-/** What closes a turn: the waiting indicator while it is open, its edits once it has ended. */
+/** What closes a turn: the waiting indicator while it is open, its edits and suggested replies once it has ended. */
 @Composable
 private fun ColumnScope.TurnFooter(
     message: ChatMessage,
@@ -770,6 +779,10 @@ private fun ColumnScope.TurnFooter(
     turnSegments: List<AssistantSegment>?,
     settled: Boolean,
     onToolCallClick: (String) -> Unit,
+    replies: String?,
+    onSend: ((String) -> Unit)?,
+    onDraft: ((String) -> Unit)?,
+    latestTurn: Boolean,
 ) {
     if (showStreamingIndicator) {
         val empty = message.segments.isEmpty()
@@ -789,8 +802,9 @@ private fun ColumnScope.TurnFooter(
 
     // The turn's edits, once it has ended and everything above has finished revealing. Null
     // [turnSegments]: a later message continues this turn, and the footer belongs on that one.
+    val ended = !message.isStreaming && settled && turnSegments != null
     AnimatedVisibility(
-        visible = !message.isStreaming && settled && turnSegments != null,
+        visible = ended,
         enter = fadeIn(),
         exit = fadeOut(),
     ) {
@@ -800,6 +814,20 @@ private fun ColumnScope.TurnFooter(
             onToolCallClick = onToolCallClick,
             reveals = reveals,
         )
+    }
+
+    // The user's next words: under the line that closes the agent's turn, and gone once a later
+    // turn follows.
+    if (replies != null && onSend != null && onDraft != null) {
+        AnimatedVisibility(visible = ended && latestTurn) {
+            ReplyChips(
+                replies,
+                // Chips on their way out are still tappable, and must not send a second time.
+                onSend = { if (transition.targetState == EnterExitState.Visible) onSend(it) },
+                onDraft = onDraft,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
     }
 }
 

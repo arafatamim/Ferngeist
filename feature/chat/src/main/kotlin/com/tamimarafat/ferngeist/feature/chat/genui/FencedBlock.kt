@@ -7,7 +7,6 @@ import com.adamglin.compose.markdown.core.model.BlockNode
 import com.tamimarafat.ferngeist.feature.chat.chart.isChartFence
 import com.tamimarafat.ferngeist.feature.chat.genui.findings.FindingsFenceBlock
 import com.tamimarafat.ferngeist.feature.chat.genui.findings.isFindingsFence
-import com.tamimarafat.ferngeist.feature.chat.genui.replies.ReplyChips
 import com.tamimarafat.ferngeist.feature.chat.genui.replies.isRepliesFence
 import com.tamimarafat.ferngeist.feature.chat.markdown.BlockReveal
 import com.tamimarafat.ferngeist.feature.chat.markdown.ChartFenceBlock
@@ -16,7 +15,7 @@ import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownBlockStyles
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.markdown.rememberAtomicRevealAlpha
 
-/** A fence: chips, a chart or findings in the transcript's prose, and its source anywhere else. */
+/** A fence: a chart or findings in the transcript's prose, and its source anywhere else. */
 @Composable
 internal fun FencedBlock(
     block: BlockNode.FencedCodeBlock,
@@ -27,12 +26,7 @@ internal fun FencedBlock(
 ) {
     val fences = host?.fences
     if (fences != null && block.isRepliesFence) {
-        // Anywhere but the end of a finished reply, or without a composer, it draws nothing.
-        val onReply = host.reply.takeIf { block.id == fences.replyFence }
-        if (onReply != null) {
-            val alpha = rememberAtomicRevealAlpha(reveal)
-            ReplyChips(block.literal, onReply, modifier.graphicsLayer { this.alpha = alpha.value })
-        }
+        // Draws nothing here: the turn's footer offers the chips, under its status line.
     } else if (fences != null && block.isChartFence) {
         ChartFenceBlock(block, styles, growing = fences.growing, modifier = modifier, reveal = reveal)
     } else if (fences != null && block.isFindingsFence) {

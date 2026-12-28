@@ -156,7 +156,7 @@ class FindingsListTest {
             registry?.let {
                 CompositionLocalProvider(LocalWorkspaceRoot provides "/work", LocalSaveableStateRegistry provides it) {
                     val blocks = IncrementalMarkdown().apply { update(this@FindingsListTest.markdown) }.document.blocks
-                    val fences = fencePlacement(blocks, growing = growing, endsReply = true)
+                    val fences = fencePlacement(blocks, growing = growing)
                     MaterialTheme { MarkdownBlocks(blocks = blocks, host = host.copy(fences = fences)) }
                 }
             }

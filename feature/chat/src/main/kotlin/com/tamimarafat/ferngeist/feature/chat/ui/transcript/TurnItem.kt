@@ -145,6 +145,7 @@ private fun TurnReplies(
                         onRetryMessage,
                         host = host,
                         rails = rails,
+                        latestTurn = isLast,
                     )
                 }
             }
@@ -172,6 +173,7 @@ private fun TurnBubble(
     host: MarkdownHost,
     rails: ActiveRails?,
     modifier: Modifier = Modifier,
+    latestTurn: Boolean = false,
 ) {
     // Keyed by the same keys the renderer draws from (run keys, not segment ids), so the document
     // looked up here is the one [MessageBubble] will ask for.
@@ -199,5 +201,6 @@ private fun TurnBubble(
         host = host,
         rails = rails,
         modifier = modifier,
+        latestTurn = latestTurn,
     )
 }

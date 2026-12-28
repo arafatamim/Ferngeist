@@ -342,7 +342,8 @@
     <string name="embedded_blob_too_large">Attachment exceeds the 100 MB cache limit.</string>
     <string name="artifact_no_viewer">No app can open this file</string>
     <string name="chart_canvas_description">Chart: %1$s</string>
-    <string name="suggested_reply_description">Add %1$s to your message</string>
+    <string name="suggested_reply_description">Send %1$s</string>
+    <string name="suggested_reply_draft">Add to your message</string>
     <plurals name="findings_count">
         <item quantity="one">%1$d finding</item>
         <item quantity="other">%1$d findings</item>

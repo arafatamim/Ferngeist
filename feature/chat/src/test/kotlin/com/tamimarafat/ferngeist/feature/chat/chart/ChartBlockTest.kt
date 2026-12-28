@@ -157,7 +157,7 @@ class ChartBlockTest {
             registry?.let {
                 CompositionLocalProvider(LocalSaveableStateRegistry provides it) {
                     val blocks = IncrementalMarkdown().apply { update(markdown) }.document.blocks
-                    val fences = fencePlacement(blocks, growing = growing, endsReply = true).takeIf { transcript }
+                    val fences = fencePlacement(blocks, growing = growing).takeIf { transcript }
                     MaterialTheme { MarkdownBlocks(blocks = blocks, host = HOST.copy(fences = fences)) }
                 }
             }

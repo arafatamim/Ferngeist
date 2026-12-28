@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -275,6 +276,8 @@ private fun BoxScope.ChatScreenContentOverlays(
             enabled = hasWorkspace,
             openFile = rememberOpenFile(viewModel, fileCandidates),
         )
+    // A new lambda on every recomposition; the host must not be rebuilt for it.
+    val sendReply by rememberUpdatedState(screenState.actions.sendReply)
     val host =
         remember(artifacts, viewModel, audioPlaybackController, quoteSelection, replyDraft) {
             MarkdownHost(
@@ -284,6 +287,7 @@ private fun BoxScope.ChatScreenContentOverlays(
                 quoteSelection,
                 replyDraft,
                 chips = null,
+                send = { sendReply(it) },
             )
         }
     CompositionLocalProvider(

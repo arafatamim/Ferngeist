@@ -258,7 +258,8 @@
     <string name="embedded_blob_unavailable">附件不可用。</string>
     <string name="embedded_blob_too_large">附件超过 100 MB 缓存上限。</string>
     <string name="chart_canvas_description">图表：%1$s</string>
-    <string name="suggested_reply_description">将 %1$s 添加到消息</string>
+    <string name="suggested_reply_description">发送 %1$s</string>
+    <string name="suggested_reply_draft">添加到消息</string>
     <plurals name="findings_count">
         <item quantity="other">%1$d 个问题</item>
     </plurals>

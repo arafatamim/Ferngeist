@@ -322,7 +322,8 @@
     <string name="embedded_blob_unavailable">Вложение недоступно.</string>
     <string name="embedded_blob_too_large">Вложение превышает лимит кеша в 100 МБ.</string>
     <string name="chart_canvas_description">Диаграмма: %1$s</string>
-    <string name="suggested_reply_description">Добавить %1$s в сообщение</string>
+    <string name="suggested_reply_description">Отправить %1$s</string>
+    <string name="suggested_reply_draft">Добавить в сообщение</string>
     <plurals name="findings_count">
         <item quantity="one">%1$d проблема</item>
         <item quantity="few">%1$d проблемы</item>

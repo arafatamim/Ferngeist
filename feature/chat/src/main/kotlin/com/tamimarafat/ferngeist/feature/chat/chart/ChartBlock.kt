@@ -207,7 +207,7 @@ private const val FENCED_BARS = """
 @Composable
 private fun PreviewReply(markdown: String) {
     val blocks = remember(markdown) { IncrementalMarkdown().apply { update(markdown) }.document.blocks }
-    val fences = fencePlacement(blocks, growing = false, endsReply = true)
+    val fences = fencePlacement(blocks, growing = false)
     val host = MarkdownHost(null, images = null, audio = null, quote = null, reply = null, chips = null, fences)
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
         Surface { MarkdownBlocks(blocks = blocks, host = host, modifier = Modifier.padding(16.dp)) }

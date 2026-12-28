@@ -299,7 +299,8 @@
     <string name="embedded_blob_unavailable">Anexo indisponível.</string>
     <string name="embedded_blob_too_large">O anexo excede o limite de cache de 100 MB.</string>
     <string name="chart_canvas_description">Gráfico: %1$s</string>
-    <string name="suggested_reply_description">Adicionar %1$s à sua mensagem</string>
+    <string name="suggested_reply_description">Enviar %1$s</string>
+    <string name="suggested_reply_draft">Adicionar à sua mensagem</string>
     <plurals name="findings_count">
         <item quantity="one">%1$d problema</item>
         <item quantity="other">%1$d problemas</item>

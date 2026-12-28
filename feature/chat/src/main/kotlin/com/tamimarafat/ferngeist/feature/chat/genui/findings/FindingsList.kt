@@ -357,7 +357,7 @@ I found four problems. The first one can leak a pairing token, so I would fix it
 @Composable
 private fun PreviewReply() {
     val blocks = remember { IncrementalMarkdown().apply { update(PREVIEW_FINDINGS) }.document.blocks }
-    val fences = fencePlacement(blocks, growing = false, endsReply = true)
+    val fences = fencePlacement(blocks, growing = false)
     val files = ArtifactAccess({}, { _, _ -> }, { emptyList() }, { _, _ -> error("no thumbnails") }, { _, _ -> })
     val host = MarkdownHost(files, images = null, audio = null, quote = null, reply = {}, chips = null, fences)
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
