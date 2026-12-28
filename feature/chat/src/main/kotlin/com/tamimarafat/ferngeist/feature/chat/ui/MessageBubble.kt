@@ -13,11 +13,13 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
@@ -27,15 +29,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
@@ -46,10 +45,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -66,7 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
@@ -327,68 +324,6 @@ private const val SENDING_PULSE_MIN_ALPHA = 0.55f
 /** One breath every 1.6s: slow enough to stay calm in a strip of held prompts. */
 private const val SENDING_PULSE_HALF_PERIOD_MILLIS = 800
 
-/**
- * Prompts the agent has not taken yet, pinned above the composer in send order. Each leaves
- * when its echo lands in the transcript. Swiping one sideways drops it; swiping one up
- * force-sends it. Neither works mid-send.
- */
-@Composable
-internal fun PendingPromptQueue(
-    messages: List<ChatMessage>,
-    onRetryMessage: (String) -> Unit,
-    onForceSendMessage: (String) -> Unit,
-    onRemoveMessage: (String) -> Unit,
-    onRestingHeight: (Int) -> Unit,
-    audioPlaybackController: AudioPlaybackController?,
-    quoteSelection: ((String) -> Unit)?,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier =
-            modifier
-                .widthIn(max = 720.dp)
-                .fillMaxWidth()
-                .animateContentSize()
-                .heightIn(max = pendingQueueMaxHeight)
-                // Inside the size animation: it becomes list padding, and a per-frame height
-                // recomposed the chat screen and moved the runway glide's target on every send.
-                .onSizeChanged { onRestingHeight(it.height) }
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-        horizontalAlignment = Alignment.End,
-    ) {
-        messages.forEach { message ->
-            key(message.clientId ?: message.id) {
-                SwipeToDismissBox(
-                    state = rememberSwipeToDismissBoxState(),
-                    backgroundContent = {},
-                    modifier = Modifier.padding(bottom = 8.dp),
-                    gesturesEnabled = message.status != MessageDeliveryStatus.SENDING,
-                    onDismiss = { onRemoveMessage(message.clientId ?: message.id) },
-                ) {
-                    SwipeUpToSend(
-                        enabled = message.status == MessageDeliveryStatus.QUEUED,
-                        onSend = { onForceSendMessage(message.clientId ?: message.id) },
-                    ) {
-                        UserMessageBubble(
-                            message = message,
-                            onRetryMessage = onRetryMessage,
-                            onImageClick = {},
-                            maxLines = PENDING_PROMPT_MAX_LINES,
-                            artifactHost = null,
-                            audioPlaybackController = audioPlaybackController,
-                            quoteSelection = quoteSelection,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-private val pendingQueueMaxHeight = 200.dp
-private const val PENDING_PROMPT_MAX_LINES = 3
-
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun UserMessageContent(
@@ -404,16 +339,27 @@ private fun UserMessageContent(
     reduceMotion: Boolean = false,
 ) {
     Column(modifier = modifier) {
-        UserContentBlocks(
-            blocks = message.contentBlocks,
-            textColor = textColor,
-            maxLines = maxLines,
-            onImageClick = onImageClick,
-            artifactHost = artifactHost,
-            audioPlaybackController = audioPlaybackController,
-            quoteSelection = quoteSelection,
-        )
-        // The state sits under the prompt, not beside its last line: a badge sharing that row
+        Row(verticalAlignment = Alignment.Bottom) {
+            Box(Modifier.weight(1f, fill = false)) {
+                UserContentBlocks(
+                    blocks = message.contentBlocks,
+                    textColor = textColor,
+                    maxLines = maxLines,
+                    onImageClick = onImageClick,
+                    artifactHost = artifactHost,
+                    audioPlaybackController = audioPlaybackController,
+                    quoteSelection = quoteSelection,
+                )
+            }
+            AnimatedVisibility(
+                visible = message.status == MessageDeliveryStatus.QUEUED,
+                enter = fadeIn() + expandHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                exit = fadeOut() + shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
+            ) {
+                QueuedIcon()
+            }
+        }
+        // Any other state sits under the prompt, not beside its last line: a badge sharing that row
         // aligned to the text baseline (48dp target against a 20dp line) and took width from
         // the first line of the prompt. A pulsing SENDING bubble shows nothing here; a still one
         // (motion off) must say what it is, so its caption is the only thing carrying the state.
@@ -421,6 +367,7 @@ private fun UserMessageContent(
             visible =
                 message.role == ChatMessage.Role.USER &&
                     message.status != MessageDeliveryStatus.SENT &&
+                    message.status != MessageDeliveryStatus.QUEUED &&
                     (message.status != MessageDeliveryStatus.SENDING || reduceMotion),
             modifier = Modifier.align(Alignment.End),
             enter = fadeIn() + expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
@@ -436,12 +383,24 @@ private fun UserMessageContent(
     }
 }
 
+/** The queued clock, centred on the prompt's last line. */
+@Composable
+private fun QueuedIcon() {
+    val lineHeight = with(LocalDensity.current) { documentMarkdownTypography().bodyLarge.lineHeight.toDp() }
+    Box(Modifier.padding(start = 6.dp).height(lineHeight), contentAlignment = Alignment.Center) {
+        Icon(
+            imageVector = Icons.Rounded.Schedule,
+            contentDescription = stringResource(R.string.chat_status_queued),
+            modifier = Modifier.size(16.dp),
+        )
+    }
+}
+
 /**
  * Small themed badge indicating the delivery status of a user message.
  *
- * - [MessageDeliveryStatus.QUEUED]: clock/schedule icon followed by the localized "Queued" label,
- *   both in the bubble's content color; quiet on purpose — waiting is the calm state and the
- *   FAILED row is the one that asks for action.
+ * - [MessageDeliveryStatus.QUEUED]: not rendered here; [QueuedIcon] sits beside the prompt. Quiet on
+ *   purpose — waiting is the calm state and the FAILED row is the one that asks for action.
  * - [MessageDeliveryStatus.SENDING]: nothing when the bubble pulses; with system animations off
  *   the bubble cannot pulse, so it carries the localized "Sending" label instead.
  * - [MessageDeliveryStatus.FAILED]: a filled "Retry" pill that triggers [onRetry]; without a handler
@@ -482,22 +441,7 @@ private fun DeliveryStatusBadge(
         modifier = modifier,
     ) { currentStatus ->
         when (currentStatus) {
-            MessageDeliveryStatus.QUEUED -> {
-                // Label, not a lone glyph: the grey clock read as decoration and vanished in dark
-                // theme. "Queued" also tells a first-time reader the prompt is waiting, not lost.
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Schedule,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = stringResource(R.string.chat_status_queued),
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
-            }
+            MessageDeliveryStatus.QUEUED -> { /* beside the prompt, see QueuedIcon */ }
 
             MessageDeliveryStatus.SENDING -> {
                 // The bubble pulses; a glyph here would fight it. Still bubbles need the word.

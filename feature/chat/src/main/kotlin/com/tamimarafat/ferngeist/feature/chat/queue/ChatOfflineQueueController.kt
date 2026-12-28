@@ -18,13 +18,12 @@ import com.tamimarafat.ferngeist.core.model.promptResourceLinks
 import com.tamimarafat.ferngeist.feature.chat.ChatSessionCoordinator
 import com.tamimarafat.ferngeist.feature.chat.ChatState
 import com.tamimarafat.ferngeist.feature.chat.ChatViewModel
+import com.tamimarafat.ferngeist.feature.chat.canStop
 import com.tamimarafat.ferngeist.feature.chat.pending.proveDelivered
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -55,6 +54,9 @@ internal class ChatOfflineQueueController(
 
     /** The prompt whose turn is running, kept durable until that turn ends; see [sendWhenIdle]. */
     private var dispatchedPrompt: PendingPrompt? = null
+
+    /** Prompts whose steer the agent has not answered yet, kept durable until it does. */
+    private val steeringPrompts = mutableListOf<PendingPrompt>()
 
     /** Guards [flushOfflineQueue] so overlapping sessionReady/retry calls cannot interleave. */
     private val flushMutex = Mutex()
@@ -107,6 +109,10 @@ internal class ChatOfflineQueueController(
                     resourceLinks = record.resourceLinks,
                     dispatched = record.dispatched,
                 )
+            if (record.steered) {
+                update { copy(pendingMessages = pendingMessages + prompt.bubble(MessageDeliveryStatus.FAILED)) }
+                return@forEach
+            }
             offlineQueue.enqueue(prompt)
             // A dispatched prompt was sent, fate unknown: as SENDING the transcript's copy replaces
             // its bubble like any echo, instead of a QUEUED twin lingering until the resend settles.
@@ -130,17 +136,9 @@ internal class ChatOfflineQueueController(
     suspend fun persistQueue() {
         persistMutex.withLock {
             val records =
-                (listOfNotNull(dispatchedPrompt) + offlineQueue.snapshot()).map {
-                    QueuedPromptRecord(
-                        clientId = it.clientId,
-                        text = it.text,
-                        images = it.images,
-                        files = it.files,
-                        audios = it.audios,
-                        resourceLinks = it.resourceLinks,
-                        dispatched = it.dispatched,
-                    )
-                }
+                listOfNotNull(dispatchedPrompt).map { it.record() } +
+                    steeringPrompts.map { it.record(steered = true) } +
+                    offlineQueue.snapshot().map { it.record() }
             persistence.save(records)
         }
     }
@@ -203,8 +201,7 @@ internal class ChatOfflineQueueController(
      *
      * Each send first waits for the agent to be idle. The mutex alone only covered
      * turns this view model started: a screen re-entered mid-turn (or a restored queue)
-     * sent its prompt straight into the running turn. An agent that takes prompts
-     * mid-turn is the exception: it gets each one at once (see [steerIntoTurn]).
+     * sent its prompt straight into the running turn. Only [forceSend] reaches into one.
      *
      * Each prompt transitions QUEUED -> SENDING *without* being removed from
      * [ChatState.pendingMessages].  The pending bubble stays visible until:
@@ -215,13 +212,13 @@ internal class ChatOfflineQueueController(
     suspend fun flushOfflineQueue() {
         flushMutex.withLock {
             while (!offlineQueue.isEmpty) {
-                val midTurn = state.first { !it.turnRunning || it.supportsSteering }.turnRunning
+                state.first { !it.turnRunning }
                 val prompt = offlineQueue.snapshot().firstOrNull() ?: break
-                if (!prompt.dispatched) offlineQueue.dequeue()
-                when {
-                    prompt.dispatched -> settleDispatched(prompt)
-                    midTurn -> steerIntoTurn(prompt)
-                    else -> startTurn(prompt)
+                if (prompt.dispatched) {
+                    settleDispatched(prompt)
+                } else {
+                    offlineQueue.dequeue()
+                    sendWhenIdle(prompt)
                 }
             }
         }
@@ -245,15 +242,7 @@ internal class ChatOfflineQueueController(
         persistQueue()
     }
 
-    /**
-     * Sends [prompt]. The send lasts the whole turn, so for a steering agent the flush is held
-     * only until the turn is under way: its next prompt must go into that turn, not behind it.
-     */
-    private suspend fun startTurn(prompt: PendingPrompt) {
-        if (!state.value.supportsSteering) return sendWhenIdle(prompt)
-        state.awaitTurnStartedOr(scope.launch { sendWhenIdle(prompt) })
-    }
-
+    /** Sends [prompt]; the send lasts the whole turn. */
     private suspend fun sendWhenIdle(prompt: PendingPrompt) {
         // Transition QUEUED -> SENDING, keep the bubble visible.
         inFlightClientId = prompt.clientId
@@ -261,9 +250,8 @@ internal class ChatOfflineQueueController(
         dispatchedPrompt = prompt.copy(dispatched = true)
         persistQueue()
         val dispatched = coordinator.sendMessage(prompt)
-        // A steering agent's next prompt may have dispatched meanwhile: its state is not ours to clear.
-        if (inFlightClientId == prompt.clientId) inFlightClientId = null
-        if (dispatchedPrompt?.clientId == prompt.clientId) dispatchedPrompt = null
+        inFlightClientId = null
+        dispatchedPrompt = null
         // A send that failed after the agent took the prompt (a dropped connection) lost only its reply.
         if (!dispatched && !state.value.messages.proveDelivered(prompt.clientId)) {
             // No bridge / not ready / unsupported -> mark FAILED immediately. The facade
@@ -283,29 +271,49 @@ internal class ChatOfflineQueueController(
      * Hands a prompt to the running turn; the agent feeds it to the model at its next
      * step. SENDING lets the runtime's local copy reconcile the bubble away as a normal
      * send's echo does. A prompt the agent does not take goes back to the front and
-     * waits for the turn to end, so a refusal cannot spin the flush loop.
+     * waits for the turn to end. One whose request was cut off is left FAILED for the user to
+     * resend: the agent may already have it.
      */
     private suspend fun steerIntoTurn(prompt: PendingPrompt) {
+        // Out of the queue before anything suspends, or a flush waking on the turn's end sends it too.
+        offlineQueue.removeByClientId(prompt.clientId)
+        steeringPrompts += prompt
         setPendingStatus(prompt.clientId, MessageDeliveryStatus.QUEUED, MessageDeliveryStatus.SENDING)
+        persistQueue()
         val outcome = coordinator.steerMessage(prompt)
-        if (outcome == SteerOutcome.NOT_CONSUMED) {
-            offlineQueue.enqueueFirst(prompt)
-            setPendingStatus(prompt.clientId, MessageDeliveryStatus.SENDING, MessageDeliveryStatus.QUEUED)
-            persistQueue()
-            state.first { !it.turnRunning }
-        } else {
-            persistQueue()
+        steeringPrompts -= prompt
+        when (outcome) {
+            SteerOutcome.INJECTED, SteerOutcome.STARTED_NEW_TURN -> {
+                // Taken: the transcript's copy replaces the bubble.
+            }
+
+            SteerOutcome.NOT_CONSUMED -> {
+                offlineQueue.enqueueFirst(prompt)
+                setPendingStatus(prompt.clientId, MessageDeliveryStatus.SENDING, MessageDeliveryStatus.QUEUED)
+            }
+
+            SteerOutcome.UNCONFIRMED -> {
+                update { copy(pendingMessages = pendingMessages.failing(prompt)) }
+            }
         }
+        persistQueue()
+        // The flush that was waiting on the turn may have found the queue empty and finished.
+        flushOfflineQueue()
     }
 
     /**
-     * Stops the running turn and makes [clientId]'s prompt the next one, folded together with
-     * every prompt queued ahead of it so they all go at once. Prompts behind it keep waiting.
-     * It keeps [clientId]'s bubble, whose content becomes the folded prompt the echo will carry.
+     * Gets [clientId]'s prompt to the agent now, folded together with every prompt queued ahead
+     * of it so they all go at once: steered into the running turn when the agent can take it
+     * there, otherwise by stopping that turn so it opens the next one. Prompts behind it keep
+     * waiting. It keeps [clientId]'s bubble, whose content becomes the folded prompt the echo
+     * will carry.
      */
     suspend fun forceSend(clientId: String) {
         val (merged, folded) = offlineQueue.foldThrough(clientId) ?: return
         update { copy(pendingMessages = pendingMessages.foldedInto(merged, folded)) }
+        // Never into a turn already stopping: the agent can drop what it has not read yet.
+        val steerable = state.value.canStop && state.value.supportsSteering && !merged.dispatched
+        if (steerable) return steerIntoTurn(merged)
         persistQueue()
         if (state.value.turnRunning) coordinator.cancelStreaming()
         // Normally a flush is already waiting on the turn; this covers one that is not.
@@ -373,17 +381,6 @@ internal class ChatPromptPersistence(
         val queueId = durableSessionId() ?: return
         store.save(serverId, queueId, records)
     }
-}
-
-/** Suspends until a turn is streaming or [send] has finished, whichever comes first. */
-private suspend fun StateFlow<ChatState>.awaitTurnStartedOr(send: Job) {
-    val sendDone =
-        flow {
-            emit(false)
-            send.join()
-            emit(true)
-        }
-    combine(this, sendDone) { current, done -> current.isStreaming || done }.first { it }
 }
 
 private fun List<ChatMessage>.withStatus(
@@ -461,6 +458,18 @@ private fun newPrompt(
     audios = audios,
     resourceLinks = resourceLinks,
 )
+
+private fun PendingPrompt.record(steered: Boolean = false) =
+    QueuedPromptRecord(
+        clientId = clientId,
+        text = text,
+        images = images,
+        files = files,
+        audios = audios,
+        resourceLinks = resourceLinks,
+        dispatched = dispatched,
+        steered = steered,
+    )
 
 private fun PendingPrompt.bubble(status: MessageDeliveryStatus) =
     ChatMessage(

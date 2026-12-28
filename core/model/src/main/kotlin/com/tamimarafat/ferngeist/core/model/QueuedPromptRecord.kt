@@ -11,7 +11,9 @@ import kotlinx.serialization.Serializable
  * [dispatched] marks one handed to the transport whose turn had not ended: it may have
  * reached the agent, so a restore drops it once the transcript confirms delivery, resends it
  * only to a gateway that refuses repeats, and otherwise leaves the resend to the user.
- * Records saved before the flag existed decode as queued.
+ * [steered] marks one being steered into a running turn: steering carries no id a gateway could
+ * refuse a repeat by, so a restore always leaves its resend to the user.
+ * Records saved before the flags existed decode as queued.
  */
 @Serializable
 data class QueuedPromptRecord(
@@ -22,4 +24,5 @@ data class QueuedPromptRecord(
     val dispatched: Boolean = false,
     val audios: List<ChatAudioData> = emptyList(),
     val resourceLinks: List<ChatPromptResourceLink> = emptyList(),
+    val steered: Boolean = false,
 )

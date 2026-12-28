@@ -44,6 +44,7 @@ import com.tamimarafat.ferngeist.core.model.ChatAudioData
 import com.tamimarafat.ferngeist.core.model.ChatFileData
 import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.ChatPromptResourceLink
+import com.tamimarafat.ferngeist.core.model.SteerOutcome
 import com.tamimarafat.ferngeist.core.model.content
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -568,6 +569,18 @@ class SessionGatewayTest {
                 listOf(AppSessionEvent.STOP_REASON_DROPPED),
                 turnReasons(bridge),
             )
+        }
+
+    @Test
+    fun `a steer whose connection drops reads as unconfirmed and leaves its caller running`() =
+        runTest {
+            val gateway = newGateway()
+            // What the SDK's pending request ends with when the protocol closes under it.
+            installSdkClient(gateway, clientFailingSessionLoad(CancellationException("Protocol closed")))
+
+            val outcome = async { gateway.steerSession("s1", "nudge", emptyList(), emptyList()) }
+
+            assertEquals(SteerOutcome.UNCONFIRMED, outcome.await())
         }
 
     @Test

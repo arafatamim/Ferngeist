@@ -2,7 +2,6 @@ package com.tamimarafat.ferngeist.feature.chat
 
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
-import com.tamimarafat.ferngeist.core.model.ChatAgentCapabilities
 import com.tamimarafat.ferngeist.core.model.ChatConnectionState
 import com.tamimarafat.ferngeist.core.model.ChatFileData
 import com.tamimarafat.ferngeist.core.model.ChatImageData
@@ -11,7 +10,6 @@ import com.tamimarafat.ferngeist.core.model.MessageDeliveryStatus
 import com.tamimarafat.ferngeist.core.model.NEW_SESSION_ARG
 import com.tamimarafat.ferngeist.core.model.PromptExtras
 import com.tamimarafat.ferngeist.core.model.QueuedPromptRecord
-import com.tamimarafat.ferngeist.core.model.SteerOutcome
 import com.tamimarafat.ferngeist.core.model.content
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -123,69 +121,6 @@ class ChatViewModelOfflineQueueTest : ChatViewModelTestBase() {
         }
 
     @Test
-    fun `a prompt queued mid-turn is steered into it without waiting for the turn`() =
-        runTest {
-            val facade = SteeringFacade(SteerOutcome.INJECTED)
-            val viewModel = steeringViewModel(facade)
-
-            assertEquals(listOf("nudge"), facade.steered)
-            facade.emitSnapshot(readySnapshot(messages = listOf(viewModel.echoOf("nudge")), isStreaming = true))
-            advanceUntilIdle()
-            facade.emitSnapshot(readySnapshot(isStreaming = false))
-            advanceUntilIdle()
-
-            assertEquals(emptyList<String>(), facade.sent)
-            assertTrue(
-                viewModel.state.value.pendingMessages
-                    .isEmpty(),
-            )
-        }
-
-    @Test
-    fun `a prompt queued during this screen's own turn is steered into it`() =
-        runTest {
-            // A real send holds until its turn ends; the next prompt must not wait behind it.
-            val facade = SteeringFacade(SteerOutcome.INJECTED, holdSends = true)
-            val viewModel = createViewModel(facadeFactory = TestFacadeFactory { facade })
-            advanceUntilIdle()
-            facade.connect()
-            viewModel.dispatch(ChatIntent.SendMessage("go"))
-            advanceUntilIdle()
-            facade.emitSessionReady()
-            advanceUntilIdle()
-            facade.emitSnapshot(readySnapshot(isStreaming = true))
-            advanceUntilIdle()
-
-            viewModel.dispatch(ChatIntent.SendMessage("nudge"))
-            advanceUntilIdle()
-
-            assertEquals(listOf("go"), facade.sent)
-            assertEquals(listOf("nudge"), facade.steered)
-            viewModel.clearForTest()
-            advanceUntilIdle()
-        }
-
-    @Test
-    fun `a steer the agent does not take waits for the turn like any queued prompt`() =
-        runTest {
-            val facade = SteeringFacade(SteerOutcome.NOT_CONSUMED)
-            val viewModel = steeringViewModel(facade)
-
-            assertEquals(listOf("nudge"), facade.steered)
-            assertEquals(
-                MessageDeliveryStatus.QUEUED,
-                viewModel.state.value.pendingMessages
-                    .single()
-                    .status,
-            )
-            assertEquals(emptyList<String>(), facade.sent)
-
-            facade.emitSnapshot(readySnapshot(isStreaming = false))
-            advanceUntilIdle()
-            assertEquals(listOf("nudge"), facade.sent)
-        }
-
-    @Test
     fun `a force-sent prompt stops the turn and goes out as the next one`() =
         runTest {
             val facade = CancellingFacade()
@@ -206,32 +141,6 @@ class ChatViewModelOfflineQueueTest : ChatViewModelTestBase() {
             advanceUntilIdle()
             // The queued burst is already one prompt; it opens the next turn.
             assertEquals(listOf("first\nsecond\nthird"), facade.sent)
-        }
-
-    @Test
-    fun `a removed prompt is never sent and leaves no durable copy`() =
-        runTest {
-            val facade = SteeringFacade(SteerOutcome.NOT_CONSUMED)
-            val store = InMemoryPendingPromptStore()
-            val viewModel = steeringViewModel(facade, store)
-
-            viewModel.dispatch(
-                ChatIntent.RemoveQueuedMessage(
-                    viewModel.state.value.pendingMessages
-                        .single()
-                        .clientId!!,
-                ),
-            )
-            advanceUntilIdle()
-            facade.emitSnapshot(readySnapshot(isStreaming = false))
-            advanceUntilIdle()
-
-            assertTrue(
-                viewModel.state.value.pendingMessages
-                    .isEmpty(),
-            )
-            assertEquals(emptyList<String>(), facade.sent)
-            assertTrue(store.restore("server_1", "session_1").isEmpty())
         }
 
     @Test
@@ -778,25 +687,6 @@ class ChatViewModelOfflineQueueTest : ChatViewModelTestBase() {
         assertEquals(1, state.pendingMessages.size)
     }
 
-    /** A view model mid-turn on a steering-capable agent, with "nudge" queued. */
-    private suspend fun TestScope.steeringViewModel(
-        facade: SteeringFacade,
-        store: InMemoryPendingPromptStore = InMemoryPendingPromptStore(),
-    ): ChatViewModel {
-        val viewModel =
-            createViewModel(
-                facadeFactory = TestFacadeFactory { facade },
-                stores = testStores(pendingPromptStore = store),
-            )
-        advanceUntilIdle()
-        facade.emitSnapshot(readySnapshot(isStreaming = true))
-        advanceUntilIdle()
-        viewModel.dispatch(ChatIntent.SendMessage("nudge"))
-        facade.emitSessionReady()
-        advanceUntilIdle()
-        return viewModel
-    }
-
     // endregion
 }
 
@@ -818,45 +708,6 @@ private class CancellingFacade : TestFacade() {
     override suspend fun cancelStreaming(): Boolean {
         cancels++
         return true
-    }
-}
-
-private class SteeringFacade(
-    private val outcome: SteerOutcome,
-    private val holdSends: Boolean = false,
-) : TestFacade() {
-    val sent = mutableListOf<String>()
-    val steered = mutableListOf<String>()
-
-    init {
-        agentCapabilitiesFlow.value = ChatAgentCapabilities(supportsSteering = true)
-    }
-
-    fun connect() {
-        connectionStateFlow.value = ChatConnectionState.Connected
-    }
-
-    override suspend fun sendMessage(
-        text: String,
-        images: List<ChatImageData>,
-        files: List<ChatFileData>,
-        clientId: String,
-        extras: PromptExtras,
-    ): Boolean {
-        sent += text
-        if (holdSends) awaitCancellation()
-        return true
-    }
-
-    override suspend fun steerMessage(
-        text: String,
-        images: List<ChatImageData>,
-        files: List<ChatFileData>,
-        clientId: String,
-        extras: PromptExtras,
-    ): SteerOutcome {
-        steered += text
-        return outcome
     }
 }
 

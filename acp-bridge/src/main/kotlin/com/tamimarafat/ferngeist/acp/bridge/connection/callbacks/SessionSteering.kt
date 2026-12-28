@@ -3,6 +3,8 @@ package com.tamimarafat.ferngeist.acp.bridge.connection.callbacks
 import com.agentclientprotocol.annotations.UnstableApi
 import com.agentclientprotocol.model.AgentCapabilities
 import com.agentclientprotocol.model.ContentBlock
+import com.agentclientprotocol.protocol.AcpExpectedError
+import com.agentclientprotocol.protocol.JsonRpcException
 import com.agentclientprotocol.rpc.ACPJson
 import com.tamimarafat.ferngeist.core.model.SteerOutcome
 import kotlinx.serialization.json.JsonElement
@@ -63,3 +65,7 @@ internal fun parseSteerOutcome(result: JsonElement): SteerOutcome =
         "startedNewTurn" -> SteerOutcome.STARTED_NEW_TURN
         else -> SteerOutcome.NOT_CONSUMED
     }
+
+/** An error reply is the agent turning the prompt down; any other failure leaves its fate unknown. */
+internal fun steerFailureOutcome(error: Exception): SteerOutcome =
+    if (error is JsonRpcException || error is AcpExpectedError) SteerOutcome.NOT_CONSUMED else SteerOutcome.UNCONFIRMED

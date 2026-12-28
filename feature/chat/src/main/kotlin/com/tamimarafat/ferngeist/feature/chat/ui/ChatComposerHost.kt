@@ -53,6 +53,7 @@ import com.tamimarafat.ferngeist.feature.chat.ui.composer.commandSuggestions
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.fileMentionSuggestions
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.matchingSuggestions
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.selectOptionFor
+import com.tamimarafat.ferngeist.feature.chat.ui.pending.PendingPromptQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf

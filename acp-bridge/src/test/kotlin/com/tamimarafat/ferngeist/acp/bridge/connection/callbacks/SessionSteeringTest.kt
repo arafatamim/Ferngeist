@@ -3,6 +3,8 @@ package com.tamimarafat.ferngeist.acp.bridge.connection.callbacks
 import com.agentclientprotocol.annotations.UnstableApi
 import com.agentclientprotocol.model.AgentCapabilities
 import com.agentclientprotocol.model.ContentBlock
+import com.agentclientprotocol.protocol.JsonRpcException
+import com.agentclientprotocol.rpc.JsonRpcErrorCode
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionMessageReducer
 import com.tamimarafat.ferngeist.acp.bridge.session.UserContent
 import com.tamimarafat.ferngeist.core.model.ChatMessage
@@ -39,6 +41,14 @@ class SessionSteeringTest {
         assertEquals(SteerOutcome.NOT_CONSUMED, parse("""{"outcome":"promptRequired","reason":"noRunningTurn"}"""))
         assertEquals(SteerOutcome.NOT_CONSUMED, parse("""{"outcome":"failed"}"""))
         assertEquals(SteerOutcome.NOT_CONSUMED, parse("null"))
+    }
+
+    @Test
+    fun failure_onlyAnErrorReplyProvesThePromptWasNotTaken() {
+        val refused = JsonRpcException(JsonRpcErrorCode.METHOD_NOT_FOUND.code, "no such method")
+
+        assertEquals(SteerOutcome.NOT_CONSUMED, steerFailureOutcome(refused))
+        assertEquals(SteerOutcome.UNCONFIRMED, steerFailureOutcome(IllegalStateException("socket closed")))
     }
 
     @Test

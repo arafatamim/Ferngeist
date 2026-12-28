@@ -231,7 +231,7 @@ class SessionBridge(
                 files = files,
                 extras = extras,
             ) ?: SteerOutcome.NOT_CONSUMED
-        if (outcome != SteerOutcome.NOT_CONSUMED) {
+        if (outcome == SteerOutcome.INJECTED || outcome == SteerOutcome.STARTED_NEW_TURN) {
             runtime.onPromptSteered(
                 UserContent(userContentBlocks(text, images, files, extras.audios, extras.resourceLinks), clientId),
                 injected = outcome == SteerOutcome.INJECTED,

@@ -249,8 +249,8 @@ internal fun ChatComposerBar(
     val modeMenuInteractionSource = remember { MutableInteractionSource() }
     val optionsMenuInteractionSource = remember { MutableInteractionSource() }
     // Stop is destructive, so it never takes the FAB: it sits in the toolbar. The expanded
-    // composer keeps send primary for every agent mid-turn: the prompt queues and either steers
-    // into the running turn or waits for it to end.
+    // composer keeps send primary for every agent mid-turn: the prompt queues until the turn
+    // ends, unless the user flicks it up into the running one.
     val queueing = state.turnRunning
     val inlineHint =
         mentionState.inlineHint(messageText.text, messageText.selection)

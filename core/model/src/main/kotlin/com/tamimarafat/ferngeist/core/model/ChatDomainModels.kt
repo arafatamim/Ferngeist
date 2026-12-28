@@ -196,8 +196,11 @@ enum class SteerOutcome {
     /** No turn was running, so the agent started one of its own with the prompt. */
     STARTED_NEW_TURN,
 
-    /** Not taken (idle, rejected, unsupported or failed); the prompt must be sent normally. */
+    /** Not taken (idle, rejected or unsupported); the prompt must be sent normally. */
     NOT_CONSUMED,
+
+    /** The request was cut off before an answer: the agent may hold the prompt, so a resend could run it twice. */
+    UNCONFIRMED,
 }
 
 /**

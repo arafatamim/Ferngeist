@@ -22,6 +22,7 @@ import com.tamimarafat.ferngeist.acp.bridge.connection.callbacks.ElicitationMapp
 import com.tamimarafat.ferngeist.acp.bridge.connection.callbacks.PermissionFlow
 import com.tamimarafat.ferngeist.acp.bridge.connection.callbacks.STEERING_METHOD
 import com.tamimarafat.ferngeist.acp.bridge.connection.callbacks.parseSteerOutcome
+import com.tamimarafat.ferngeist.acp.bridge.connection.callbacks.steerFailureOutcome
 import com.tamimarafat.ferngeist.acp.bridge.connection.callbacks.steeringParams
 import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.CatchUpAttach
 import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.clientIdMeta
@@ -379,9 +380,10 @@ internal class SessionGateway(
     }
 
     /**
-     * Steers a prompt into [sessionId]'s running turn (see SessionSteering.kt). Any failure,
+     * Steers a prompt into [sessionId]'s running turn (see SessionSteering.kt). A refusal,
      * including an agent without the method, reads as [SteerOutcome.NOT_CONSUMED] so the
-     * caller falls back to an ordinary prompt.
+     * caller falls back to an ordinary prompt; a request cut off before its reply reads as
+     * [SteerOutcome.UNCONFIRMED].
      */
     @Suppress("TooGenericExceptionCaught")
     suspend fun steerSession(
@@ -400,11 +402,12 @@ internal class SessionGateway(
                     userContentBlocks(content, images, files, extras.audios, extras.resourceLinks),
                 )
             parseSteerOutcome(client.protocol.sendRequestRaw(MethodName(STEERING_METHOD), params))
-        } catch (e: CancellationException) {
-            throw e
         } catch (e: Exception) {
+            // A dropped transport cancels the request, not this caller: rethrowing that would
+            // silently end the caller's coroutine (see [awaitTurn]).
+            currentCoroutineContext().ensureActive()
             connection.diagnosticsStore.appendError(STEERING_METHOD, e.message ?: e.toString())
-            SteerOutcome.NOT_CONSUMED
+            steerFailureOutcome(e)
         }
     }
 

@@ -9,7 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tamimarafat.ferngeist.core.model.MessageDeliveryStatus
-import com.tamimarafat.ferngeist.feature.chat.ui.PendingPromptQueue
+import com.tamimarafat.ferngeist.feature.chat.ui.pending.PendingPromptQueue
 
 /** Every delivery badge the bubble can carry. [MessageDeliveryStatus.SENT] carries none. */
 @Preview(name = "Sent", widthDp = 420)

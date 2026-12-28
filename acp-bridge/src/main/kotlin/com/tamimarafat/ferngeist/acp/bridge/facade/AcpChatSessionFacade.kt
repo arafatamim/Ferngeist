@@ -422,7 +422,7 @@ class AcpChatSessionFacade(
     }
 
     // Silent on failure by design: a prompt that is not taken goes out as a normal send,
-    // which reports its own errors.
+    // which reports its own errors, and an unconfirmed one shows as failed in the queue.
     override suspend fun steerMessage(
         text: String,
         images: List<ChatImageData>,
