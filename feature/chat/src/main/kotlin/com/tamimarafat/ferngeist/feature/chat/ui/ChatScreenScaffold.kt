@@ -64,6 +64,7 @@ import com.tamimarafat.ferngeist.feature.chat.markdown.files.ChatFileMarkdownRen
 import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.fullscreen.ComposerMode
 import com.tamimarafat.ferngeist.feature.chat.ui.flight.PromptFlightOverlay
+import com.tamimarafat.ferngeist.feature.chat.ui.transcript.seam.NoticeAnnouncer
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -205,6 +206,8 @@ internal fun ChatScreenScaffold(
             }
             PromptFlightOverlay(flights, Modifier.matchParentSize().zIndex(PROMPT_FLIGHT_Z))
             ChatScreenSnackbar(screenState)
+            // Last, so nothing covers it: accessibility skips what is hidden behind a sibling.
+            NoticeAnnouncer(screenState.state)
         }
     }
 }
