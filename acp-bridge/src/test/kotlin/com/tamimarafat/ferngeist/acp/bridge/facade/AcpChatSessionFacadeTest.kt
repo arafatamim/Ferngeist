@@ -645,6 +645,34 @@ class AcpChatSessionFacadeTest {
         }
 
     @Test
+    fun `a chat hung up for idleness reattaches its own session when asked to reopen`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val repo =
+                FakeGatewayRepo().apply {
+                    connectFailure = GatewayRequestException(502, "agent exited: boom", null)
+                }
+            val targets = FakeLaunchableTargets().apply { target = gatewayTarget() }
+            val manager = newManager(backgroundScope)
+            val facade =
+                AcpChatSessionFacade(
+                    scope = backgroundScope,
+                    connectionManager = manager,
+                    repositories = LaunchRepositories(repo, FakeGatewaySources(), targets),
+                    opening = ChatOpening(serverId = "srv", sessionId = "s1", cwd = "/work"),
+                    hub = RecordingSurface(),
+                    gatewayTurns = MutableStateFlow(emptyMap()),
+                )
+            val failures = mutableListOf<String>()
+            backgroundScope.launch { facade.loadFailed.collect { failures += it } }
+
+            manager.emitEvent(AcpManagerEvent.ReopenRequested)
+            awaitRealWork { failures.isNotEmpty() }
+
+            assertEquals(listOf("s1"), repo.attachedSessionIds)
+            assertEquals("agent exited: boom", failures.first())
+        }
+
+    @Test
     fun `a new chat launches through the attach so its runtime's epoch is known`() =
         runTest(UnconfinedTestDispatcher()) {
             val repo = FakeGatewayRepo()

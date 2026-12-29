@@ -217,8 +217,32 @@ class AcpChatSessionFacade(
         }
         scope.launch {
             connectionManager.events.collect { event ->
-                if (event is AcpManagerEvent.SessionResumeRejected) reconnectAfterRejectedResume()
+                when (event) {
+                    is AcpManagerEvent.SessionResumeRejected -> reconnectAfterRejectedResume()
+                    is AcpManagerEvent.ReopenRequested -> reopenAfterIdle()
+                    else -> Unit
+                }
             }
+        }
+    }
+
+    /** Reattaches the chat's own session, keeping what is painted; offline, it waits for the network. */
+    private suspend fun reopenAfterIdle() {
+        bridgeOperationMutex.withLock {
+            if (connectionManager.isConnected || activeSessionId == NEW_SESSION_ARG) return
+            if (!ensureConnectedAndInitialized()) {
+                if (reopenWhenOnline) {
+                    connectionManager.retryWhenOnline(needsNetwork = !targetRunsHere) {
+                        scope.launch { reopenAfterIdle() }
+                        true
+                    }
+                }
+                return
+            }
+            publishCapabilities()
+            val outcome =
+                sessionLoadCoordinator.run(sessionId = activeSessionId, announceReady = false, epoch = launchEpoch)
+            if (outcome is SessionLoadOutcome.Failed) _loadFailed.emit(outcome.message)
         }
     }
 

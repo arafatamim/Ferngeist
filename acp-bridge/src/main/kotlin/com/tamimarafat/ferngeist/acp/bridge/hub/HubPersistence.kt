@@ -16,7 +16,7 @@ import java.io.OutputStream
  */
 class HubPersistence(
     dir: File,
-    private val appInForeground: StateFlow<Boolean>,
+    internal val appInForeground: StateFlow<Boolean>,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     internal val blobCache: EmbeddedBlobStore? = null,
 ) {

@@ -416,6 +416,7 @@ private fun toLaunchEvent(event: AcpManagerEvent): AgentLaunchEvent? =
 
         // The verification transport never resumes a session; nothing to do here.
         is AcpManagerEvent.SessionResumeRejected,
+        is AcpManagerEvent.ReopenRequested,
         is AcpManagerEvent.Connected,
         is AcpManagerEvent.Disconnected,
         is AcpManagerEvent.Authenticated,

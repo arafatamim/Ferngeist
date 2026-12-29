@@ -294,6 +294,11 @@ class AcpConnection(
         sessionsToRestore.clear()
     }
 
+    /** Asks the open chat screen to connect again; a chat without one connects as it opens. */
+    internal fun requestReopen() {
+        val _ = _events.tryEmit(AcpManagerEvent.ReopenRequested)
+    }
+
     /** Writes a ping so a socket whose peer vanished fails now; see [AcpTransportClient.probe]. */
     fun probeConnection() {
         if (isConnected && agentCapabilities.value != null) transportClient.probe()
@@ -466,6 +471,9 @@ sealed interface AcpManagerEvent {
      * starts a fresh connect and attaches to the session that returns.
      */
     data object SessionResumeRejected : AcpManagerEvent
+
+    /** The user is back on a chat the idle timeout hung up; see [AcpConnection.requestReopen]. */
+    data object ReopenRequested : AcpManagerEvent
 
     data class Initialized(
         val result: AcpInitializeResult,

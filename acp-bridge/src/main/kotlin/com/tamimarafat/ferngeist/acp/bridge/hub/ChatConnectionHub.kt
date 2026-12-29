@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.concurrent.CopyOnWriteArrayList
@@ -234,6 +235,7 @@ class ChatConnectionHub(
     val trackedChatIds: StateFlow<Set<String>> = _trackedChatIds.asStateFlow()
 
     private val saveJobs = HashMap<String, Job>()
+    private val idleDisconnect = persistence?.let { IdleDisconnect(it.appInForeground) }
 
     // The launchable targets last seen, once seen; see [retainServers].
     @Volatile private var retainedServers: Set<String>? = null
@@ -487,8 +489,9 @@ class ChatConnectionHub(
     )
 
     /**
-     * The turn outlives its screen, so the hub keeps saving this chat independently of any
-     * publisher. Losing the job stops its saved state, which a post-kill rehydration reads.
+     * The turn outlives its screen, so the hub keeps saving this chat, and watching it for
+     * idleness, independently of any publisher. Losing the job stops its saved state, which a
+     * post-kill rehydration reads.
      */
     private fun startSaving(
         chatId: String,
@@ -498,6 +501,9 @@ class ChatConnectionHub(
         val snapshot = registration.snapshot ?: return
         saveJobs[chatId] =
             scope.launch {
+                registration.manager?.let { manager ->
+                    launch { idleDisconnect?.watch(manager, snapshot, screenChatIds.map { chatId in it }) }
+                }
                 persistence?.keepSaved(chatId, snapshot) { runtimes.stateWriter(chatId) }
             }
     }
