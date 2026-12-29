@@ -10,6 +10,7 @@ import com.agentclientprotocol.model.AcpWithMeta
 import com.agentclientprotocol.model.SessionId
 import com.agentclientprotocol.model.SessionUpdate
 import com.agentclientprotocol.protocol.JsonRpcException
+import com.agentclientprotocol.rpc.ACPJson
 import com.agentclientprotocol.rpc.MethodName
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpAttachStalledException
 import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent
@@ -25,6 +26,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
@@ -129,15 +131,16 @@ internal class CatchUpAttach(
      */
     suspend fun Client.attach(
         bridge: SessionBridge,
-        cwd: String,
+        parameters: SessionCreationParameters,
         cursor: CatchUpCursor,
         canLoad: Boolean,
         register: suspend (ClientSession) -> Unit,
     ): Result<SessionBridge>? {
-        val caughtUp = resumeCatchingUp(bridge.sessionId, cwd, cursor, operationsFactory, log) ?: return null
+        val caughtUp =
+            resumeCatchingUp(bridge.sessionId, parameters, cursor, operationsFactory, log) ?: return null
         register(caughtUp.session)
         return runCatching {
-            settleCatchUp(bridge, caughtUp.reply, cwd, canLoad)
+            settleCatchUp(bridge, caughtUp.reply, parameters, canLoad)
             bridge
         }.onFailure { error ->
             if (error is CancellationException &&
@@ -153,15 +156,21 @@ internal class CatchUpAttach(
 @OptIn(UnstableApi::class)
 private suspend fun Client.resumeCatchingUp(
     sessionId: String,
-    cwd: String,
+    parameters: SessionCreationParameters,
     cursor: CatchUpCursor,
     operationsFactory: ClientOperationsFactory,
     log: (String) -> Unit,
 ): CaughtUp? {
     var replyMeta: JsonElement? = null
     val readingReply = operationsFactory.readingReplyMeta { replyMeta = it }
-    val parameters = SessionCreationParameters(cwd = cwd, mcpServers = emptyList(), _meta = cursor.toResumeMeta())
-    return runCatching { resumeSession(SessionId(sessionId), parameters, readingReply) }
+    val resume =
+        SessionCreationParameters(
+            cwd = parameters.cwd,
+            mcpServers = parameters.mcpServers,
+            systemPrompt = parameters.systemPrompt,
+            _meta = cursor.toResumeMeta(),
+        )
+    return runCatching { resumeSession(SessionId(sessionId), resume, readingReply) }
         .onFailure { error ->
             if (error is CancellationException) throw error
             log("catch-up resume $sessionId failed: ${error.message}")
@@ -178,11 +187,11 @@ private suspend fun Client.resumeCatchingUp(
 private suspend fun Client.settleCatchUp(
     bridge: SessionBridge,
     reply: CatchUpReply,
-    cwd: String,
+    parameters: SessionCreationParameters,
     canLoad: Boolean,
 ) {
     reply.epoch?.let { bridge.runtime.catchUpFrom(it) }
-    if (reply.gap && canLoad) loadInto(bridge, cwd, turnRunning = reply.turnActive)
+    if (reply.gap && canLoad) loadInto(bridge, parameters, turnRunning = reply.turnActive)
     // No gap: the runtime that ran this chat's prompts still holds it, ids it delivered included.
     bridge.runtime.settleAttach(
         turnRunning = reply.turnActive,
@@ -197,15 +206,16 @@ private suspend fun Client.settleCatchUp(
  */
 private suspend fun Client.loadInto(
     bridge: SessionBridge,
-    cwd: String,
+    parameters: SessionCreationParameters,
     turnRunning: Boolean,
 ) {
     bridge.beginHydration()
     val params =
         buildJsonObject {
             put("sessionId", bridge.sessionId)
-            put("cwd", cwd)
+            put("cwd", parameters.cwd)
             putJsonArray("mcpServers") {}
+            parameters.systemPrompt?.let { put("systemPrompt", ACPJson.encodeToJsonElement(it)) }
         }
     protocol.sendRequestRaw(MethodName("session/load"), params)
     bridge.completeHydration(turnRunning)

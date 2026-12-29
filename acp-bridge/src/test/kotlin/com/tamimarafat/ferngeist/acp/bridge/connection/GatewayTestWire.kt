@@ -15,6 +15,7 @@ import com.tamimarafat.ferngeist.acp.bridge.connection.callbacks.PermissionFlow
 import com.tamimarafat.ferngeist.acp.bridge.connection.transport.AcpSocket
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionBridge
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionRuntime
+import com.tamimarafat.ferngeist.core.model.SessionHintProvider
 import com.tamimarafat.ferngeist.gateway.gatewayHttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,11 +37,15 @@ internal val testHttpClient = gatewayHttpClient()
 
 /** A connection whose own [AcpConnection.sessions] serves the bridges it makes, as in production. */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal fun newConnection(scope: CoroutineScope = CoroutineScope(UnconfinedTestDispatcher())): AcpConnection =
+internal fun newConnection(
+    scope: CoroutineScope = CoroutineScope(UnconfinedTestDispatcher()),
+    hintProvider: SessionHintProvider? = null,
+): AcpConnection =
     AcpConnection(
         network = AcpNetwork(testHttpClient, ConnectivityStub()),
         resumeAttachToken = { _, _ -> error("no gateway resume in this test") },
         scope = scope,
+        hintProvider = hintProvider,
     )
 
 /** [runtime] stands in for the chat's runtime the hub holds; a fresh one per session when null. */

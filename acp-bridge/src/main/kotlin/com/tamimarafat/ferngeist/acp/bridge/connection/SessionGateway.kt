@@ -5,7 +5,6 @@ import com.agentclientprotocol.client.Client
 import com.agentclientprotocol.client.ClientOperationsFactory
 import com.agentclientprotocol.client.ClientSession
 import com.agentclientprotocol.common.Event
-import com.agentclientprotocol.common.SessionCreationParameters
 import com.agentclientprotocol.model.AcpCreatedSessionResponse
 import com.agentclientprotocol.model.ContentBlock
 import com.agentclientprotocol.model.PermissionOptionId
@@ -155,7 +154,7 @@ internal class SessionGateway(
             connection.diagnosticsStore.appendRpcEntry(RpcDirection.OUTBOUND_REQUEST, "session/new")
             val session =
                 client.newSession(
-                    sessionParameters = SessionCreationParameters(cwd = cwd, mcpServers = emptyList()),
+                    sessionParameters = connection.sessionParameters(cwd),
                     operationsFactory = operationsFactory,
                 )
             registerSession(session, cwd).also { bridge -> epoch?.let { bridge.runtime.catchUpFrom(it) } }
@@ -242,7 +241,9 @@ internal class SessionGateway(
         cursor: CatchUpCursor,
     ): SessionPort? {
         val canLoad = rpc == SessionAttachRpc.LOAD
-        val attached = with(catchUpAttach) { client.attach(bridge, cwd, cursor, canLoad) { registerSession(it, cwd) } }
+        val parameters = connection.sessionParameters(cwd)
+        val attached =
+            with(catchUpAttach) { client.attach(bridge, parameters, cursor, canLoad) { registerSession(it, cwd) } }
         return attached?.getOrElse { error -> handleSessionAttachFailure(error, bridge.sessionId, rpc) }
     }
 
@@ -260,7 +261,7 @@ internal class SessionGateway(
                 // hydrating would wipe the transcript a reattached bridge still holds.
                 if (rpc == SessionAttachRpc.LOAD) bridge.beginHydration()
 
-                val parameters = SessionCreationParameters(cwd = cwd, mcpServers = emptyList())
+                val parameters = connection.sessionParameters(cwd)
                 var replyMeta: JsonElement? = null
                 val readingReply = operationsFactory.readingReplyMeta { replyMeta = it }
                 val session =

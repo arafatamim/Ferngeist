@@ -2,8 +2,12 @@ package com.tamimarafat.ferngeist.acp.bridge.connection
 
 import com.agentclientprotocol.annotations.UnstableApi
 import com.agentclientprotocol.client.Client
+import com.agentclientprotocol.common.SessionCreationParameters
 import com.agentclientprotocol.model.AgentCapabilities
+import com.agentclientprotocol.model.ContentBlock
 import com.agentclientprotocol.model.SessionId
+import com.agentclientprotocol.model.SystemPrompt
+import com.agentclientprotocol.model.SystemPromptMode
 import com.agentclientprotocol.protocol.JsonRpcException
 import com.agentclientprotocol.rpc.JsonRpcErrorCode
 import com.tamimarafat.ferngeist.acp.bridge.connection.callbacks.ElicitationFlow
@@ -11,6 +15,7 @@ import com.tamimarafat.ferngeist.acp.bridge.connection.callbacks.PermissionFlow
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionBridge
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionRuntime
 import com.tamimarafat.ferngeist.acp.bridge.session.deviceRuntime
+import com.tamimarafat.ferngeist.core.model.SessionHint
 import com.tamimarafat.ferngeist.core.model.SessionHintProvider
 import com.tamimarafat.ferngeist.core.model.SessionSummary
 import kotlinx.coroutines.CancellationException
@@ -49,8 +54,11 @@ class AcpConnection(
         session: AcpConnectionConfig.ResumeInfo,
     ) -> String,
     private val scope: CoroutineScope,
-    /** Passed to each [SessionBridge], which sends it once per chat; null sends no hint. */
-    hintProvider: SessionHintProvider? = null,
+    /**
+     * What the agent is told this client renders: the system prompt of every session setup, or for an
+     * agent that takes none, part of the first prompt; see [SessionBridge]. Null sends no hint.
+     */
+    private val hintProvider: SessionHintProvider? = null,
     /** The state each session attached here shows; the hub's, so it outlives this connection. */
     runtimeFor: suspend (sessionId: String) -> SessionRuntime = { deviceRuntime(it) },
 ) {
@@ -211,6 +219,21 @@ class AcpConnection(
     }
 
     /**
+     * The hint as a system prompt for a session setup; null when the agent takes none, so the
+     * first prompt carries it instead.
+     */
+    internal fun hintSystemPrompt(): SystemPrompt? {
+        if (agentCapabilities.value?.sessionCapabilities?.systemPrompt == null) return null
+        val hint = hintProvider?.hint ?: return null
+        return SystemPrompt(SystemPromptMode.APPEND, listOf(ContentBlock.Text(SessionHint.wrap(hint))))
+    }
+
+    /** The parameters of a `session/new`, `session/load` or `session/resume` in [cwd]. */
+    @OptIn(UnstableApi::class)
+    internal fun sessionParameters(cwd: String): SessionCreationParameters =
+        SessionCreationParameters(cwd = cwd, mcpServers = emptyList(), systemPrompt = hintSystemPrompt())
+
+    /**
      * Re-attaches the sessions held before a background reconnect. Runs before the
      * reconnect announces Connected, so a chat screen's own recovery then finds its
      * session registered instead of loading it a second time. A failure is left to
@@ -218,6 +241,8 @@ class AcpConnection(
      */
     @Suppress("TooGenericExceptionCaught")
     private suspend fun restoreSessions(result: AcpInitializeResult) {
+        // The `Initialized` event that publishes these may not have been collected yet.
+        _agentCapabilities.value = result.agentCapabilities
         val rpc = result.agentCapabilities.sessionAttachRpc()
         val toRestore = sessionsToRestore.entries.associate { it.key to it.value }
         sessionsToRestore.clear()

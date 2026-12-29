@@ -144,7 +144,7 @@ object AppModule {
             blobCache = blobCache,
         )
 
-    /** The first-prompt hint every new session's bridge carries. */
+    /** The hint every connection gives its agent. */
     @Provides
     @Singleton
     fun provideSessionHintProvider(genUiHint: GenUiHintProvider): SessionHintProvider = genUiHint

@@ -9,7 +9,7 @@ object SessionHint {
     private const val MARKER = "<ferngeist-instructions>"
     private const val END_MARKER = "</ferngeist-instructions>"
 
-    /** [body] wrapped in the instruction tags, ready to prepend to the first prompt. */
+    /** [body] wrapped in the instruction tags, for the system prompt or the front of the first prompt. */
     fun wrap(body: String): String = "$MARKER\n${body.trimEnd()}\n$END_MARKER"
 
     /** [text] without the complete tagged span it opens with. Tags anywhere else are the user's own words. */

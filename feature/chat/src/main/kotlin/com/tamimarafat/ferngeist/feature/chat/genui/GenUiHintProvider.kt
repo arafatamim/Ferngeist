@@ -6,7 +6,7 @@ import com.tamimarafat.ferngeist.feature.chat.genui.replies.MAX_REPLY_OPTIONS
 import javax.inject.Inject
 
 /**
- * The hint body sent with the first prompt; `SessionHint` adds the tags that frame it.
+ * The hint body an agent is sent about what the chat renders; `SessionHint` adds the tags that frame it.
  * Loaded once per process: the text is immutable.
  */
 class GenUiHintProvider

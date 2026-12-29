@@ -81,7 +81,7 @@ class SessionBridge(
     /** The chat's state, which outlives this bridge's connection when the hub owns it. */
     internal val runtime: SessionRuntime = deviceRuntime(sessionId),
     defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
-    /** Sent once, with the first prompt that is not a slash command; null sends no hint. */
+    /** Sent with the first prompt that is not a slash command, unless the session's system prompt has it. */
     private val hintProvider: SessionHintProvider? = null,
 ) : SessionPort {
     override val snapshot: StateFlow<SessionSnapshot> = runtime.snapshot
@@ -176,8 +176,10 @@ class SessionBridge(
             clientId = clientId,
             extras = extras,
         )
-        // The hint is agent context, not the user's optimistic bubble: only the wire carries it.
-        val hint = if (hintDue) hintProvider?.hint?.let { SessionHint.wrap(it) } else null
+        // The hint is agent context, not the user's optimistic bubble: only the wire carries it. An
+        // agent that takes a system prompt already has it from the session's setup.
+        val hintInPrompt = hintDue && connectionManager?.hintSystemPrompt() == null
+        val hint = if (hintInPrompt) hintProvider?.hint?.let { SessionHint.wrap(it) } else null
         val blocks =
             buildList {
                 hint?.let { add(ContentBlock.Text(it)) }
