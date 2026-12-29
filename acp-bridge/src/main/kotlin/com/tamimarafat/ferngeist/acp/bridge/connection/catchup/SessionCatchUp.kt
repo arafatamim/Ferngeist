@@ -6,6 +6,7 @@ import com.agentclientprotocol.client.ClientSession
 import com.agentclientprotocol.common.Event
 import com.agentclientprotocol.common.SessionCreationParameters
 import com.agentclientprotocol.model.AcpWithMeta
+import com.agentclientprotocol.model.MaybeUndefined
 import com.agentclientprotocol.model.SessionId
 import com.agentclientprotocol.model.SessionUpdate
 import com.agentclientprotocol.protocol.JsonRpcException
@@ -51,7 +52,22 @@ internal data class CatchUpReply(
 
 /** The gateway's number for [update], or null for a frame it did not number (a direct agent). */
 internal fun updateSeq(update: SessionUpdate): Long? =
-    ((update as? AcpWithMeta)?._meta as? JsonObject)?.get(SEQ_KEY)?.jsonPrimitive?.longOrNull
+    (metaOf(update) as? JsonObject)?.get(SEQ_KEY)?.jsonPrimitive?.longOrNull
+
+/**
+ * [update]'s `_meta`. The kinds that wrap a payload keep it there, and a number missed here makes
+ * a catch-up drop every later update as out of order.
+ */
+@OptIn(UnstableApi::class)
+private fun metaOf(update: SessionUpdate): JsonElement? =
+    when (update) {
+        is AcpWithMeta -> update._meta
+        is SessionUpdate.Notice -> update.notice._meta
+        is SessionUpdate.CompactionUpdate -> (update.update._meta as? MaybeUndefined.Value)?.value
+        is SessionUpdate.CompactionSummaryChunk -> update.chunk._meta
+        is SessionUpdate.SessionMessage -> (update._meta as? MaybeUndefined.Value)?.value
+        else -> null
+    }
 
 /** The client's id for the prompt a replayed user message echoes, when the gateway tagged it. */
 internal fun promptClientId(update: SessionUpdate): String? =

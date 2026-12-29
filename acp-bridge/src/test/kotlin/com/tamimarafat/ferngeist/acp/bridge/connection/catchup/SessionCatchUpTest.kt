@@ -40,6 +40,12 @@ class SessionCatchUpTest {
         """{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"$text"},""" +
         """"_meta":{"ferngeist/seq":$seq}}}}"""
 
+    private fun update(
+        body: String,
+        seq: Long,
+    ) = """{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":""" +
+        """{$body,"_meta":{"ferngeist/seq":$seq}}}}"""
+
     private fun promptEcho(
         text: String,
         clientId: String,
@@ -111,6 +117,37 @@ class SessionCatchUpTest {
 
             assertEquals("hello!", bridge.replyText())
             assertEquals(CatchUpCursor("e1", 6), bridge.runtime.catchUpFrom(null))
+        }
+
+    @Test
+    fun `no kind of replayed update makes the catch-up drop the ones after it`() =
+        runTest {
+            val others =
+                listOf(
+                    """"sessionUpdate":"available_commands_update","availableCommands":[]""",
+                    """"sessionUpdate":"current_mode_update","currentModeId":"plan"""",
+                    """"sessionUpdate":"notice","severity":"info","title":"Heads up"""",
+                    """"sessionUpdate":"compaction_update","compactionId":"c1","status":"in_progress"""",
+                    """"sessionUpdate":"compaction_summary_chunk","compactionId":"c1",""" +
+                        """"content":{"type":"text","text":"sum"}""",
+                    """"sessionUpdate":"session_message","messageId":"m1"""",
+                )
+            val replay = others.mapIndexed { index, body -> update(body, 5L + index) }
+            val last = 5L + others.size
+            val transport =
+                ScriptedTransport(
+                    mapOf("session/resume" to replay + chunk("lo", last) + catchUpReply(true, false)),
+                )
+            val gateway = attachOver(transport, restoredMidTurn())
+
+            val bridge = gateway.attachSession(SessionAttachRpc.LOAD, "s1", "/w", epoch = "e1") as SessionBridge
+
+            // Notices and compactions are rows of their own, so the reply's text spans messages.
+            val replied =
+                bridge.snapshot.value.messages
+                    .flatMap { it.segments }
+            assertEquals("hello", replied.joinToString("") { it.text })
+            assertEquals(CatchUpCursor("e1", last), bridge.runtime.catchUpFrom(null))
         }
 
     @Test
