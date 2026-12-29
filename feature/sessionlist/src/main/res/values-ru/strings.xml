@@ -14,6 +14,7 @@
     </plurals>
 
     <string name="sessionlist_auth_title">Аутентификация %1$s</string>
+    <string name="sessionlist_auth_not_signed_in">Вход не выполнен</string>
     <string name="sessionlist_untitled">Сессия без названия</string>
     <string name="sessionlist_empty_title">Сессии отсутствуют</string>
     <string name="sessionlist_empty_subtitle_listed">Здесь появятся сессии с сервера</string>

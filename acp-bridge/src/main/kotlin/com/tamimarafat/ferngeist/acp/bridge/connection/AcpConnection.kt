@@ -90,6 +90,15 @@ class AcpConnection(
     /** Available authentication methods for this server. */
     private val authMethodsFlow = MutableStateFlow<List<AcpAuthMethodInfo>>(emptyList())
 
+    // Guards the auth status snapshot against stale replies: a query, notification or clear bumps
+    // the version, and a reply is stored only if nothing bumped it after that query started.
+    private val authStatusLock = Any()
+    private var authStatusVersion = 0L
+
+    /** Current auth status snapshot; null = unknown or unsupported. */
+    private val _authStatus = MutableStateFlow<AcpAuthStatus?>(null)
+    val authStatus: StateFlow<AcpAuthStatus?> = _authStatus.asStateFlow()
+
     /** Append-only diagnostic timeline for debugging and error display. */
     internal val diagnosticsStore = AcpDiagnosticsStore()
     val diagnostics: StateFlow<ConnectionDiagnostics> = diagnosticsStore.diagnostics
@@ -131,6 +140,17 @@ class AcpConnection(
                     override suspend fun emitManagerEvent(event: AcpManagerEvent) {
                         _events.emit(event)
                     }
+
+                    override fun onAuthStatusUpdate(status: AcpAuthStatus) = recordAuthStatusUpdate(status)
+
+                    override fun beginAuthStatusQuery(): Long = authStatusQueryBaseline()
+
+                    override fun onAuthStatusResult(
+                        baseline: Long,
+                        status: AcpAuthStatus,
+                    ) = recordAuthStatusResult(baseline, status)
+
+                    override fun onAuthStatusQueryFailed(baseline: Long) = recordAuthStatusQueryFailed(baseline)
 
                     // Runs after a background reconnect's handshake, before Connected is announced.
                     override suspend fun onReconnected(result: AcpInitializeResult) {
@@ -179,9 +199,7 @@ class AcpConnection(
                     }
 
                     is AcpManagerEvent.Disconnected -> {
-                        _agentCapabilities.value = null
-                        _agentInfo.value = null
-                        authMethodsFlow.value = emptyList()
+                        resetAgentMetadata()
                     }
 
                     else -> {}
@@ -300,10 +318,12 @@ class AcpConnection(
     }
 
     suspend fun initialize(): AcpInitializeResult? {
+        clearAuthStatus()
         val result = transportClient.handshake.initialize()
         _agentCapabilities.value = result?.agentCapabilities
         _agentInfo.value = result?.agentInfo
         authMethodsFlow.value = result?.authMethods.orEmpty()
+        if (result == null) clearAuthStatus()
         return result
     }
 
@@ -422,6 +442,47 @@ class AcpConnection(
         _agentCapabilities.value = null
         _agentInfo.value = null
         authMethodsFlow.value = emptyList()
+        clearAuthStatus()
+    }
+
+    /** Stores an `auth/status_update` snapshot synchronously, invalidating in-flight queries. */
+    internal fun recordAuthStatusUpdate(status: AcpAuthStatus) {
+        synchronized(authStatusLock) {
+            authStatusVersion++
+            _authStatus.value = status
+        }
+    }
+
+    private fun authStatusQueryBaseline(): Long =
+        synchronized(authStatusLock) {
+            authStatusVersion++
+            authStatusVersion
+        }
+
+    private fun recordAuthStatusResult(
+        baseline: Long,
+        status: AcpAuthStatus,
+    ) {
+        synchronized(authStatusLock) {
+            if (authStatusVersion == baseline) _authStatus.value = status
+        }
+    }
+
+    private fun recordAuthStatusQueryFailed(baseline: Long) {
+        synchronized(authStatusLock) {
+            if (authStatusVersion == baseline) clearAuthStatusLocked()
+        }
+    }
+
+    private fun clearAuthStatus() {
+        synchronized(authStatusLock) {
+            clearAuthStatusLocked()
+        }
+    }
+
+    private fun clearAuthStatusLocked() {
+        authStatusVersion++
+        _authStatus.value = null
     }
 
     internal fun logError(
@@ -431,12 +492,23 @@ class AcpConnection(
         val _ = runCatching { android.util.Log.e("AcpConnection", message, throwable) }
     }
 
+    /**
+     * Raises the auth challenge when the agent already reported `unauthenticated` and offers auth
+     * methods, so createSession asks for sign-in instead of sending a doomed `session/new`.
+     */
+    internal fun requireSignedIn() {
+        if (authStatus.value?.state != AcpAuthState.UNAUTHENTICATED) return
+        if (authMethodsFlow.value.isEmpty()) return
+        authRequiredException("Authentication required")?.let { throw it }
+    }
+
     internal fun toAuthRequiredException(error: Throwable): AcpAuthenticationRequiredException? {
         if (!isAuthenticationRequiredError(error)) return null
-        val challenge =
-            currentAuthChallenge(
-                message = formatAcpErrorMessage(error, "Authentication required"),
-            ) ?: return null
+        return authRequiredException(formatAcpErrorMessage(error, "Authentication required"))
+    }
+
+    private fun authRequiredException(message: String): AcpAuthenticationRequiredException? {
+        val challenge = currentAuthChallenge(message) ?: return null
         diagnosticsStore.appendError("authentication", challenge.message)
         return AcpAuthenticationRequiredException(challenge)
     }

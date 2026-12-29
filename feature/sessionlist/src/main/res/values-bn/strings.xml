@@ -12,6 +12,7 @@
     </plurals>
 
     <string name="sessionlist_auth_title">%1$s যাচাই করুন</string>
+    <string name="sessionlist_auth_not_signed_in">সাইন ইন করা হয়নি</string>
     <string name="sessionlist_untitled">শিরোনামহীন সেশন</string>
     <string name="sessionlist_empty_title">কোনো সেশন নেই</string>
     <string name="sessionlist_empty_subtitle_listed">সার্ভারের সেশনগুলো এখানে দেখাবে</string>

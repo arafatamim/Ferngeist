@@ -72,6 +72,7 @@ fun ConnectionDiagnosticsSheet(
     usage: UsageState? = null,
     quota: List<AgentQuota>? = null,
     fetchQuota: (suspend () -> List<AgentQuota>?)? = null,
+    headerContent: @Composable () -> Unit = {},
 ) {
     val loadedQuota by produceState(initialValue = QuotaDisplayState(quota), fetchQuota) {
         if (fetchQuota != null) {
@@ -95,7 +96,14 @@ fun ConnectionDiagnosticsSheet(
                 enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
             ),
     ) {
-        DiagnosticsSheetContent(connectionState, diagnostics, usage, loadedQuota.quota, loadedQuota.codexBarMissing)
+        DiagnosticsSheetContent(
+            connectionState,
+            diagnostics,
+            usage,
+            loadedQuota.quota,
+            loadedQuota.codexBarMissing,
+            headerContent,
+        )
     }
 }
 
@@ -107,6 +115,7 @@ internal fun DiagnosticsSheetContent(
     usage: UsageState?,
     quota: List<AgentQuota>?,
     codexBarMissing: Boolean = false,
+    headerContent: @Composable () -> Unit = {},
 ) {
     Column(
         modifier =
@@ -117,6 +126,7 @@ internal fun DiagnosticsSheetContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         DiagnosticsHeader(connectionState, diagnostics.serverUrl)
+        headerContent()
         usage?.let { UsageSection(it) }
         if (codexBarMissing) {
             Text(

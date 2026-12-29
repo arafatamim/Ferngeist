@@ -1,9 +1,16 @@
 package com.tamimarafat.ferngeist.feature.sessionlist.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.key
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.tamimarafat.ferngeist.acp.bridge.connection.AcpAuthState
+import com.tamimarafat.ferngeist.acp.bridge.connection.AcpAuthStatus
 import com.tamimarafat.ferngeist.core.common.ui.auth.AuthenticationDialog
 import com.tamimarafat.ferngeist.core.common.ui.diagnostics.ConnectionDiagnosticsSheet
 import com.tamimarafat.ferngeist.core.model.AgentInstallProgress
@@ -47,6 +54,7 @@ internal fun SessionListOverlays(
     showConnectionStatusDialog: Boolean,
     connectionState: ChatConnectionState,
     connectionDiagnostics: ChatConnectionDiagnostics,
+    authStatus: AcpAuthStatus?,
     fetchQuota: suspend () -> List<com.tamimarafat.ferngeist.core.model.AgentQuota>?,
     onDismissConnectionStatusDialog: () -> Unit,
     pendingAuthentication: SessionListPendingAuthentication?,
@@ -99,6 +107,7 @@ internal fun SessionListOverlays(
         SessionConnectionStatusDialog(
             connectionState = connectionState,
             diagnostics = connectionDiagnostics,
+            authStatus = authStatus,
             fetchQuota = fetchQuota,
             onDismiss = onDismissConnectionStatusDialog,
         )
@@ -163,6 +172,7 @@ private fun SessionCwdDialog(
 private fun SessionConnectionStatusDialog(
     connectionState: ChatConnectionState,
     diagnostics: ChatConnectionDiagnostics,
+    authStatus: AcpAuthStatus?,
     fetchQuota: suspend () -> List<com.tamimarafat.ferngeist.core.model.AgentQuota>?,
     onDismiss: () -> Unit,
 ) {
@@ -171,7 +181,36 @@ private fun SessionConnectionStatusDialog(
         diagnostics = diagnostics,
         fetchQuota = fetchQuota,
         onDismiss = onDismiss,
+        headerContent = { SessionAuthStatus(authStatus) },
     )
+}
+
+@Composable
+private fun SessionAuthStatus(status: AcpAuthStatus?) {
+    if (status == null || status.state == AcpAuthState.UNKNOWN) return
+    if (status.state == AcpAuthState.UNAUTHENTICATED) {
+        Text(
+            text = stringResource(R.string.sessionlist_auth_not_signed_in),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        return
+    }
+    val active = status.accounts.filter { it.active == true }
+    val accounts = active.ifEmpty { status.accounts }
+    if (accounts.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        accounts.forEach { account ->
+            Text(account.label, style = MaterialTheme.typography.bodyMedium)
+            account.description?.takeIf { it.isNotBlank() }?.let { description ->
+                Text(
+                    description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
 }
 
 @Composable

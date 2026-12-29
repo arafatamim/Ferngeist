@@ -13,6 +13,7 @@
     </plurals>
 
     <string name="sessionlist_auth_title">Autenticar %1$s</string>
+    <string name="sessionlist_auth_not_signed_in">Sessão não iniciada</string>
     <string name="sessionlist_untitled">Sessão sem título</string>
     <string name="sessionlist_empty_title">Sem sessões</string>
     <string name="sessionlist_empty_subtitle_listed">As sessões do servidor aparecerão aqui</string>

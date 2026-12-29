@@ -27,12 +27,15 @@ import com.tamimarafat.ferngeist.acp.bridge.connection.AuthEnvVarInfo
 import com.tamimarafat.ferngeist.acp.bridge.connection.RpcDirection
 import com.tamimarafat.ferngeist.acp.bridge.connection.callbacks.withSteeringMeta
 import com.tamimarafat.ferngeist.acp.bridge.connection.formatAcpErrorMessage
+import com.tamimarafat.ferngeist.acp.bridge.connection.toAcpAuthStatus
 import io.ktor.client.request.url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+
+private const val AUTH_STATUS_TIMEOUT_MS = 10_000L
 
 /** Runs ACP initialization and authentication against the currently owned socket client. */
 internal class AcpHandshake(
@@ -73,6 +76,7 @@ internal class AcpHandshake(
 
             diagnosticsStore.recordInitialization(mapped)
             scope.launch { listener.emitManagerEvent(AcpManagerEvent.Initialized(result)) }
+            if (info.capabilities.auth.status != null) scope.launch { queryAuthStatus(client) }
             result
         }.getOrElse { error ->
             if (error is CancellationException && error !is kotlinx.coroutines.TimeoutCancellationException) throw error
@@ -93,6 +97,7 @@ internal class AcpHandshake(
             client.authenticate(AuthMethodId(methodId))
             onAuthenticated(methodId)
             scope.launch { listener.emitManagerEvent(AcpManagerEvent.Authenticated(methodId)) }
+            if (advertisesAuthStatus(client)) queryAuthStatus(client)
             AcpAuthenticateResult.Success
         }.getOrElse { error ->
             if (error is CancellationException) throw error
@@ -101,6 +106,26 @@ internal class AcpHandshake(
             scope.launch { listener.emitManagerEvent(AcpManagerEvent.Error(error)) }
             AcpAuthenticateResult.Failure(message)
         }
+    }
+
+    private fun advertisesAuthStatus(client: Client): Boolean =
+        runCatching { client.agentInfo.capabilities.auth.status != null }.getOrDefault(false)
+
+    /** Stores an `auth/status` reply unless a notification, clear or newer query superseded it. */
+    private suspend fun queryAuthStatus(client: Client) {
+        val baseline = listener.beginAuthStatusQuery()
+        diagnosticsStore.appendRpcEntry(RpcDirection.OUTBOUND_REQUEST, "auth/status")
+        val status =
+            runCatching {
+                withTimeout(AUTH_STATUS_TIMEOUT_MS) { client.authStatus() }
+            }.getOrElse { error ->
+                if (error is CancellationException && error !is TimeoutCancellationException) throw error
+                diagnosticsStore.appendRpcEntry(RpcDirection.INBOUND_ERROR, "auth/status")
+                listener.onAuthStatusQueryFailed(baseline)
+                return
+            }
+        diagnosticsStore.appendRpcEntry(RpcDirection.INBOUND_RESULT, "auth/status")
+        listener.onAuthStatusResult(baseline, status.toAcpAuthStatus())
     }
 }
 

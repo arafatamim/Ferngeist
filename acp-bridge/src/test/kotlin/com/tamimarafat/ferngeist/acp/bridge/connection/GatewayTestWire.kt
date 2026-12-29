@@ -150,8 +150,9 @@ internal class FailingSendTransport(
  * the test pins the gateway's catch-up contract, not the SDK's model of it.
  */
 internal class ScriptedTransport(
-    private val scripts: Map<String, List<String>>,
+    scripts: Map<String, List<String>>,
 ) : Transport {
+    private val scripts = scripts.toMutableMap()
     val sentMethods = mutableListOf<String>()
 
     /** The params of each request sent, in order. */
@@ -171,6 +172,14 @@ internal class ScriptedTransport(
 
     /** Delivers [json] from the agent outside any script, as an unprompted request or notification. */
     fun receive(json: String) = onFrame(parseTransportFrame(json))
+
+    /** Replaces the answer for later requests of [method], for tests that answer it differently per call. */
+    fun script(
+        method: String,
+        frames: List<String>,
+    ) {
+        scripts[method] = frames
+    }
 
     /** Closes the connection from the agent's side, as a dropped socket does. */
     fun drop() = closeHandler()

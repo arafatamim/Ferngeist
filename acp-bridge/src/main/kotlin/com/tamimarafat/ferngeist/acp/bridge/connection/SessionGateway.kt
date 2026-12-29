@@ -143,6 +143,7 @@ internal class SessionGateway(
         val client =
             connection.sdkClient
                 ?: throw AcpDisconnectedException()
+        connection.requireSignedIn()
         return runCatching {
             connection.diagnosticsStore.appendRpcEntry(RpcDirection.OUTBOUND_REQUEST, "session/new")
             var operations: BridgeSessionOperations? = null

@@ -20,6 +20,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
 import com.agentclientprotocol.annotations.UnstableApi
+import com.tamimarafat.ferngeist.acp.bridge.connection.AcpAuthStatus
 import com.tamimarafat.ferngeist.core.model.ChatConnectionDiagnostics
 import com.tamimarafat.ferngeist.core.model.ChatConnectionState
 import com.tamimarafat.ferngeist.core.model.SessionSummary
@@ -59,6 +60,7 @@ internal class SessionRowsUi(
 internal class ConnectionUi(
     val connectionState: ChatConnectionState,
     val connectionDiagnostics: ChatConnectionDiagnostics,
+    val authStatus: AcpAuthStatus?,
     val showConnectionStatusDialog: MutableState<Boolean>,
     val pendingAuthentication: SessionListPendingAuthentication?,
     val selectedAuthMethodId: MutableState<String?>,
@@ -154,6 +156,7 @@ internal fun rememberSessionListState(
     val closableSessionIds = viewModel.closableSessionIds.collectAsState().value
     val connectionState = viewModel.connectionState.collectAsState().value
     val connectionDiagnostics = viewModel.connectionDiagnostics.collectAsState().value
+    val authStatus = viewModel.authStatus.collectAsState().value
     val snackbarHostState = remember { SnackbarHostState() }
     val recentCwds = viewModel.recentCwds.collectAsState().value
     val projects = viewModel.projects.collectAsState().value
@@ -201,6 +204,7 @@ internal fun rememberSessionListState(
             ConnectionUi(
                 connectionState = connectionState,
                 connectionDiagnostics = connectionDiagnostics,
+                authStatus = authStatus,
                 showConnectionStatusDialog = showConnectionStatusDialog,
                 pendingAuthentication = pendingAuthentication,
                 selectedAuthMethodId = selectedAuthMethodId,

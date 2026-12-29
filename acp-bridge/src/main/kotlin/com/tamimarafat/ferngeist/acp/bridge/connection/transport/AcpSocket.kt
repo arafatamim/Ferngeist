@@ -9,6 +9,7 @@ import com.tamimarafat.ferngeist.acp.bridge.connection.AcpDiagnosticsStore
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpTransportListener
 import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.onRemoteTurnEnded
 import com.tamimarafat.ferngeist.acp.bridge.connection.gateway.onRemoteResumed
+import com.tamimarafat.ferngeist.acp.bridge.connection.registerAuthStatusUpdates
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.webSocketSession
@@ -83,6 +84,7 @@ internal class AcpSocket(
         return true
     }
 
+    @OptIn(UnstableApi::class)
     private fun startProtocol(
         webSocketSession: DefaultClientWebSocketSession,
         resetState: () -> Unit,
@@ -108,6 +110,7 @@ internal class AcpSocket(
         transport.onClose { scope.launch { handleTermination(transport, resetState) } }
         protocol.onRemoteTurnEnded(listener::onRemoteTurnEnded)
         protocol.onRemoteResumed(listener::onRemoteResumed)
+        protocol.registerAuthStatusUpdates(listener::onAuthStatusUpdate)
         protocol.start()
         return protocol
     }

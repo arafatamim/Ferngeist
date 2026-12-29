@@ -3,6 +3,7 @@ package com.tamimarafat.ferngeist.acp.bridge.catalog
 import com.agentclientprotocol.annotations.UnstableApi
 import com.agentclientprotocol.model.AgentCapabilities
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpAuthMethodInfo
+import com.tamimarafat.ferngeist.acp.bridge.connection.AcpAuthStatus
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpAuthenticateResult
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpAuthenticationRequiredException
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpConnection
@@ -434,6 +435,17 @@ class SessionCatalog(
             ?.agentCapabilities
             ?.value
             ?: hub.trackedManagerFor(serverId)?.agentCapabilities?.value
+
+    /**
+     * Auth status observed by the last listing for [serverId], falling back to the status
+     * of a chat transport tracked for it.
+     */
+    fun authStatus(serverId: String): AcpAuthStatus? =
+        listingSessions[serverId]
+            ?.browserTransport
+            ?.authStatus
+            ?.value
+            ?: hub.trackedManagerFor(serverId)?.authStatus?.value
 
     /** Live diagnostics of the listing transport for [serverId]; null while it holds no transport. */
     fun listingDiagnostics(serverId: String): ChatConnectionDiagnostics? =

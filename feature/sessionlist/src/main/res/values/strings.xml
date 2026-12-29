@@ -12,6 +12,7 @@
     </plurals>
 
     <string name="sessionlist_auth_title">Authenticate %1$s</string>
+    <string name="sessionlist_auth_not_signed_in">Not signed in</string>
     <string name="sessionlist_untitled">Untitled Session</string>
     <string name="sessionlist_empty_title">No sessions</string>
     <string name="sessionlist_empty_subtitle_listed">Sessions from the server will appear here</string>

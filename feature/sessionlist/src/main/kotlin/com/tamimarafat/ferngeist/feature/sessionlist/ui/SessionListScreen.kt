@@ -162,6 +162,7 @@ fun SessionListScreen(
         showConnectionStatusDialog = state.connection.showConnectionStatusDialog.value,
         connectionState = state.connection.connectionState,
         connectionDiagnostics = state.connection.connectionDiagnostics,
+        authStatus = state.connection.authStatus,
         fetchQuota = androidx.compose.runtime.remember(viewModel) { viewModel::fetchProviderQuotas },
         onDismissConnectionStatusDialog = { state.connection.showConnectionStatusDialog.value = false },
         pendingAuthentication = state.connection.pendingAuthentication,
@@ -189,7 +190,10 @@ fun SessionListScreen(
             state.project.showCwdDialog.value = true
         },
         onSelectRepo = viewModel::updateCurrentCwd,
-        onShowConnectionStatusDialog = { state.connection.showConnectionStatusDialog.value = true },
+        onShowConnectionStatusDialog = {
+            viewModel.refreshAuthStatus()
+            state.connection.showConnectionStatusDialog.value = true
+        },
         showBackButton = showBackButton,
         sharedBoundsEnabled = sharedBoundsEnabled,
         onNavigateBack = onNavigateBack,

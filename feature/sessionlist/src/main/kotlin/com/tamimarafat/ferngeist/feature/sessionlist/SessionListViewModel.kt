@@ -9,6 +9,7 @@ import com.tamimarafat.ferngeist.acp.bridge.catalog.CatalogAuthMethod
 import com.tamimarafat.ferngeist.acp.bridge.catalog.SessionCatalog
 import com.tamimarafat.ferngeist.acp.bridge.catalog.SessionCatalog.ListSessionsResult
 import com.tamimarafat.ferngeist.acp.bridge.catalog.project.ProjectCatalog
+import com.tamimarafat.ferngeist.acp.bridge.connection.AcpAuthStatus
 import com.tamimarafat.ferngeist.core.common.IoDispatcher
 import com.tamimarafat.ferngeist.core.model.ChatConnectionDiagnostics
 import com.tamimarafat.ferngeist.core.model.ChatConnectionState
@@ -187,6 +188,13 @@ class SessionListViewModel
                 sessionCatalog.agentCapabilities(serverId),
             )
         val agentCapabilities: StateFlow<AgentCapabilities?> = _agentCapabilities.asStateFlow()
+
+        /** Last-known auth status for this server (from catalog listings). */
+        private val _authStatus =
+            MutableStateFlow<AcpAuthStatus?>(
+                sessionCatalog.authStatus(serverId),
+            )
+        val authStatus: StateFlow<AcpAuthStatus?> = _authStatus.asStateFlow()
 
         /** Last-known transport diagnostics for this server (from catalog listings). */
         private val _connectionDiagnostics =
@@ -496,6 +504,12 @@ class SessionListViewModel
         private fun syncCatalogObservables() {
             sessionCatalog.agentCapabilities(serverId)?.let { _agentCapabilities.value = it }
             sessionCatalog.listingDiagnostics(serverId)?.let { _connectionDiagnostics.value = it }
+            _authStatus.value = sessionCatalog.authStatus(serverId)
+        }
+
+        /** Re-reads the connection's auth status when the status dialog opens. */
+        fun refreshAuthStatus() {
+            _authStatus.value = sessionCatalog.authStatus(serverId)
         }
 
         /**

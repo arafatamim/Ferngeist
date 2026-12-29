@@ -11,6 +11,7 @@
     </plurals>
 
     <string name="sessionlist_auth_title">身份验证 %1$s</string>
+    <string name="sessionlist_auth_not_signed_in">未登录</string>
     <string name="sessionlist_untitled">无标题会话</string>
     <string name="sessionlist_empty_title">暂无会话</string>
     <string name="sessionlist_empty_subtitle_listed">来自服务器的会话将显示在此处</string>
