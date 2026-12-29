@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tamimarafat.ferngeist.core.common.ui.SessionSharedBoundsKey
+import com.tamimarafat.ferngeist.core.common.ui.motion.rememberReduceMotion
 import com.tamimarafat.ferngeist.core.git.ui.FilePickerSheet
 import com.tamimarafat.ferngeist.core.git.ui.FileSheet
 import com.tamimarafat.ferngeist.core.git.ui.git.GitCompareUi
@@ -61,6 +62,7 @@ import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.markdown.files.ChatFileMarkdownRenderer
 import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.fullscreen.ComposerMode
+import com.tamimarafat.ferngeist.feature.chat.ui.flight.PromptFlightOverlay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -144,6 +146,9 @@ internal fun ChatScreenScaffold(
         val chatOffset = remember { Animatable(0f) }
 
         val switcherState by viewModel.switcherUiState.collectAsStateWithLifecycle()
+        val flights = screenState.mutations.promptFlights
+        val reduceMotion = rememberReduceMotion()
+        SideEffect { flights.enabled = !reduceMotion }
 
         Box(
             modifier = Modifier.fillMaxSize().offset { IntOffset(chatOffset.value.roundToInt(), 0) },
@@ -197,10 +202,14 @@ internal fun ChatScreenScaffold(
                     quoteSelection = quoteSelection,
                 )
             }
+            PromptFlightOverlay(flights, Modifier.matchParentSize().zIndex(PROMPT_FLIGHT_Z))
             ChatScreenSnackbar(screenState)
         }
     }
 }
+
+/** Over the composer (1), which a prompt lifts out of, and under the snackbar (2). */
+private const val PROMPT_FLIGHT_Z = 1.5f
 
 /** Opens a file in one step, or asks the reader to pick among the [candidates] a shared name could mean. */
 @Composable
@@ -276,10 +285,11 @@ private fun BoxScope.ChatScreenContentOverlays(
             enabled = hasWorkspace,
             openFile = rememberOpenFile(viewModel, fileCandidates),
         )
+    val flights = screenState.mutations.promptFlights
     // A new lambda on every recomposition; the host must not be rebuilt for it.
     val sendReply by rememberUpdatedState(screenState.actions.sendReply)
     val host =
-        remember(artifacts, viewModel, audioPlaybackController, quoteSelection, replyDraft) {
+        remember(artifacts, viewModel, audioPlaybackController, quoteSelection, replyDraft, flights) {
             MarkdownHost(
                 artifacts,
                 viewModel.images,
@@ -288,6 +298,7 @@ private fun BoxScope.ChatScreenContentOverlays(
                 replyDraft,
                 chips = null,
                 send = { sendReply(it) },
+                flights = flights,
             )
         }
     CompositionLocalProvider(

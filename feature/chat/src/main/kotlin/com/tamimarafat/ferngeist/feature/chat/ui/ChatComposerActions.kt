@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.ui.focus.FocusManager
 import com.tamimarafat.ferngeist.core.model.ChatCommand
 import com.tamimarafat.ferngeist.core.model.ChatConfigValue
+import com.tamimarafat.ferngeist.core.model.MessageDeliveryStatus
 import com.tamimarafat.ferngeist.feature.chat.COMMAND_RECENTS_MIN_COUNT
 import com.tamimarafat.ferngeist.feature.chat.ChatIntent
 import com.tamimarafat.ferngeist.feature.chat.ChatState
@@ -40,15 +41,18 @@ internal fun CoroutineScope.rememberSendHandlers(
         if (hasContent) {
             confirmOrSend(viewModel, mutations) {
                 val draft = mutations.messageText.text.toString()
-                viewModel.dispatch(
+                val intent =
                     ChatIntent.SendMessage(
                         text = draft,
                         images = mutations.selectedImages.value,
                         files = mutations.selectedFiles.value,
                         audios = mutations.selectedAudios.value,
                         resourceLinks = mutations.selectedResourceLinks.value,
-                    ),
-                )
+                    )
+                // A prompt behind a queued one is joined onto it, so no bubble of its own ever shows.
+                val joins = state.pendingMessages.any { it.status == MessageDeliveryStatus.QUEUED }
+                if (!joins) mutations.promptFlights.departDraft(intent.clientId)
+                viewModel.dispatch(intent)
                 recordSentSlashCommand(draft, state, viewModel.recentSelectionStore)
                 scrollHandle.onSendMessage()
                 mutations.messageText.clearText()
@@ -64,8 +68,12 @@ internal fun CoroutineScope.rememberSendHandlers(
 
     // --- Text sent on its own (commands sheet, suggested reply): the composer keeps what it holds ---
     val sendText: (String) -> Unit = { text ->
+        // Taken now, whatever comes of the send: left behind it would launch the next one.
+        val departure = mutations.promptFlights.takeStaged()
         confirmOrSend(viewModel, mutations) {
-            viewModel.dispatch(ChatIntent.SendMessage(text))
+            val intent = ChatIntent.SendMessage(text)
+            mutations.promptFlights.depart(intent.clientId, departure)
+            viewModel.dispatch(intent)
             scrollHandle.onSendMessage()
         }
     }

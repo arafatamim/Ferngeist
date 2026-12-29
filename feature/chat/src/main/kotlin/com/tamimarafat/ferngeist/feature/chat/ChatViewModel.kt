@@ -34,6 +34,7 @@ import com.tamimarafat.ferngeist.feature.chat.markdown.image.ChatImageLoader
 import com.tamimarafat.ferngeist.feature.chat.pending.reconcileEchoes
 import com.tamimarafat.ferngeist.feature.chat.queue.ChatOfflineQueueController
 import com.tamimarafat.ferngeist.feature.chat.queue.ChatPromptPersistence
+import com.tamimarafat.ferngeist.feature.chat.queue.PendingPrompt
 import com.tamimarafat.ferngeist.feature.chat.timing.ChatTurnTimings
 import com.tamimarafat.ferngeist.feature.chat.title.ChatTitleController
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -790,13 +791,18 @@ private suspend fun ChatOfflineQueueController.send(
     state: StateFlow<ChatState>,
     gitStatusLoader: ChatGitStatusLoader,
 ) {
+    val prompt =
+        PendingPrompt(
+            clientId = intent.clientId,
+            text = intent.text,
+            images = intent.images,
+            files = intent.files,
+            audios = intent.audios,
+            resourceLinks = intent.resourceLinks,
+        )
     val canSendNow =
         state.value.isSessionReady && state.value.connectionState == ChatConnectionState.Connected
-    if (canSendNow) {
-        enqueueThenSend(intent.text, intent.images, intent.files, intent.audios, intent.resourceLinks)
-    } else {
-        enqueuePrompt(intent.text, intent.images, intent.files, intent.audios, intent.resourceLinks)
-    }
+    if (canSendNow) enqueueThenSend(prompt) else enqueuePrompt(prompt)
     state.value.gatewayWorkspaceConnection?.let { gitStatusLoader.refresh() }
 }
 

@@ -103,6 +103,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -144,6 +145,7 @@ import com.tamimarafat.ferngeist.feature.chat.ui.composer.fullscreen.composerPan
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.fullscreen.rememberComposerBackProgress
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.model.ModelEffortButton
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.selectOptionFor
+import com.tamimarafat.ferngeist.feature.chat.ui.flight.PromptSource
 import kotlin.math.roundToInt
 
 // Height of the collapsed toolbar. Shared with the session switcher bubble so its circle
@@ -243,6 +245,7 @@ internal fun ChatComposerBar(
     sharedTransitionScope: SharedTransitionScope,
     modifier: Modifier = Modifier,
     dragDistance: MutableFloatState = remember(mode) { mutableFloatStateOf(0f) },
+    promptSource: PromptSource = remember { PromptSource() },
 ) {
     var showModeMenu by remember { mutableStateOf(false) }
     var showOptionsMenu by remember { mutableStateOf(false) }
@@ -304,6 +307,7 @@ internal fun ChatComposerBar(
             effortOption = effortOption,
             recentModelValues = recentModelValues,
             onSetConfigOption = onSetStringConfigOption,
+            promptSource = promptSource,
         )
     }
 
@@ -635,6 +639,7 @@ internal fun ExpandedComposerContent(
     effortOption: ChatConfigOption.Select?,
     recentModelValues: List<String>,
     onSetConfigOption: (String, String) -> Unit,
+    promptSource: PromptSource,
 ) {
     val hasAttachments =
         selectedImages.isNotEmpty() ||
@@ -706,6 +711,7 @@ internal fun ExpandedComposerContent(
                         focusRequester = focusRequester,
                         onSend = onSend,
                         lineLimits = lineLimits,
+                        promptSource = promptSource,
                         modifier = editorBounds,
                     )
                 }
@@ -825,17 +831,19 @@ private fun ExpandedComposerTextField(
     focusRequester: FocusRequester,
     onSend: () -> Unit,
     lineLimits: TextFieldLineLimits,
+    promptSource: PromptSource,
     modifier: Modifier = Modifier,
 ) {
     var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val scrollState = rememberScrollState()
+    SideEffect(promptSource, scrollState) { promptSource.scrollPx = { scrollState.value } }
     val selectionColors =
         TextSelectionColors(
             handleColor = MaterialTheme.colorScheme.primary,
             backgroundColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
         )
     val decorator =
-        remember(messageText, inlineHint, scrollState) {
+        remember(messageText, inlineHint, scrollState, promptSource) {
             TextFieldDecorator { innerTextField ->
                 Box(
                     modifier =
@@ -844,14 +852,17 @@ private fun ExpandedComposerTextField(
                             .padding(horizontal = 8.dp, vertical = 2.dp),
                     contentAlignment = Alignment.TopStart,
                 ) {
-                    if (messageText.text.isEmpty()) {
+                    if (messageText.text.isEmpty() && !promptSource.lifted) {
                         Text(
                             text = stringResource(R.string.chat_composer_hint),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    innerTextField()
+                    Box(
+                        Modifier.onPlaced { promptSource.text = it },
+                        propagateMinConstraints = true,
+                    ) { innerTextField() }
                     val hintAnchor = textLayout?.let { it.getCursorRect(it.layoutInput.text.length) }
                     if (hintAnchor != null && inlineHint != null) {
                         Text(
@@ -876,7 +887,12 @@ private fun ExpandedComposerTextField(
         BasicTextField(
             state = messageText,
             scrollState = scrollState,
-            onTextLayout = { getResult -> getResult()?.let { textLayout = it } },
+            onTextLayout = { getResult ->
+                getResult()?.let {
+                    textLayout = it
+                    promptSource.layout = it
+                }
+            },
             textStyle =
                 MaterialTheme.typography.bodyLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface,

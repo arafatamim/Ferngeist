@@ -17,12 +17,13 @@
 - *(chat)* Group the session switcher by project and show each chat's agent logo and activity shape.
 - *(gateway)* Show bundled agent logos when the gateway provides no registry logo.
 - *(chat)* Prompts sent while the agent is working now wait for the turn to end. Swipe one up to steer it into the running turn, or to stop the turn and send it when the agent can't be steered.
+- *(chat)* A sent prompt now flies from the text box, or the suggested reply you tapped, into its place in the chat. A queued prompt you swipe up flies from where you let go.
 - *(gateway)* Beta: run the gateway and its agents on this phone through Porthole, set up from Add gateway without a pairing code. Stop it, or start it again, from its agents screen.
 - *(sessions)* Start a new session straight away when a project is already picked. Without one, the new-session sheet keeps its create button in view.
 - *(connection)* Disconnect chats you aren't viewing after 15 quiet minutes. They reconnect when you return to them; a working agent, or one waiting for you, is never disconnected.
 ### Fixes
 
-- *(chat)* Fade queued prompts out as they are swiped away or sent, instead of cutting them off.
+- *(chat)* Fade queued prompts out as they are swiped away, instead of cutting them off.
 - *(chat)* Keep a prompt whose connection drops while it is being steered, marked as failed with a retry, instead of losing it.
 - *(home)* Keep the pinned section title in sync while scrolling between projects and agents.
 - *(home)* Wait for gateway launch consent before loading or showing projects.

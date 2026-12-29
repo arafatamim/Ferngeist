@@ -34,7 +34,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * A swiped prompt leaves by fading, and only for as long as it is really gone. The fade is
+ * A prompt swiped sideways, or delivered with no flight, leaves by fading. The fade is
  * invisible to semantics, so these read how much of the screen the bubble still paints.
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -50,17 +50,19 @@ class PendingPromptQueueTest {
     private val removed = mutableListOf<String>()
 
     @Test
-    fun swipingUp_sendsAndFadesOut_thenReturnsAPromptStillPending() {
+    fun swipingUp_sendsAndHoldsAboveItsRow_thenReturnsAPromptStillPending() {
         showQueue()
         val resting = ink()
+        val top = firstInkedRow()
 
         swipeUp(80f)
         assertEquals(listOf("c-1"), forced)
         compose.mainClock.advanceTimeBy(600)
-        assertTrue("faded out, $resting -> ${ink()}", ink() < resting * 0.02f)
+        assertTrue("dropped back before it was sent", firstInkedRow() < top - 40)
+        assertEquals("faded while it waits", resting, ink(), resting * 0.02f)
 
         compose.mainClock.advanceTimeBy(3000)
-        assertEquals("a refused prompt must not stay hidden", resting, ink(), resting * 0.02f)
+        assertEquals("a refused prompt must return to its row", top, firstInkedRow())
     }
 
     @Test
@@ -129,15 +131,29 @@ class PendingPromptQueueTest {
         assertEquals(0, restingHeight)
     }
 
+    @Test
+    fun aPromptThatSendsNow_showsOnlyIfItIsStillHereAfterAMoment() {
+        messages = emptyList()
+        showQueue(sendsNow = true)
+
+        compose.runOnUiThread { messages = listOf(queued("c-2")) }
+        compose.mainClock.advanceTimeBy(200)
+        assertEquals("flashed on its way past", 0f, ink(), 0f)
+
+        compose.mainClock.advanceTimeBy(1000)
+        assertTrue("a stuck prompt must not stay hidden", ink() > 0f)
+    }
+
     private var restingHeight = -1
 
-    private fun showQueue() {
+    private fun showQueue(sendsNow: Boolean = false) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             MaterialExpressiveTheme {
                 Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
                     PendingPromptQueue(
                         messages = messages,
+                        sendsNow = sendsNow,
                         onRetryMessage = {},
                         onForceSendMessage = { forced += it },
                         onRemoveMessage = { removed += it },

@@ -26,8 +26,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -43,6 +45,8 @@ import com.tamimarafat.ferngeist.core.common.ui.handCursor
 import com.tamimarafat.ferngeist.core.common.ui.motion.rememberPressShape
 import com.tamimarafat.ferngeist.core.common.ui.onSecondaryClick
 import com.tamimarafat.ferngeist.feature.chat.R
+import com.tamimarafat.ferngeist.feature.chat.ui.flight.PromptFlights
+import com.tamimarafat.ferngeist.feature.chat.ui.flight.PromptSource
 import com.tamimarafat.ferngeist.feature.chat.ui.userBubbleShape
 import kotlin.math.ceil
 
@@ -66,11 +70,12 @@ internal fun ReplyChips(
     onSend: (String) -> Unit,
     onDraft: (String) -> Unit,
     modifier: Modifier = Modifier,
+    flights: PromptFlights? = null,
 ) {
     val parse = remember(source) { parseReplies(source) }
     SideEffect(parse) { Log.i(REPLIES_LOG_TAG, parse.logOutcome) }
     when (parse) {
-        is ReplyParse.Valid -> ReplyChipRow(parse.options, onSend, onDraft, modifier)
+        is ReplyParse.Valid -> ReplyChipRow(parse.options, onSend, onDraft, modifier, flights)
         is ReplyParse.Invalid -> Unit
     }
 }
@@ -81,6 +86,7 @@ private fun ReplyChipRow(
     onSend: (String) -> Unit,
     onDraft: (String) -> Unit,
     modifier: Modifier = Modifier,
+    flights: PromptFlights? = null,
 ) {
     // The prose around it is selectable; a long press here would select a label instead.
     DisableSelection {
@@ -90,7 +96,7 @@ private fun ReplyChipRow(
             horizontalAlignment = Alignment.End,
         ) {
             options.forEach { option ->
-                ReplyChip(option, onSend = { onSend(option) }, onDraft = { onDraft(option) })
+                ReplyChip(option, onSend = { onSend(option) }, onDraft = { onDraft(option) }, flights = flights)
             }
         }
     }
@@ -102,11 +108,13 @@ private fun ReplyChip(
     onSend: () -> Unit,
     onDraft: () -> Unit,
     modifier: Modifier = Modifier,
+    flights: PromptFlights? = null,
 ) {
     val description = stringResource(R.string.suggested_reply_description, option)
     val draftLabel = stringResource(R.string.suggested_reply_draft)
     val interactionSource = remember { MutableInteractionSource() }
     val shape = rememberPressShape(userBubbleShape, interactionSource)
+    val source = remember { PromptSource() }
     Surface(
         shape = shape,
         color = Color.Transparent,
@@ -115,6 +123,9 @@ private fun ReplyChip(
         // Not Surface(onClick): it has no long press.
         modifier =
             modifier
+                .onPlaced { source.box = it }
+                // Its bubble is on the way: the chip would be a second copy left behind.
+                .drawWithContent { if (flights?.hides(source) != true) drawContent() }
                 .widthIn(max = 420.dp)
                 .clip(shape)
                 .handCursor()
@@ -125,7 +136,10 @@ private fun ReplyChip(
                     role = Role.Button,
                     onLongClickLabel = draftLabel,
                     onLongClick = onDraft,
-                    onClick = onSend,
+                    onClick = {
+                        flights?.stage(source)
+                        onSend()
+                    },
                 ).semantics { contentDescription = description },
     ) {
         Row(
@@ -138,13 +152,16 @@ private fun ReplyChip(
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
             )
-            ReplyLabel(option)
+            ReplyLabel(option, source)
         }
     }
 }
 
 @Composable
-private fun ReplyLabel(option: String) {
+private fun ReplyLabel(
+    option: String,
+    source: PromptSource,
+) {
     val style = MaterialTheme.typography.labelLarge
     val measurer = rememberTextMeasurer()
     Text(
@@ -152,8 +169,9 @@ private fun ReplyLabel(option: String) {
         style = style,
         maxLines = LABEL_MAX_LINES,
         overflow = TextOverflow.Ellipsis,
+        onTextLayout = { source.layout = it },
         modifier =
-            Modifier.hugLines { maxWidth ->
+            Modifier.onPlaced { source.text = it }.hugLines { maxWidth ->
                 measurer.measure(
                     option,
                     style,

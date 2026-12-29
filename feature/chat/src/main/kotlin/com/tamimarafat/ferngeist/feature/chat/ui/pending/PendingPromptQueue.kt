@@ -24,6 +24,7 @@ import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -42,19 +43,23 @@ import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.MessageDeliveryStatus
 import com.tamimarafat.ferngeist.feature.chat.ui.UserMessageBubble
 import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
+import com.tamimarafat.ferngeist.feature.chat.ui.flight.PromptFlights
+import com.tamimarafat.ferngeist.feature.chat.ui.flight.PromptLanding
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /**
- * Prompts the agent has not taken yet, pinned above the composer in send order. Each fades out
- * when its echo lands in the transcript. Swiping one sideways drops it; swiping one up
+ * Prompts the agent has not taken yet, pinned above the composer in send order. Each flies on
+ * to the transcript when its echo lands there. With [sendsNow] a new prompt is about to do that anyway,
+ * so it is not shown here unless that takes a while. Swiping one sideways drops it; swiping one up
  * force-sends it. Neither works mid-send.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PendingPromptQueue(
     messages: List<ChatMessage>,
+    sendsNow: Boolean,
     onRetryMessage: (String) -> Unit,
     onForceSendMessage: (String) -> Unit,
     onRemoveMessage: (String) -> Unit,
@@ -62,6 +67,7 @@ internal fun PendingPromptQueue(
     audioPlaybackController: AudioPlaybackController?,
     quoteSelection: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
+    flights: PromptFlights? = null,
 ) {
     val restored = remember { messages.mapTo(HashSet()) { it.pendingId } }
     var shown by remember { mutableStateOf(messages) }
@@ -96,8 +102,10 @@ internal fun PendingPromptQueue(
             val id = message.pendingId
             key(id) {
                 val pending = messages.any { it.pendingId == id }
+                val waits = remember { waitsHere(message, sendsNow) || id in restored }
+                val shows = waits || rememberOverdue() || message.status == MessageDeliveryStatus.FAILED
                 val visibility = remember { MutableTransitionState(id in restored) }
-                visibility.targetState = pending
+                visibility.targetState = pending && shows
                 AnimatedVisibility(
                     visibleState = visibility,
                     // Unclipped, like the strip: the bubble may still be flying out of its row.
@@ -111,15 +119,17 @@ internal fun PendingPromptQueue(
                         onRemove = { onRemoveMessage(id) },
                     ) {
                         Box(Modifier.animateContentSize(sizeSpec).onSizeChanged { heights[id] = it.height }) {
-                            UserMessageBubble(
-                                message = message,
-                                onRetryMessage = onRetryMessage,
-                                onImageClick = {},
-                                maxLines = PENDING_PROMPT_MAX_LINES,
-                                artifactHost = null,
-                                audioPlaybackController = audioPlaybackController,
-                                quoteSelection = quoteSelection,
-                            )
+                            PromptLanding(flights, id, waits = true) {
+                                UserMessageBubble(
+                                    message = message,
+                                    onRetryMessage = onRetryMessage,
+                                    onImageClick = {},
+                                    maxLines = PENDING_PROMPT_MAX_LINES,
+                                    artifactHost = null,
+                                    audioPlaybackController = audioPlaybackController,
+                                    quoteSelection = quoteSelection,
+                                )
+                            }
                         }
                     }
                 }
@@ -135,7 +145,24 @@ internal fun PendingPromptQueue(
     }
 }
 
-/** One prompt with its two swipes; both fade it out on the way, and give it back if it stays pending. */
+/** A prompt already sending when first seen skipped the queue as well. */
+private fun waitsHere(
+    message: ChatMessage,
+    sendsNow: Boolean,
+): Boolean = !sendsNow && message.status != MessageDeliveryStatus.SENDING
+
+/** True once a prompt that should have left at once is still here after [STRIP_GRACE_MILLIS]. */
+@Composable
+private fun rememberOverdue(): Boolean {
+    var overdue by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(STRIP_GRACE_MILLIS)
+        overdue = true
+    }
+    return overdue
+}
+
+/** One prompt with its two swipes; both give it back if it stays pending. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AnimatedVisibilityScope.SwipeablePrompt(
@@ -194,3 +221,4 @@ private val ChatMessage.pendingId: String get() = clientId ?: id
 private val pendingQueueMaxHeight = 200.dp
 private val promptGap = 8.dp
 private const val PENDING_PROMPT_MAX_LINES = 3
+private const val STRIP_GRACE_MILLIS = 300L

@@ -1,11 +1,7 @@
 package com.tamimarafat.ferngeist.feature.chat.queue
 
-import com.tamimarafat.ferngeist.core.model.ChatAudioData
 import com.tamimarafat.ferngeist.core.model.ChatConnectionState
-import com.tamimarafat.ferngeist.core.model.ChatFileData
-import com.tamimarafat.ferngeist.core.model.ChatImageData
 import com.tamimarafat.ferngeist.core.model.ChatMessage
-import com.tamimarafat.ferngeist.core.model.ChatPromptResourceLink
 import com.tamimarafat.ferngeist.core.model.MessageDeliveryStatus
 import com.tamimarafat.ferngeist.core.model.QueuedPromptRecord
 import com.tamimarafat.ferngeist.core.model.SteerOutcome
@@ -150,15 +146,8 @@ internal class ChatOfflineQueueController(
      * Suspends only for the queue persist; the sole caller is the suspend intent
      * dispatch path, so no signature ripples.
      */
-    suspend fun enqueuePrompt(
-        text: String,
-        images: List<ChatImageData>,
-        files: List<ChatFileData>,
-        audios: List<ChatAudioData> = emptyList(),
-        resourceLinks: List<ChatPromptResourceLink> = emptyList(),
-    ) {
-        if (!hasPromptContent(text, images, files, audios, resourceLinks)) return
-        val prompt = newPrompt(text, images, files, audios, resourceLinks)
+    suspend fun enqueuePrompt(prompt: PendingPrompt) {
+        if (!prompt.hasContent) return
         val queued = offlineQueue.append(prompt)
         update { copy(pendingMessages = pendingMessages.withQueued(queued, prompt)) }
         if (state.value.connectionState != ChatConnectionState.Connected) {
@@ -181,15 +170,8 @@ internal class ChatOfflineQueueController(
      * Used by the view model's intent handling for the online-send path so the offline
      * queue is always the source of truth and the flush path is uniform.
      */
-    suspend fun enqueueThenSend(
-        text: String,
-        images: List<ChatImageData>,
-        files: List<ChatFileData>,
-        audios: List<ChatAudioData> = emptyList(),
-        resourceLinks: List<ChatPromptResourceLink> = emptyList(),
-    ) {
-        if (!hasPromptContent(text, images, files, audios, resourceLinks)) return
-        val prompt = newPrompt(text, images, files, audios, resourceLinks)
+    suspend fun enqueueThenSend(prompt: PendingPrompt) {
+        if (!prompt.hasContent) return
         val queued = offlineQueue.append(prompt)
         update { copy(pendingMessages = pendingMessages.withQueued(queued, prompt)) }
         persistQueue()
@@ -441,24 +423,6 @@ private fun List<ChatMessage>.failing(prompt: PendingPrompt): List<ChatMessage> 
         this + prompt.bubble(MessageDeliveryStatus.FAILED)
     }
 
-private fun newPrompt(
-    text: String,
-    images: List<ChatImageData>,
-    files: List<ChatFileData>,
-    audios: List<ChatAudioData>,
-    resourceLinks: List<ChatPromptResourceLink>,
-) = PendingPrompt(
-    clientId =
-        java.util.UUID
-            .randomUUID()
-            .toString(),
-    text = text,
-    images = images,
-    files = files,
-    audios = audios,
-    resourceLinks = resourceLinks,
-)
-
 private fun PendingPrompt.record(steered: Boolean = false) =
     QueuedPromptRecord(
         clientId = clientId,
@@ -480,11 +444,7 @@ private fun PendingPrompt.bubble(status: MessageDeliveryStatus) =
         clientId = clientId,
     )
 
-private fun hasPromptContent(
-    text: String,
-    images: List<ChatImageData>,
-    files: List<ChatFileData>,
-    audios: List<ChatAudioData>,
-    resourceLinks: List<ChatPromptResourceLink>,
-): Boolean =
-    text.isNotBlank() || images.isNotEmpty() || files.isNotEmpty() || audios.isNotEmpty() || resourceLinks.isNotEmpty()
+private val PendingPrompt.hasContent: Boolean
+    get() =
+        text.isNotBlank() || images.isNotEmpty() || files.isNotEmpty() || audios.isNotEmpty() ||
+            resourceLinks.isNotEmpty()

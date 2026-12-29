@@ -95,6 +95,8 @@ import com.tamimarafat.ferngeist.feature.chat.markdown.revealLength
 import com.tamimarafat.ferngeist.feature.chat.selection.QuoteSelectionContainer
 import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
 import com.tamimarafat.ferngeist.feature.chat.ui.content.AssistantContent
+import com.tamimarafat.ferngeist.feature.chat.ui.flight.PromptFlights
+import com.tamimarafat.ferngeist.feature.chat.ui.flight.PromptLanding
 import com.tamimarafat.ferngeist.feature.chat.ui.message.PlanBubble
 import com.tamimarafat.ferngeist.feature.chat.ui.message.StreamingIndicator
 import com.tamimarafat.ferngeist.feature.chat.ui.message.UserContentBlocks
@@ -190,14 +192,16 @@ private fun BubbleContent(
         contentAlignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
         if (isUser) {
-            UserMessageBubble(
-                message = message,
-                onRetryMessage = onRetryMessage,
-                onImageClick = onImageClick,
-                artifactHost = host.artifacts,
-                audioPlaybackController = host.audio,
-                quoteSelection = host.quote,
-            )
+            PromptLanding(host.flights, message.clientId, waits = false) {
+                UserMessageBubble(
+                    message = message,
+                    onRetryMessage = onRetryMessage,
+                    onImageClick = onImageClick,
+                    artifactHost = host.artifacts,
+                    audioPlaybackController = host.audio,
+                    quoteSelection = host.quote,
+                )
+            }
         } else {
             AssistantMessageContent(
                 message = message,
@@ -575,6 +579,7 @@ private fun AssistantMessageContent(
                 replies = closingProse?.let { markdownDocuments[it.key]?.blocks?.closingReplies() },
                 onSend = host.send,
                 onDraft = host.reply,
+                flights = host.flights,
                 latestTurn = latestTurn,
             )
         }
@@ -726,6 +731,7 @@ private fun ColumnScope.TurnFooter(
     replies: String?,
     onSend: ((String) -> Unit)?,
     onDraft: ((String) -> Unit)?,
+    flights: PromptFlights?,
     latestTurn: Boolean,
 ) {
     if (showStreamingIndicator) {
@@ -770,6 +776,7 @@ private fun ColumnScope.TurnFooter(
                 onSend = { if (transition.targetState == EnterExitState.Visible) onSend(it) },
                 onDraft = onDraft,
                 modifier = Modifier.padding(top = 4.dp),
+                flights = flights,
             )
         }
     }

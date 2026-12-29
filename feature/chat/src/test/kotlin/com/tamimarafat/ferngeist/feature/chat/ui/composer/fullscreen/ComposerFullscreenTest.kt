@@ -52,6 +52,7 @@ import com.tamimarafat.ferngeist.feature.chat.ui.ChatComposerBar
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.AttachmentPickers
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.ComposerSuggestion
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.ComposerSuggestionState
+import com.tamimarafat.ferngeist.feature.chat.ui.flight.PromptSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -329,6 +330,25 @@ class ComposerFullscreenTest {
         compose.onNodeWithText("Model B").assertExists()
     }
 
+    @Test
+    fun aSentDraft_leavesFromItsOwnTextNotTheWholeField() {
+        val source = PromptSource()
+        compose.setContent {
+            MaterialExpressiveTheme {
+                ComposerInNarrowPane(Modifier.width(400.dp), promptSource = source)
+            }
+        }
+        compose.waitForIdle()
+
+        val field = compose.onNode(hasSetTextAction()).fetchSemanticsNode()
+        val from = checkNotNull(source.departure())
+
+        assertEquals("Original draft", from.text.layoutInput.text.text)
+        assertTrue("${from.bounds} in ${field.size}", from.bounds.width < field.size.width * 0.6f)
+        val textAt = from.bounds.topLeft + from.textOffset
+        assertTrue("$textAt", textAt.x >= field.positionOnScreen.x && textAt.y >= field.positionOnScreen.y)
+    }
+
     private fun expandThroughAccessibility() {
         compose
             .onNodeWithContentDescription("Close composer")
@@ -368,6 +388,7 @@ class ComposerFullscreenTest {
         initialMode: ComposerMode = ComposerMode.EXPANDED,
         configOptions: List<ChatConfigOption> = emptyList(),
         suggestions: List<ComposerSuggestion> = emptyList(),
+        promptSource: PromptSource = PromptSource(),
     ) {
         var mode by remember { mutableStateOf(initialMode) }
         SharedTransitionLayout {
@@ -418,6 +439,7 @@ class ComposerFullscreenTest {
                 onAttachUris = {},
                 snackbarHostState = remember { SnackbarHostState() },
                 sharedTransitionScope = this,
+                promptSource = promptSource,
             )
         }
     }

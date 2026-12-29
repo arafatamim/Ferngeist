@@ -25,9 +25,9 @@ import kotlinx.coroutines.launch
 
 /**
  * Lets [content] be flicked upward: released past [sendThreshold], or thrown, it fires [onSend]
- * and carries on up until it has faded out; short of that it springs back. A prompt that is
- * still here [SWIPED_RETURN_MILLIS] later (refused, failed, or waiting for a stopped turn) comes
- * back, so a flick can never hide it for good.
+ * and holds where it was let go, so its flight to the transcript starts from the finger; short of
+ * that it springs back. A prompt that is still here [SWIPED_RETURN_MILLIS] later (refused, failed,
+ * or waiting for a stopped turn) settles back into its row.
  *
  * [presence] is the bubble's alpha from everything else (entering, leaving, a sideways swipe),
  * given its width in pixels. It shares this layer because an alpha layer clips to its bounds: a
@@ -51,8 +51,7 @@ internal fun SwipeUpToSend(
     val density = LocalDensity.current
     val threshold = with(density) { sendThreshold.toPx() }
     val throwVelocity = with(density) { sendVelocity.toPx() }
-    val fadeOut = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    val springBack = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val settle = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val dragState =
         rememberDraggableState { delta ->
             val from = offset.value
@@ -68,8 +67,7 @@ internal fun SwipeUpToSend(
             Modifier
                 .graphicsLayer {
                     translationY = offset.value
-                    val travelled = -offset.value / (threshold * FADED_AT_THRESHOLDS)
-                    alpha = presence(size.width) * (1f - travelled).coerceIn(0f, 1f)
+                    alpha = presence(size.width)
                 }.draggable(
                     state = dragState,
                     orientation = Orientation.Vertical,
@@ -77,14 +75,15 @@ internal fun SwipeUpToSend(
                     onDragStopped = { velocity ->
                         val sends = offset.value <= -threshold || velocity <= -throwVelocity
                         released = sends
-                        // On the composition's scope: sending disables this drag, which must not end the fade.
+                        // On the composition's scope: sending disables this drag, which must not end the hold.
                         scope.launch {
                             if (sends) {
                                 onSend()
-                                offset.animateTo(minOf(offset.value, -threshold * FADED_AT_THRESHOLDS), fadeOut)
+                                // A throw can end short of the threshold: lift it clear of its row all the same.
+                                offset.animateTo(minOf(offset.value, -threshold), settle)
                                 delay(SWIPED_RETURN_MILLIS)
                             }
-                            offset.animateTo(0f, springBack)
+                            offset.animateTo(0f, settle)
                             released = false
                         }
                     },
@@ -92,13 +91,10 @@ internal fun SwipeUpToSend(
     ) { content() }
 }
 
-/** How long a swiped-away prompt may stay out of sight before it returns, if it is still pending. */
+/** How long a swiped prompt may stay out of its row before it returns, if it is still pending. */
 internal const val SWIPED_RETURN_MILLIS = 1000L
 
 private val sendThreshold = 56.dp
 
 /** Per second. A deliberate throw: a send may stop the running turn, so a slow release must not count. */
 private val sendVelocity = 800.dp
-
-/** Travel, in thresholds, at which the bubble is fully faded: half gone when a release would send. */
-private const val FADED_AT_THRESHOLDS = 2f

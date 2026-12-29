@@ -7,6 +7,7 @@ import com.tamimarafat.ferngeist.core.model.ChatFileData
 import com.tamimarafat.ferngeist.core.model.ChatGitRef
 import com.tamimarafat.ferngeist.core.model.ChatImageData
 import com.tamimarafat.ferngeist.core.model.ChatPromptResourceLink
+import java.util.UUID
 
 /** User intents emitted from the chat UI. */
 sealed interface ChatIntent {
@@ -16,6 +17,8 @@ sealed interface ChatIntent {
         val files: List<ChatFileData> = emptyList(),
         val audios: List<ChatAudioData> = emptyList(),
         val resourceLinks: List<ChatPromptResourceLink> = emptyList(),
+        /** Names the prompt from the tap on, so the screen can follow it to its bubble. */
+        val clientId: String = UUID.randomUUID().toString(),
     ) : ChatIntent
 
     data object CancelStreaming : ChatIntent

@@ -53,6 +53,7 @@ internal fun PendingPromptQueuePreview() =
                         userMessage(PREVIEW_LONG_PROMPT, status = MessageDeliveryStatus.SENDING),
                         userMessage("And update the changelog.", status = MessageDeliveryStatus.FAILED),
                     ),
+                sendsNow = false,
                 onRetryMessage = {},
                 onForceSendMessage = {},
                 onRemoveMessage = {},

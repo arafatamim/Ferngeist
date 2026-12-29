@@ -49,6 +49,7 @@ import com.tamimarafat.ferngeist.feature.chat.ui.composer.HeldAttachments
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.fullscreen.ComposerMode
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.processPickedUris
 import com.tamimarafat.ferngeist.feature.chat.ui.composer.rememberAttachmentPickers
+import com.tamimarafat.ferngeist.feature.chat.ui.flight.PromptFlights
 import com.tamimarafat.ferngeist.feature.chat.ui.scroll.ChatScrollHandle
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -211,6 +212,7 @@ internal data class ChatScreenMutations(
     val imageFocusTrigger: MutableState<Int>,
     val composerFocusTrigger: MutableState<Int>,
     val sendCheckLock: Mutex = Mutex(),
+    val promptFlights: PromptFlights = PromptFlights(),
 ) {
     fun openComposer() {
         if (composerMode.value == ComposerMode.COLLAPSED) composerMode.value = ComposerMode.EXPANDED
@@ -264,6 +266,7 @@ private fun rememberChatScreenMutations(): ChatScreenMutations =
         focusRequester = remember { FocusRequester() },
         imageFocusTrigger = remember { mutableIntStateOf(0) },
         composerFocusTrigger = remember { mutableIntStateOf(0) },
+        promptFlights = remember { PromptFlights() },
     )
 
 /** The attachment picker and the composer's send actions the chat screen hands its children. */

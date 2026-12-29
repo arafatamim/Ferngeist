@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tamimarafat.ferngeist.core.model.ChatConfigCategory
+import com.tamimarafat.ferngeist.core.model.ChatConnectionState
 import com.tamimarafat.ferngeist.core.model.ChatPromptResourceLink
 import com.tamimarafat.ferngeist.core.model.hostPath
 import com.tamimarafat.ferngeist.feature.chat.ChatIntent
@@ -141,12 +142,17 @@ internal fun BoxScope.ChatComposerHost(
             ) {
                 PendingPromptQueue(
                     messages = screenState.state.pendingMessages,
+                    sendsNow =
+                        screenState.state.isSessionReady &&
+                            screenState.state.connectionState == ChatConnectionState.Connected &&
+                            !screenState.state.turnRunning,
                     onRetryMessage = { viewModel.dispatch(ChatIntent.RetryMessage(it)) },
                     onForceSendMessage = { viewModel.dispatch(ChatIntent.ForceSendMessage(it)) },
                     onRemoveMessage = { viewModel.dispatch(ChatIntent.RemoveQueuedMessage(it)) },
                     onRestingHeight = { queueHeightPx = it },
                     audioPlaybackController = audioPlaybackController,
                     quoteSelection = quoteSelection,
+                    flights = screenState.mutations.promptFlights,
                 )
                 Box(
                     Modifier.easeHeight(
@@ -231,6 +237,7 @@ private fun ChatComposerRow(
     LaunchedEffect(composerExpanded) {
         if (composerExpanded) {
             transformStarted = false
+            screenState.mutations.promptFlights.composer.lifted = false
         } else if (!transformStarted) {
             withTimeoutOrNull(TRANSFORM_START_TIMEOUT_MS) {
                 snapshotFlow { sharedTransitionScope.isTransitionActive }.first { it }
@@ -308,6 +315,7 @@ private fun ChatComposerRow(
             onFocusClear = { focusManager.clearFocus() },
             onHeightChange = onBarHeightChange,
             dragDistance = dragDistance,
+            promptSource = screenState.mutations.promptFlights.composer,
             onSend = screenState.actions.sendMessage,
             onCancelStreaming = callbacks.onCancelStreaming,
             onSetStringConfigOption = callbacks.onSetStringConfigOption,
