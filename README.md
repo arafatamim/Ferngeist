@@ -167,6 +167,13 @@ The app has two product flavours under the `distribution` dimension:
   Without one the agent keeps running on your gateway, but you get no notification
   when it finishes.
 
+The ACP Kotlin SDK is built from source out of a git submodule. Fetch it before
+building, or clone with `--recurse-submodules`:
+
+```sh
+git submodule update --init
+```
+
 ```powershell
 cmd /c gradlew.bat :app:assembleGoogleDebug
 ```

@@ -1,6 +1,7 @@
 package conventions
 
-import com.lemonappdev.konsist.api.Konsist
+import architecture.productionScope
+import architecture.testScope
 import com.lemonappdev.konsist.api.KoModifier
 import com.lemonappdev.konsist.api.verify.assertFalse
 import com.lemonappdev.konsist.api.verify.assertTrue
@@ -19,7 +20,7 @@ class ConventionsTest {
 
     @Test
     fun files_liveInPackageMatchingTheirDirectory() {
-        Konsist.scopeFromProduction().files.assertTrue {
+        productionScope().files.assertTrue {
             val marker = sourceRoot.find(it.path) ?: return@assertTrue true
             val expected = it.path
                 .substring(marker.range.last + 1)
@@ -31,24 +32,24 @@ class ConventionsTest {
 
     @Test
     fun imports_areNeverWildcards() {
-        Konsist.scopeFromProduction().imports.assertFalse { it.isWildcard }
+        productionScope().imports.assertFalse { it.isWildcard }
     }
 
     @Test
     fun classes_useUpperCamelCase() {
-        Konsist.scopeFromProduction().classes().assertTrue { it.hasNameMatching(upperCamel) }
+        productionScope().classes().assertTrue { it.hasNameMatching(upperCamel) }
     }
 
     @Test
     fun functions_useLowerCamelCase() {
-        Konsist.scopeFromProduction().functions()
+        productionScope().functions()
             .filterNot { it.annotations.any { a -> a.name == "Composable" } }
             .assertTrue { it.hasNameMatching(lowerCamel) }
     }
 
     @Test
     fun properties_followNamingConventions() {
-        Konsist.scopeFromProduction().properties().assertTrue {
+        productionScope().properties().assertTrue {
             it.hasNameMatching(lowerCamel) ||
                 (it.isVal && it.hasNameMatching(upperSnake)) ||
                 (it.isTopLevel && it.isVal && it.hasNameMatching(upperCamel))
@@ -57,7 +58,7 @@ class ConventionsTest {
 
     @Test
     fun enumConstants_useUpperSnakeOrUpperCamelCase() {
-        Konsist.scopeFromProduction().classes()
+        productionScope().classes()
             .filter { it.hasModifier(KoModifier.ENUM) }
             .flatMap { it.enumConstants }
             .assertTrue { it.hasNameMatching(upperSnake) || it.hasNameMatching(upperCamel) }
@@ -65,32 +66,32 @@ class ConventionsTest {
 
     @Test
     fun interfaces_areNotHungarianPrefixed() {
-        Konsist.scopeFromProduction().interfaces().assertFalse { it.hasNameMatching(Regex("I[A-Z][a-zA-Z0-9]*")) }
+        productionScope().interfaces().assertFalse { it.hasNameMatching(Regex("I[A-Z][a-zA-Z0-9]*")) }
     }
 
     @Test
     fun productionCode_hasNoSuppressAnnotations() {
         val analysisSuppression = Regex("""@Suppress\(\s*"[^"]*(detekt|ktlint|[Ll]int)[^"]*"""")
-        Konsist.scopeFromProduction().files.assertFalse { analysisSuppression.containsMatchIn(it.text) }
+        productionScope().files.assertFalse { analysisSuppression.containsMatchIn(it.text) }
     }
 
     @Test
     fun productionCode_avoidsPrintlnAndPrintStackTrace() {
-        Konsist.scopeFromProduction().files.assertFalse {
+        productionScope().files.assertFalse {
             it.text.contains("println(") || it.text.contains("printStackTrace()")
         }
     }
 
     @Test
     fun functions_stayWithinSixtyLines() {
-        Konsist.scopeFromProduction().functions()
+        productionScope().functions()
             .filterNot { it.annotations.any { a -> a.name == "Composable" } }
             .assertTrue { it.text.lines().size <= 60 }
     }
 
     @Test
     fun dataClasses_declareTheirPropertiesInTheConstructor() {
-        Konsist.scopeFromProduction().classes()
+        productionScope().classes()
             .filter { it.hasModifier(KoModifier.DATA) }
             .flatMap { it.properties(includeNested = false) }
             // Interface implementations may compute the value; mutable body state may not.
@@ -100,7 +101,7 @@ class ConventionsTest {
 
     @Test
     fun testClasses_containingTests_endWithTest() {
-        Konsist.scopeFromTest().classes()
+        testScope().classes()
             .filter { it.hasFunction { fn -> fn.annotations.any { a -> a.name == "Test" } } }
             .assertTrue { it.name.endsWith("Test") }
     }

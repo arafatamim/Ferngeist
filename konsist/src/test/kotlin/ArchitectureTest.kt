@@ -1,6 +1,5 @@
 package architecture
 
-import com.lemonappdev.konsist.api.Konsist
 import com.lemonappdev.konsist.api.architecture.KoArchitectureCreator.assertArchitecture
 import com.lemonappdev.konsist.api.architecture.Layer
 import org.junit.Assert.assertTrue
@@ -9,7 +8,7 @@ import org.junit.Test
 class ArchitectureTest {
     @Test
     fun modules_dependOnlyOnLowerLayers() {
-        Konsist.scopeFromProduction().assertArchitecture {
+        productionScope().assertArchitecture {
             val model = Layer("Core model", "com.tamimarafat.ferngeist.core.model..")
             val common = Layer("Core common", "com.tamimarafat.ferngeist.core.common..")
             val git = Layer("Core Git", "com.tamimarafat.ferngeist.core.git..")
@@ -31,7 +30,7 @@ class ArchitectureTest {
     @Test
     fun features_doNotDependOnEachOther() {
         val prefix = "com.tamimarafat.ferngeist.feature."
-        val violations = Konsist.scopeFromProduction().files
+        val violations = productionScope().files
             .filter { it.packagee?.name?.startsWith(prefix) == true }
             .flatMap { file ->
                 val owner = file.packagee!!.name.removePrefix(prefix).substringBefore(".")
@@ -51,7 +50,7 @@ class ArchitectureTest {
         // only places allowed to reach into app-only packages.
         val internal = "com.tamimarafat.ferngeist."
         val moduleRoots = setOf("core", "feature", "acp", "gateway", "data")
-        val violations = Konsist.scopeFromProduction().files
+        val violations = productionScope().files
             .filterNot { it.path.contains("/app/") || it.path.contains("/e2e/") }
             .flatMap { file ->
                 file.imports
@@ -65,7 +64,7 @@ class ArchitectureTest {
 
     @Test
     fun coreModel_hasNoAndroidOrComposeImports() {
-        val violations = Konsist.scopeFromProduction().files
+        val violations = productionScope().files
             .filter { it.path.contains("/core/model/") }
             .flatMap { file ->
                 file.imports

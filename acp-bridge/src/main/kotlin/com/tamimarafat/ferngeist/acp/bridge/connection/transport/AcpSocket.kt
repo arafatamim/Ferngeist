@@ -124,7 +124,7 @@ internal class AcpSocket(
         val protocol =
             Protocol(
                 parentScope = webSocketSession,
-                transport = counting(AuthStatusCapabilityTransport(transport)),
+                transport = counting(transport),
                 options = ProtocolOptions(protocolDebugName = "FerngeistACP"),
             )
         transport.onError { error -> scope.launch { handleTermination(transport, resetState, error) } }

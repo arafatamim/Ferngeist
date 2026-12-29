@@ -35,4 +35,7 @@ include(":core:git")
 include(":e2e")
 include(":konsist")
 
+// The ACP SDK is built from our fork; this replaces the com.agentclientprotocol artifacts from Maven Central.
+includeBuild("external/acp-kotlin-sdk")
+
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")

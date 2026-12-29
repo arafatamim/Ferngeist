@@ -201,6 +201,7 @@ Gradle modules (see `settings.gradle.kts` — the authoritative list):
 - `feature/serverlist`, `feature/sessionlist`, `feature/chat` — UI + presentation logic; `feature/chat` holds `ChatScreen`, `MessageBubble`, the composer, and scroll policy. ViewModels extend `MviViewModel`.
 - `e2e` — `com.android.test` harness against the app; not shipped.
 - `konsist` — JVM-only Konsist tests: module layering plus Kotlin conventions (naming, wildcard imports, 60-line functions, data-class shape). No production code; run `./gradlew :konsist:test`.
+- `external/acp-kotlin-sdk` — git submodule of our ACP SDK fork, included as a Gradle build in place of the Maven artifacts. A new clone or worktree needs `git submodule update --init`; SDK changes are committed and pushed in the fork, then the submodule pointer is bumped here.
 
 **Event path:** ACP `session/update` → `AcpSessionUpdateMapper` → `SessionMessageReducer` (appends to segments) → `SessionBridge` emits `AppSessionEvent` on a `SharedFlow` → `ChatViewModel` reduces into UI state → Compose.
 

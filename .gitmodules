@@ -1,0 +1,3 @@
+[submodule "external/acp-kotlin-sdk"]
+	path = external/acp-kotlin-sdk
+	url = https://github.com/Ferngeist/acp-kotlin-sdk.git
