@@ -21,6 +21,7 @@
 - *(gateway)* Beta: run the gateway and its agents on this phone through Porthole, set up from Add gateway without a pairing code. Stop it, or start it again, from its agents screen.
 - *(sessions)* Start a new session straight away when a project is already picked. Without one, the new-session sheet keeps its create button in view.
 - *(connection)* Disconnect chats you aren't viewing after 15 quiet minutes. They reconnect when you return to them; a working agent, or one waiting for you, is never disconnected.
+- *(chat)* Show agent notices and context compactions as lines in the transcript, with their details and the summary the agent kept folded underneath.
 ### Fixes
 
 - *(chat)* Fade queued prompts out as they are swiped away, instead of cutting them off.

@@ -101,7 +101,7 @@ object SessionMessageReducer {
             is AppSessionEvent.PlanUpdated -> ReducerResult(updatePlan(messages, event, nowMs), toolCallIndex)
             is AppSessionEvent.TurnComplete -> ReducerResult(closeTurn(messages, event), toolCallIndex)
             is PromptDelivered -> ReducerResult(messages.confirmingDelivery(event.clientId), toolCallIndex)
-            else -> ReducerResult(messages, toolCallIndex)
+            else -> ReducerResult(messages.applyingSeam(event), toolCallIndex)
         }
 
     /**

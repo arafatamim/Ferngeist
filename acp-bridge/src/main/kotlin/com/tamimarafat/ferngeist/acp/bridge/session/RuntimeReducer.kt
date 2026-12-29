@@ -6,6 +6,7 @@ import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent.LegacyModelO
 import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent.ModelSelectionConfirmed
 import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.TurnTiming
+import com.tamimarafat.ferngeist.core.model.isSeam
 
 /**
  * Pure function that reduces an event onto the current state.
@@ -181,11 +182,9 @@ internal fun stampClosedReply(
 ): RuntimeData {
     val messages = data.messages
     val index = data.openReplyId?.let { id -> messages.indexOfLast { it.id == id } } ?: -1
-    // A reply followed by another assistant message closed mid-turn (a new ACP message id); the
-    // turn's timing belongs on the message that ends it.
     val reply =
         messages.getOrNull(index)?.takeIf {
-            !it.isStreaming && it.turn == null && messages.getOrNull(index + 1)?.role != ChatMessage.Role.ASSISTANT
+            !it.isStreaming && it.turn == null && !data.closedMidTurn(messages.getOrNull(index + 1))
         }
     val prompt = messages.subList(0, index.coerceAtLeast(0)).lastOrNull { it.role == ChatMessage.Role.USER }
     val stamped =
@@ -200,8 +199,28 @@ internal fun stampClosedReply(
         } else {
             data
         }
-    val last = stamped.messages.lastOrNull()
-    return stamped.copy(turnDurationMs = null, openReplyId = if (last?.isStreaming == true) last.id else null)
+    return stamped.copy(turnDurationMs = null, openReplyId = stamped.openReplyNow())
+}
+
+/**
+ * A reply followed by another assistant message closed mid-turn (a new ACP message id); the
+ * turn's timing belongs on the message that ends it. So did one a seam closed, while the
+ * turn still runs.
+ */
+private fun RuntimeData.closedMidTurn(next: ChatMessage?): Boolean =
+    next?.role == ChatMessage.Role.ASSISTANT || (next?.isSeam == true && isStreaming)
+
+/** The reply whose close is still to be stamped. */
+private fun RuntimeData.openReplyNow(): String? {
+    val last = messages.lastOrNull()
+    return when {
+        last?.isStreaming == true -> last.id
+
+        // Still the turn's last reply until text follows the seam, or the turn ends.
+        isStreaming && last?.isSeam == true -> openReplyId
+
+        else -> null
+    }
 }
 
 private data class SideFields(

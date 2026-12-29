@@ -8,11 +8,13 @@ import com.agentclientprotocol.model.AuthMethodId
 import com.agentclientprotocol.model.BooleanConfigOptionCapabilities
 import com.agentclientprotocol.model.ClientCapabilities
 import com.agentclientprotocol.model.ClientSessionCapabilities
+import com.agentclientprotocol.model.CompactionCapabilities
 import com.agentclientprotocol.model.ElicitationCapabilities
 import com.agentclientprotocol.model.ElicitationFormCapabilities
 import com.agentclientprotocol.model.ElicitationUrlCapabilities
 import com.agentclientprotocol.model.FileSystemCapability
 import com.agentclientprotocol.model.Implementation
+import com.agentclientprotocol.model.NoticeCapabilities
 import com.agentclientprotocol.model.SessionConfigOptionsCapabilities
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpAuthMethodInfo
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpAuthenticateResult
@@ -122,6 +124,8 @@ internal fun ferngeistClientCapabilities(): ClientCapabilities =
         session =
             ClientSessionCapabilities(
                 configOptions = SessionConfigOptionsCapabilities(boolean = BooleanConfigOptionCapabilities()),
+                notices = NoticeCapabilities(),
+                compaction = CompactionCapabilities(),
             ),
     )
 

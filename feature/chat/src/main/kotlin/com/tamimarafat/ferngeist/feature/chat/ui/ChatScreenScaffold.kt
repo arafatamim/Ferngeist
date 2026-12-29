@@ -51,6 +51,7 @@ import com.tamimarafat.ferngeist.core.git.ui.FilePickerSheet
 import com.tamimarafat.ferngeist.core.git.ui.FileSheet
 import com.tamimarafat.ferngeist.core.git.ui.git.GitCompareUi
 import com.tamimarafat.ferngeist.core.git.ui.git.GitStatusSheet
+import com.tamimarafat.ferngeist.core.model.isSeam
 import com.tamimarafat.ferngeist.feature.chat.ChatIntent
 import com.tamimarafat.ferngeist.feature.chat.ChatViewModel
 import com.tamimarafat.ferngeist.feature.chat.OnSwitchSession
@@ -264,7 +265,7 @@ private fun BoxScope.ChatScreenContentOverlays(
             ?.selectedSegmentId()
     val inNewestTurn =
         screenState.state.messages
-            .lastOrNull()
+            .lastOrNull { !it.isSeam }
             ?.segments
             ?.any { it.id == selected } == true
     // The files a chip's shared name could mean, while the reader picks one.

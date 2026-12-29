@@ -4,6 +4,7 @@ import com.agentclientprotocol.model.ContentBlock
 import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.SessionHint
 import com.tamimarafat.ferngeist.core.model.content
+import com.tamimarafat.ferngeist.core.model.isSeam
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.toPersistentList
 
@@ -159,8 +160,10 @@ internal fun placeholderMatchesPreviousUser(
     text: String,
     exact: Boolean,
 ): Boolean {
-    if (mutableMessages.size < 2) return false
-    val previousMessage = mutableMessages[mutableMessages.lastIndex - 1]
+    // A seam can sit between a prompt and its reply's placeholder.
+    val previousMessage =
+        mutableMessages.subList(0, mutableMessages.lastIndex.coerceAtLeast(0)).lastOrNull { !it.isSeam }
+            ?: return false
     return if (exact) {
         isStreamingPlaceholderWithExactPreviousUser(lastMessage, previousMessage, text)
     } else {

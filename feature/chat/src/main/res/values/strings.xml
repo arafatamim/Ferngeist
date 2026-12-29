@@ -363,5 +363,16 @@
     <string name="findings_fix_many_message">Fix these findings:</string>
     <string name="artifact_saved">Saved %1$s</string>
     <string name="artifact_save_failed">Couldn\'t save %1$s</string>
+    <string name="chat_notice_info">Info</string>
+    <string name="chat_notice_warning">Warning</string>
+    <string name="chat_notice_error">Error</string>
+    <string name="chat_notice_other">Notice</string>
+    <string name="chat_compaction_in_progress">Compacting context…</string>
+    <string name="chat_compaction_completed">Context compacted</string>
+    <string name="chat_compaction_failed">Context compaction failed</string>
+    <string name="chat_compaction_cancelled">Context compaction cancelled</string>
+    <string name="chat_compaction_unknown">Context compaction</string>
+    <string name="chat_seam_expanded">Expanded</string>
+    <string name="chat_seam_collapsed">Collapsed</string>
 </resources>
 

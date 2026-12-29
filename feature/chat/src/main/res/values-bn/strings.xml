@@ -294,4 +294,15 @@
     <string name="findings_fix_many">এই %1$dটি ঠিক করুন</string>
     <string name="findings_fix_one_message">এই সমস্যাটি ঠিক করো:</string>
     <string name="findings_fix_many_message">এই সমস্যাগুলো ঠিক করো:</string>
+    <string name="chat_notice_info">তথ্য</string>
+    <string name="chat_notice_warning">সতর্কতা</string>
+    <string name="chat_notice_error">ত্রুটি</string>
+    <string name="chat_notice_other">বিজ্ঞপ্তি</string>
+    <string name="chat_compaction_in_progress">কনটেক্সট সংকুচিত করা হচ্ছে…</string>
+    <string name="chat_compaction_completed">কনটেক্সট সংকুচিত হয়েছে</string>
+    <string name="chat_compaction_failed">কনটেক্সট সংকোচন ব্যর্থ হয়েছে</string>
+    <string name="chat_compaction_cancelled">কনটেক্সট সংকোচন বাতিল হয়েছে</string>
+    <string name="chat_compaction_unknown">কনটেক্সট সংকোচন</string>
+    <string name="chat_seam_expanded">প্রসারিত</string>
+    <string name="chat_seam_collapsed">সংকুচিত</string>
 </resources>

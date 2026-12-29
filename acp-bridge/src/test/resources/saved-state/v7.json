@@ -51,7 +51,9 @@
         }
       ],
       "echoStarted": true,
-      "cancelled": false
+      "cancelled": false,
+      "compaction": null,
+      "notice": null
     },
     {
       "id": "msg-1",
@@ -209,7 +211,9 @@
       "messageId": "assistant-1",
       "contentBlocks": [],
       "echoStarted": false,
-      "cancelled": false
+      "cancelled": false,
+      "compaction": null,
+      "notice": null
     }
   ],
   "isStreaming": false,

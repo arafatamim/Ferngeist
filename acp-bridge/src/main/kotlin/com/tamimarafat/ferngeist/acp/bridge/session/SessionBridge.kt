@@ -2,6 +2,7 @@ package com.tamimarafat.ferngeist.acp.bridge.session
 
 import android.os.SystemClock
 import com.agentclientprotocol.model.ContentBlock
+import com.agentclientprotocol.model.MaybeUndefined
 import com.agentclientprotocol.model.PlanEntry
 import com.agentclientprotocol.model.ToolCallContent
 import com.agentclientprotocol.model.ToolCallStatus
@@ -11,6 +12,7 @@ import com.tamimarafat.ferngeist.core.model.CachedBlob
 import com.tamimarafat.ferngeist.core.model.ChatFileData
 import com.tamimarafat.ferngeist.core.model.ChatImageData
 import com.tamimarafat.ferngeist.core.model.ChatMessage
+import com.tamimarafat.ferngeist.core.model.ChatNotice
 import com.tamimarafat.ferngeist.core.model.PromptExtras
 import com.tamimarafat.ferngeist.core.model.SessionHint
 import com.tamimarafat.ferngeist.core.model.SessionHintProvider
@@ -482,6 +484,25 @@ sealed interface AppSessionEvent {
         /** How long the gateway saw the turn run, when it says; the phone may hear the end late. */
         val durationMs: Long? = null,
         val confirmed: Boolean = true,
+    ) : AppSessionEvent
+
+    /** An agent notice, kept in the transcript where it arrived. */
+    data class Notice(
+        val notice: ChatNotice,
+    ) : AppSessionEvent
+
+    /** A patch to compaction [compactionId]: an undefined field keeps its value, null clears it. */
+    data class CompactionUpdated(
+        val compactionId: String,
+        val status: String,
+        val summary: MaybeUndefined<List<ContentBlock>> = MaybeUndefined.Undefined,
+        val error: MaybeUndefined<String> = MaybeUndefined.Undefined,
+    ) : AppSessionEvent
+
+    /** One more block of compaction [compactionId]'s summary. */
+    data class CompactionSummaryAppended(
+        val compactionId: String,
+        val content: ContentBlock,
     ) : AppSessionEvent
 
     data class Unknown(

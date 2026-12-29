@@ -342,4 +342,15 @@
     <string name="findings_fix_many">Исправить выбранные: %1$d</string>
     <string name="findings_fix_one_message">Исправь эту проблему:</string>
     <string name="findings_fix_many_message">Исправь эти проблемы:</string>
+    <string name="chat_notice_info">Информация</string>
+    <string name="chat_notice_warning">Предупреждение</string>
+    <string name="chat_notice_error">Ошибка</string>
+    <string name="chat_notice_other">Уведомление</string>
+    <string name="chat_compaction_in_progress">Сжатие контекста…</string>
+    <string name="chat_compaction_completed">Контекст сжат</string>
+    <string name="chat_compaction_failed">Не удалось сжать контекст</string>
+    <string name="chat_compaction_cancelled">Сжатие контекста отменено</string>
+    <string name="chat_compaction_unknown">Сжатие контекста</string>
+    <string name="chat_seam_expanded">Развёрнуто</string>
+    <string name="chat_seam_collapsed">Свёрнуто</string>
 </resources>

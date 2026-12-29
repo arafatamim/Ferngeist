@@ -319,4 +319,15 @@
     <string name="findings_fix_many">Corrigir estes %1$d</string>
     <string name="findings_fix_one_message">Corrija este problema:</string>
     <string name="findings_fix_many_message">Corrija estes problemas:</string>
+    <string name="chat_notice_info">Informação</string>
+    <string name="chat_notice_warning">Atenção</string>
+    <string name="chat_notice_error">Erro</string>
+    <string name="chat_notice_other">Aviso</string>
+    <string name="chat_compaction_in_progress">Compactando o contexto…</string>
+    <string name="chat_compaction_completed">Contexto compactado</string>
+    <string name="chat_compaction_failed">Falha ao compactar o contexto</string>
+    <string name="chat_compaction_cancelled">Compactação do contexto cancelada</string>
+    <string name="chat_compaction_unknown">Compactação do contexto</string>
+    <string name="chat_seam_expanded">Expandido</string>
+    <string name="chat_seam_collapsed">Recolhido</string>
 </resources>

@@ -42,6 +42,10 @@ data class ChatMessage(
     val cancelled: Boolean = false,
     /** ACP message id that identifies which streamed message this bubble belongs to. */
     val messageId: String? = null,
+    /** Set on a [Role.SYSTEM] entry that marks a context compaction. */
+    val compaction: ChatCompaction? = null,
+    /** Set on a [Role.SYSTEM] entry that marks where an agent notice arrived. */
+    val notice: ChatNotice? = null,
 ) {
     enum class Role {
         USER,
@@ -174,6 +178,10 @@ data class ChatPromptResourceLink(
     val description: String? = null,
     val size: Long? = null,
 )
+
+/** A marker across the transcript rather than a message of the conversation. */
+val ChatMessage.isSeam: Boolean
+    get() = compaction != null || notice != null
 
 /** Plain text for copying and prompt matching; attachment payloads never enter this view. */
 val ChatMessage.content: String

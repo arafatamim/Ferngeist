@@ -307,26 +307,36 @@ internal fun ThoughtDetailsSheet(
                 )
             }
 
-            val blocks = remember(thought) { thought.foldThoughtText() }
-            blocks.forEachIndexed { index, block ->
-                if (block is ContentBlock.Text) {
-                    // Each contiguous text run has its own incremental markdown engine.
-                    val markdown = remember(index) { IncrementalMarkdown() }
-                    val document = remember(block.text) { markdown.update(block.text).let { markdown.document } }
-                    RenderedMarkdown(
-                        text = block.text,
-                        document = document,
-                        host = host,
-                    )
-                } else {
-                    ContentBlockRenderer(
-                        block = block,
-                        onImageClick = { fullscreenImage = it },
-                        artifactHost = host.artifacts,
-                        audioPlaybackController = host.audio,
-                    )
-                }
-            }
+            ContentBlockRuns(thought, host, onImageClick = { fullscreenImage = it })
+        }
+    }
+}
+
+/** Blocks stacked in the caller's column: each contiguous text run as one markdown document. */
+@Composable
+internal fun ContentBlockRuns(
+    content: List<ContentBlock>,
+    host: MarkdownHost,
+    onImageClick: (ChatImageData) -> Unit,
+) {
+    val blocks = remember(content) { content.foldThoughtText() }
+    blocks.forEachIndexed { index, block ->
+        if (block is ContentBlock.Text) {
+            // Each contiguous text run has its own incremental markdown engine.
+            val markdown = remember(index) { IncrementalMarkdown() }
+            val document = remember(block.text) { markdown.update(block.text).let { markdown.document } }
+            RenderedMarkdown(
+                text = block.text,
+                document = document,
+                host = host,
+            )
+        } else {
+            ContentBlockRenderer(
+                block = block,
+                onImageClick = onImageClick,
+                artifactHost = host.artifacts,
+                audioPlaybackController = host.audio,
+            )
         }
     }
 }

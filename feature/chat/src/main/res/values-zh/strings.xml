@@ -276,4 +276,15 @@
     <string name="findings_fix_many">修复这 %1$d 项</string>
     <string name="findings_fix_one_message">修复这个问题：</string>
     <string name="findings_fix_many_message">修复这些问题：</string>
+    <string name="chat_notice_info">提示</string>
+    <string name="chat_notice_warning">警告</string>
+    <string name="chat_notice_error">错误</string>
+    <string name="chat_notice_other">通知</string>
+    <string name="chat_compaction_in_progress">正在压缩上下文…</string>
+    <string name="chat_compaction_completed">上下文已压缩</string>
+    <string name="chat_compaction_failed">上下文压缩失败</string>
+    <string name="chat_compaction_cancelled">上下文压缩已取消</string>
+    <string name="chat_compaction_unknown">上下文压缩</string>
+    <string name="chat_seam_expanded">已展开</string>
+    <string name="chat_seam_collapsed">已收起</string>
 </resources>

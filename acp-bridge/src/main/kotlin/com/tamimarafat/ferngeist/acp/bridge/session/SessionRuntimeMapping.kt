@@ -87,6 +87,9 @@ internal fun summarizeEvent(event: AppSessionEvent): String =
         is AppSessionEvent.TurnEndUnheard -> "turnEndUnheard"
         is AppSessionEvent.PromptDelivered -> "clientId=${event.clientId}"
         is AppSessionEvent.TurnComplete -> "stopReason=${event.stopReason}"
+        is AppSessionEvent.Notice -> "noticeSeverity=${event.notice.severity}"
+        is AppSessionEvent.CompactionUpdated -> "compactionStatus=${event.status}"
+        is AppSessionEvent.CompactionSummaryAppended -> "compactionChunk=${event.content::class.simpleName}"
         is AppSessionEvent.Unknown -> "unknownRawLen=${event.raw.length}"
     }
 

@@ -134,7 +134,7 @@ hilt-navigation-compose = { group = "androidx.hilt", name = "hilt-navigation-com
 unifiedpush-connector = { group = "org.unifiedpush.android", name = "connector", version.ref = "unifiedpushConnector" }
 unifiedpush-embedded-fcm-distributor = { group = "org.unifiedpush.android", name = "embedded-fcm-distributor", version.ref = "unifiedpushEmbeddedFcmDistributor" }
 
-# ACP Kotlin SDK, built from external/acp-kotlin-sdk (see settings.gradle.kts); this version is not fetched.
+# ACP Kotlin SDK
 acp = { group = "com.agentclientprotocol", name = "acp", version.ref = "acp" }
 acp-model = { group = "com.agentclientprotocol", name = "acp-model", version.ref = "acp" }
 acp-ktor = { group = "com.agentclientprotocol", name = "acp-ktor", version.ref = "acp" }

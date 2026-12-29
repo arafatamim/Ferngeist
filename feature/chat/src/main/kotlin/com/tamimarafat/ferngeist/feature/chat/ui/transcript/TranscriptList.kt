@@ -6,22 +6,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,9 +21,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
@@ -49,6 +37,7 @@ import com.tamimarafat.ferngeist.feature.chat.ui.scroll.ChatScrollHandle
 import com.tamimarafat.ferngeist.feature.chat.ui.scroll.RunwaySpacer
 import com.tamimarafat.ferngeist.feature.chat.ui.scroll.of
 import com.tamimarafat.ferngeist.feature.chat.ui.scroll.rememberRunway
+import com.tamimarafat.ferngeist.feature.chat.ui.transcript.seam.TranscriptSeam
 import com.tamimarafat.ferngeist.feature.chat.ui.turnWorkingTree
 
 @Composable
@@ -138,7 +127,9 @@ private fun LazyListScope.leadingItems(
     loadOlder: () -> Unit,
 ) {
     if (rows.resumedSession) {
-        item(key = "__resumed_session_notice") { ResumedSessionNotice() }
+        item(key = "__resumed_session_notice") {
+            TranscriptSeam(stringResource(R.string.chat_resumed_session))
+        }
     }
     if (rows.hasOlder) {
         item(key = "__load_older") {
@@ -149,49 +140,5 @@ private fun LazyListScope.leadingItems(
                 Text(text = stringResource(R.string.chat_load_earlier))
             }
         }
-    }
-}
-
-/**
- * Perforated seam at the top of a transcript reattached without history replay
- * (`session/resume`). A rewind marker on a tear line reads as "this conversation
- * continues off-screen", so an empty transcript does not look like a fresh chat.
- */
-@Composable
-private fun ResumedSessionNotice() {
-    val seamColor = MaterialTheme.colorScheme.outlineVariant
-    // Dashed rule drawn inline; `RowScope` receiver so both sides share one weight.
-    val seam: RowScope.() -> Modifier = {
-        Modifier
-            .weight(1f)
-            .height(1.dp)
-            .drawBehind {
-                drawLine(
-                    color = seamColor,
-                    start = Offset.Zero,
-                    end = Offset(size.width, 0f),
-                    strokeWidth = 1.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())),
-                )
-            }
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Spacer(modifier = seam())
-        Icon(
-            imageVector = Icons.Rounded.History,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(14.dp),
-        )
-        Text(
-            text = stringResource(R.string.chat_resumed_session),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = seam())
     }
 }

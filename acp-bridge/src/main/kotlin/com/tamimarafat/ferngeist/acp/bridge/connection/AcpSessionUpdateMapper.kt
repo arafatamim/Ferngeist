@@ -73,7 +73,7 @@ internal object AcpSessionUpdateMapper {
             }
 
             else -> {
-                AppSessionEvent.Unknown(update.toString())
+                mapOtherUpdate(update)
             }
         }
 

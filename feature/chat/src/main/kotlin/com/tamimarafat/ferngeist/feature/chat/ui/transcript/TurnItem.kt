@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.tamimarafat.ferngeist.core.model.AssistantSegment
 import com.tamimarafat.ferngeist.core.model.ChatChangedFile
 import com.tamimarafat.ferngeist.core.model.ChatMessage
+import com.tamimarafat.ferngeist.core.model.isSeam
 import com.tamimarafat.ferngeist.feature.chat.MarkdownRenderedDocument
 import com.tamimarafat.ferngeist.feature.chat.displayBlocks
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
@@ -28,6 +29,8 @@ import com.tamimarafat.ferngeist.feature.chat.ui.LocalWorkingTreeChanges
 import com.tamimarafat.ferngeist.feature.chat.ui.MessageBubble
 import com.tamimarafat.ferngeist.feature.chat.ui.scroll.ActiveRails
 import com.tamimarafat.ferngeist.feature.chat.ui.scroll.TurnRunway
+import com.tamimarafat.ferngeist.feature.chat.ui.transcript.seam.CompactionSeam
+import com.tamimarafat.ferngeist.feature.chat.ui.transcript.seam.NoticeSeam
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentMap
 import kotlin.math.max
@@ -126,10 +129,12 @@ private fun TurnReplies(
     rails: ActiveRails?,
 ) {
     val segments = remember(turn) { turn.segments }
+    // A seam after the last reply leaves that reply the turn's close.
+    val closing = turn.replies.indexOfLast { !it.isSeam }
     Column {
         turn.replies.forEachIndexed { index, reply ->
             key(reply.id) {
-                val closes = index == turn.replies.lastIndex
+                val closes = index == closing
                 // A saved paint's last turn may still be running: it reads as live, with no close.
                 val held = closes && awaitingHydration
                 CompositionLocalProvider(
@@ -175,6 +180,11 @@ private fun TurnBubble(
     modifier: Modifier = Modifier,
     latestTurn: Boolean = false,
 ) {
+    if (message.isSeam) {
+        message.compaction?.let { CompactionSeam(it, host, rails) }
+        message.notice?.let { NoticeSeam(it, rails) }
+        return
+    }
     // Keyed by the same keys the renderer draws from (run keys, not segment ids), so the document
     // looked up here is the one [MessageBubble] will ask for.
     val messageMarkdown =
