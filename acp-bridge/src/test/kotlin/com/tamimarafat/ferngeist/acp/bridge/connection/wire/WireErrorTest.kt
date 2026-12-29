@@ -5,6 +5,7 @@ import com.tamimarafat.ferngeist.acp.bridge.connection.AcpSessionRegistry
 import com.tamimarafat.ferngeist.acp.bridge.connection.ScriptedTransport
 import com.tamimarafat.ferngeist.acp.bridge.connection.SessionAttachRpc
 import com.tamimarafat.ferngeist.acp.bridge.connection.clientOver
+import com.tamimarafat.ferngeist.acp.bridge.connection.formatAcpErrorMessage
 import com.tamimarafat.ferngeist.acp.bridge.connection.gatewayField
 import com.tamimarafat.ferngeist.acp.bridge.connection.installSdkClient
 import com.tamimarafat.ferngeist.acp.bridge.connection.newGateway
@@ -42,5 +43,30 @@ class WireErrorTest {
             assertEquals("Invalid cwd", failure.message)
             assertEquals("""{"path":"/missing"}""", failure.data.toString())
             assertNull(registry.getBridge("s1"))
+        }
+
+    @Test
+    fun `the detail of a wire invalid-params error reaches the message`() =
+        runTest {
+            val gateway = newGateway()
+            val registry = gatewayField(gateway, "sessionRegistry") as AcpSessionRegistry
+            registry.storeBridge("s1", SessionBridge("s1", null))
+            val transport =
+                ScriptedTransport(
+                    mapOf(
+                        "session/load" to
+                            listOf(
+                                """{"jsonrpc":"2.0","id":${'$'}ID,"error":{""" +
+                                    """"code":-32602,"message":"Invalid params","data":"cwd does not exist"}}""",
+                            ),
+                    ),
+                )
+            installSdkClient(gateway, clientOver(transport).also { it.protocol.start() })
+
+            val failure =
+                runCatching { gateway.attachSession(SessionAttachRpc.LOAD, "s1", "/missing") }
+                    .exceptionOrNull()!!
+
+            assertEquals("Invalid params: cwd does not exist", formatAcpErrorMessage(failure, "Load failed"))
         }
 }

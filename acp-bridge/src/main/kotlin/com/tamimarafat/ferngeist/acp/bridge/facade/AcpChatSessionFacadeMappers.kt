@@ -214,7 +214,7 @@ internal fun toAcpConfigValue(chat: ChatConfigValue): SessionConfigValue =
  * Maps a send error to a concise, bounded user-facing message.
  *
  * Classify using the SDK exception or JSON-RPC code, never the peer's wording, and retain
- * the agent's detail. The SDK discards data when it converts invalid-params responses.
+ * the agent's detail.
  */
 internal fun userFacingSendError(error: Throwable): String {
     val message =

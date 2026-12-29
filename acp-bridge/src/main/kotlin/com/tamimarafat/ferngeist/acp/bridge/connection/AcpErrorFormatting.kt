@@ -1,5 +1,6 @@
 package com.tamimarafat.ferngeist.acp.bridge.connection
 
+import com.agentclientprotocol.protocol.AcpExpectedError
 import com.agentclientprotocol.protocol.JsonRpcException
 import com.agentclientprotocol.rpc.JsonRpcErrorCode
 import com.tamimarafat.ferngeist.gateway.WebSocketUpgradeRefusedException
@@ -14,9 +15,27 @@ fun formatAcpErrorMessage(
     fallback: String,
 ): String =
     when {
-        isCancellationLikeError(error) -> fallback
-        error is JsonRpcException -> formatJsonRpcErrorMessage(error, fallback)
-        else -> error.message?.takeIf { it.isNotBlank() } ?: fallback
+        isCancellationLikeError(error) -> {
+            fallback
+        }
+
+        // AUTH_REQUIRED data is the challenge payload, not something to show.
+        error is JsonRpcException && error.code == JsonRpcErrorCode.AUTH_REQUIRED.code -> {
+            error.message.ifBlank { fallback }
+        }
+
+        error is JsonRpcException -> {
+            appendErrorData(error.message, error.data, fallback)
+        }
+
+        // The SDK turns a wire invalid-params response into this, data included.
+        error is AcpExpectedError -> {
+            appendErrorData(error.message, error.data, fallback)
+        }
+
+        else -> {
+            error.message?.takeIf { it.isNotBlank() } ?: fallback
+        }
     }
 
 /**
@@ -51,13 +70,13 @@ fun isWebSocketConflictError(error: Throwable): Boolean =
 
 private const val HTTP_CONFLICT = 409
 
-private fun formatJsonRpcErrorMessage(
-    error: JsonRpcException,
+private fun appendErrorData(
+    rawMessage: String,
+    data: JsonElement?,
     fallback: String,
 ): String {
-    val message = error.message.takeIf { it.isNotBlank() } ?: fallback
-    if (error.code == JsonRpcErrorCode.AUTH_REQUIRED.code) return message
-    val formattedData = stringifyJsonRpcData(error.data)
+    val message = rawMessage.ifBlank { fallback }
+    val formattedData = stringifyJsonRpcData(data)
     if (formattedData.isNullOrBlank()) return message
     if (message.contains(formattedData)) return message
     return "$message: $formattedData"
