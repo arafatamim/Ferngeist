@@ -96,9 +96,6 @@ class AcpConnection(
 
     internal val sdkClient: Client? get() = transportClient.sdkClient
 
-    /** Frames received on this connection's socket; an attach watches it for progress. */
-    internal val inboundFrames: StateFlow<Long> get() = transportClient.inboundFrames
-
     /**
      * Session lifecycle, RPC dispatch, and permission/elicitation resolution. Public to
      * this module so callers use these operations directly; the chat layer sees only

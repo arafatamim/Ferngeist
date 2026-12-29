@@ -90,12 +90,6 @@ internal fun installSdkClient(
     clientField.set(socket, client)
 }
 
-/** [transport] counted into the gateway's socket, as a real connection's transport is. */
-internal fun countedBy(
-    gateway: SessionGateway,
-    transport: Transport,
-): Transport = socketOf(gateway).counting(transport)
-
 private fun socketOf(gateway: SessionGateway): AcpSocket {
     val connection = gatewayField(gateway, "connection")
     val transportField = connection.javaClass.getDeclaredField("transportClient")

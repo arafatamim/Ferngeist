@@ -3,6 +3,7 @@ package com.tamimarafat.ferngeist.acp.bridge.connection.callbacks
 import com.agentclientprotocol.annotations.UnstableApi
 import com.agentclientprotocol.common.ClientSessionOperations
 import com.agentclientprotocol.common.SessionEvent
+import com.agentclientprotocol.model.AcpCreatedSessionResponse
 import com.agentclientprotocol.model.CompleteElicitationNotification
 import com.agentclientprotocol.model.CreateElicitationRequest
 import com.agentclientprotocol.model.CreateElicitationResponse
@@ -29,7 +30,8 @@ import kotlinx.serialization.json.JsonElement
  *   emits an [ElicitationRequested] event, and suspends until the user
  *   responds via [submitElicitation], [declineElicitation] or [cancelElicitation].
  * - [notify]: maps each [SessionEvent.Update] to an [AppSessionEvent] and
- *   forwards it to the bridge with the gateway's number for it.
+ *   forwards it to the bridge with the gateway's number for it, and keeps the
+ *   reply that [SessionEvent.Setup] carries in [setup].
  */
 internal class BridgeSessionOperations(
     private val sessionId: String,
@@ -38,6 +40,10 @@ internal class BridgeSessionOperations(
     private val attachTiming: () -> AttachTiming?,
     private val emit: suspend (event: AppSessionEvent, updateSeq: Long?) -> Unit,
 ) : ClientSessionOperations {
+    /** The reply that opened the session; the SDK delivers it before the opening call returns. */
+    var setup: AcpCreatedSessionResponse? = null
+        private set
+
     override suspend fun requestPermissions(
         toolCall: SessionUpdate.ToolCallUpdate,
         permissions: List<PermissionOption>,
@@ -116,8 +122,10 @@ internal class BridgeSessionOperations(
     }
 
     override suspend fun notify(event: SessionEvent) {
-        // Setup only marks where replay ends; the gateway's update numbers already track that.
-        if (event !is SessionEvent.Update) return
+        if (event !is SessionEvent.Update) {
+            if (event is SessionEvent.Setup) setup = event.response
+            return
+        }
         val receivedNanos = System.nanoTime()
         try {
             // mapSessionUpdateToEvent covers known SessionUpdate subtypes; null

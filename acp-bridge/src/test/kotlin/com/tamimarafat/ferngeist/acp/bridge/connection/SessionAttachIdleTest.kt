@@ -6,6 +6,7 @@ import com.tamimarafat.ferngeist.acp.bridge.session.SessionBridge
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionLoadState
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.encodeToJsonElement
 import org.junit.Assert.assertEquals
@@ -23,41 +24,54 @@ import kotlin.time.TimeSource
 class SessionAttachIdleTest {
     private fun registry(gateway: SessionGateway) = gatewayField(gateway, "sessionRegistry") as AcpSessionRegistry
 
+    private fun ScriptedTransport.chunk(
+        sessionId: String,
+        text: String,
+    ) = receive(
+        """{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"$sessionId",""" +
+            """"update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"$text "}}}}""",
+    )
+
     @Test
-    fun `a load with nothing arriving fails after 10s and clears the session`() =
+    fun `a silent load fails after 10s and clears the session, whatever other chats receive`() =
         runBlocking {
             val gateway = newGateway()
             val bridge = SessionBridge("s1", null).also { registry(gateway).storeBridge("s1", it) }
             // No script for session/load: the agent never answers and replays nothing.
-            val silent = clientOver(countedBy(gateway, ScriptedTransport(emptyMap())))
-            installSdkClient(gateway, silent.also { it.protocol.start() })
+            val transport = ScriptedTransport(emptyMap())
+            installSdkClient(gateway, clientOver(transport).also { it.protocol.start() })
+            val otherChat =
+                launch {
+                    repeat(5) { i ->
+                        delay(4.seconds)
+                        transport.chunk("s2", "$i")
+                    }
+                }
 
             val started = TimeSource.Monotonic.markNow()
             val result = runCatching { gateway.attachSession(SessionAttachRpc.LOAD, "s1", "/w") }
+            val waited = started.elapsedNow()
+            otherChat.cancel()
 
             assertTrue(result.exceptionOrNull() is AcpAttachStalledException)
-            val waited = started.elapsedNow()
             assertTrue("the load fails once 10s pass in silence, after $waited", waited in 10.seconds..<20.seconds)
             assertNull("a stalled load must not stay registered and HYDRATING", registry(gateway).getBridge("s1"))
             assertEquals(SessionLoadState.FAILED, bridge.snapshot.value.loadState)
         }
 
     @Test
-    fun `a load keeps going past 10s for as long as frames keep arriving`() =
+    fun `a load keeps going past 10s for as long as its updates keep arriving`() =
         runBlocking {
             val gateway = newGateway()
             val transport = ScriptedTransport(emptyMap())
-            installSdkClient(gateway, clientOver(countedBy(gateway, transport)).also { it.protocol.start() })
+            installSdkClient(gateway, clientOver(transport).also { it.protocol.start() })
 
             val started = TimeSource.Monotonic.markNow()
             val attach = async { gateway.attachSession(SessionAttachRpc.LOAD, "s1", "/w") }
-            // A long replay over a slow link: a frame every 6s, 12s in all, no gap reaching 10s.
+            // A long replay over a slow link: an update every 6s, 12s in all, no gap reaching 10s.
             repeat(2) { i ->
                 delay(6.seconds)
-                transport.receive(
-                    """{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1",""" +
-                        """"update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"$i "}}}}""",
-                )
+                transport.chunk("s1", "$i")
             }
             val load =
                 transport.sentMessages

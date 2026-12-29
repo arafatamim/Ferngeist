@@ -10,9 +10,11 @@ import com.tamimarafat.ferngeist.acp.bridge.connection.gatewayField
 import com.tamimarafat.ferngeist.acp.bridge.connection.installSdkClient
 import com.tamimarafat.ferngeist.acp.bridge.connection.newGateway
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionBridge
+import com.tamimarafat.ferngeist.acp.bridge.session.SessionLoadState
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Agent error responses as raw JSON-RPC through the SDK. */
@@ -68,5 +70,36 @@ class WireErrorTest {
                     .exceptionOrNull()!!
 
             assertEquals("Invalid params: cwd does not exist", formatAcpErrorMessage(failure, "Load failed"))
+        }
+
+    @Test
+    fun `a load that fails midway leaves none of its replay behind`() =
+        runTest {
+            val gateway = newGateway()
+            val registry = gatewayField(gateway, "sessionRegistry") as AcpSessionRegistry
+            val bridge = SessionBridge("s1", null).also { registry.storeBridge("s1", it) }
+            val transport =
+                ScriptedTransport(
+                    mapOf(
+                        "session/load" to
+                            listOf(
+                                """{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1",""" +
+                                    """"update":{"sessionUpdate":"agent_message_chunk",""" +
+                                    """"content":{"type":"text","text":"half a reply"}}}}""",
+                                """{"jsonrpc":"2.0","id":${'$'}ID,"error":{"code":-32603,"message":"boom"}}""",
+                            ),
+                    ),
+                )
+            installSdkClient(gateway, clientOver(transport).also { it.protocol.start() })
+
+            val result = runCatching { gateway.attachSession(SessionAttachRpc.LOAD, "s1", "/w") }
+
+            assertEquals("boom", result.exceptionOrNull()?.message)
+            assertEquals(SessionLoadState.FAILED, bridge.snapshot.value.loadState)
+            assertTrue(
+                bridge.snapshot.value.messages
+                    .isEmpty(),
+            )
+            assertNull(registry.getBridge("s1"))
         }
 }

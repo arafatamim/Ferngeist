@@ -2,10 +2,8 @@ package com.tamimarafat.ferngeist.acp.bridge.connection
 
 import com.agentclientprotocol.annotations.UnstableApi
 import com.agentclientprotocol.client.Client
-import com.agentclientprotocol.client.ClientOperationsFactory
 import com.agentclientprotocol.client.ClientSession
 import com.agentclientprotocol.common.Event
-import com.agentclientprotocol.model.AcpCreatedSessionResponse
 import com.agentclientprotocol.model.ContentBlock
 import com.agentclientprotocol.model.PermissionOptionId
 import com.agentclientprotocol.model.RequestPermissionOutcome
@@ -27,7 +25,6 @@ import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.CatchUpAttach
 import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.clientIdMeta
 import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.deliveredOnce
 import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.gatewayTurnDurationMs
-import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.readingReplyMeta
 import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.replyTurnActive
 import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.updateSeq
 import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent
@@ -69,7 +66,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.json.JsonElement
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.seconds
 
@@ -101,9 +97,6 @@ internal class SessionGateway(
 ) {
     private val sessionRegistry = AcpSessionRegistry(scope, ::shouldCloseSdkSession)
     private val observerJobs = ConcurrentHashMap<String, Job>()
-
-    /** The reply that opened each session, from the SDK's operations factory until [registerSession] takes it. */
-    private val setupResponses = ConcurrentHashMap<String, AcpCreatedSessionResponse>()
 
     /**
      * Session ids whose current turn was explicitly cancelled through [cancelSession].
@@ -152,12 +145,14 @@ internal class SessionGateway(
                 ?: throw AcpDisconnectedException()
         return runCatching {
             connection.diagnosticsStore.appendRpcEntry(RpcDirection.OUTBOUND_REQUEST, "session/new")
+            var operations: BridgeSessionOperations? = null
             val session =
                 client.newSession(
                     sessionParameters = connection.sessionParameters(cwd),
-                    operationsFactory = operationsFactory,
+                    operationsFactory = { id, _ -> operationsFor(id.value).also { operations = it } },
                 )
-            registerSession(session, cwd).also { bridge -> epoch?.let { bridge.runtime.catchUpFrom(it) } }
+            registerSession(session, cwd, checkNotNull(operations))
+                .also { bridge -> epoch?.let { bridge.runtime.catchUpFrom(it) } }
         }.getOrElse {
             connection.toAuthRequiredException(it)?.let { error -> throw error }
             connection.diagnosticsStore.appendError(
@@ -220,7 +215,7 @@ internal class SessionGateway(
         val timing = AttachTiming().also { attachTimings[sessionId] = it }
         var succeeded = false
         try {
-            return failingWhenIdle(connection.inboundFrames, timing, idleClock) {
+            return failingWhenIdle(timing, idleClock) {
                 val caughtUp = bridge.runtime.catchUpFrom(epoch)?.let { catchUp(client, rpc, bridge, cwd, it) }
                 caughtUp ?: attachAndHydrate(client, rpc, sessionId, cwd)
             }.also { succeeded = it != null }
@@ -243,7 +238,11 @@ internal class SessionGateway(
         val canLoad = rpc == SessionAttachRpc.LOAD
         val parameters = connection.sessionParameters(cwd)
         val attached =
-            with(catchUpAttach) { client.attach(bridge, parameters, cursor, canLoad) { registerSession(it, cwd) } }
+            with(catchUpAttach) {
+                client.attach(bridge, parameters, cursor, canLoad) { session, operations ->
+                    registerSession(session, cwd, operations)
+                }
+            }
         return attached?.getOrElse { error -> handleSessionAttachFailure(error, bridge.sessionId, rpc) }
     }
 
@@ -262,29 +261,20 @@ internal class SessionGateway(
                 if (rpc == SessionAttachRpc.LOAD) bridge.beginHydration()
 
                 val parameters = connection.sessionParameters(cwd)
-                var replyMeta: JsonElement? = null
-                val readingReply = operationsFactory.readingReplyMeta { replyMeta = it }
+                val operations = operationsFor(sessionId)
                 val session =
                     when (rpc) {
                         SessionAttachRpc.LOAD -> {
-                            client.loadSession(
-                                sessionId = SessionId(sessionId),
-                                sessionParameters = parameters,
-                                operationsFactory = readingReply,
-                            )
+                            client.loadSession(SessionId(sessionId), parameters, operations)
                         }
 
                         SessionAttachRpc.RESUME -> {
-                            client.resumeSession(
-                                sessionId = SessionId(sessionId),
-                                sessionParameters = parameters,
-                                operationsFactory = readingReply,
-                            )
+                            client.resumeSession(SessionId(sessionId), parameters, operations)
                         }
                     }
-                val registeredBridge = registerSession(session, cwd)
+                val registeredBridge = registerSession(session, cwd, operations)
                 // The gateway's word on the turn; a direct agent's reply has none, and closes it.
-                val running = replyTurnActive(replyMeta) == true
+                val running = replyTurnActive(operations.setup?._meta) == true
                 if (rpc == SessionAttachRpc.LOAD) registeredBridge.completeHydration(running)
                 registeredBridge.runtime.settleAttach(turnRunning = running)
                 registeredBridge
@@ -792,20 +782,16 @@ internal class SessionGateway(
     // Ferngeist's AppSessionEvent stream. Each registered session gets an
     // instance of BridgeSessionOperations.
 
-    private val catchUpAttach by lazy { CatchUpAttach(operationsFactory) { connection.logError(it) } }
+    private val catchUpAttach by lazy { CatchUpAttach(::operationsFor) { connection.logError(it) } }
 
-    private val operationsFactory =
-        ClientOperationsFactory { sessionId, response ->
-            val id = sessionId.value
-            setupResponses[id] = response
-            BridgeSessionOperations(
-                sessionId = id,
-                permissionFlow = permissionFlow,
-                elicitationFlow = elicitationFlow,
-                attachTiming = { attachTimings[id] },
-                emit = { event, updateSeq -> emitToBridge(id, event, updateSeq) },
-            )
-        }
+    private fun operationsFor(sessionId: String) =
+        BridgeSessionOperations(
+            sessionId = sessionId,
+            permissionFlow = permissionFlow,
+            elicitationFlow = elicitationFlow,
+            attachTiming = { attachTimings[sessionId] },
+            emit = { event, updateSeq -> emitToBridge(sessionId, event, updateSeq) },
+        )
 
     /**
      * Registers an SDK session opened in [cwd] and creates/reattaches a [SessionBridge].
@@ -820,6 +806,7 @@ internal class SessionGateway(
     private suspend fun registerSession(
         session: ClientSession,
         cwd: String,
+        operations: BridgeSessionOperations,
     ): SessionBridge {
         val bridge =
             sessionRegistry.getBridge(session.sessionId.value)
@@ -828,10 +815,7 @@ internal class SessionGateway(
         sessionRegistry.storeBridge(session.sessionId.value, bridge)
         sessionCwds[session.sessionId.value] = cwd
 
-        val setup =
-            checkNotNull(setupResponses.remove(session.sessionId.value)) {
-                "The SDK opened ${session.sessionId.value} without its operations factory"
-            }
+        val setup = checkNotNull(operations.setup) { "The SDK opened ${session.sessionId.value} without its reply" }
         session.pushInitialState(setup) { event -> emitToBridge(session.sessionId.value, event) }
 
         bridge.markReady()
@@ -960,7 +944,7 @@ internal class AttachTiming(
     private var handlingNanos = 0L
     private val handled = MutableStateFlow(0)
 
-    /** Updates handled so far; [failingWhenIdle] counts our own handling as progress too. */
+    /** Updates handled so far, which [failingWhenIdle] watches. */
     val handledUpdates: StateFlow<Int> get() = handled
 
     fun record(
@@ -1007,19 +991,14 @@ internal class AcpAttachStalledException :
     CancellationException("Nothing arrived for $attachIdleTimeout; the session load stalled.")
 
 /**
- * Runs [attach], cancelling it with [AcpAttachStalledException] once neither [inboundFrames]
- * nor [timing]'s handled updates move for [attachIdleTimeout]. Both count: the SDK holds a
- * load's replayed updates until its reply, so frames on the wire are the only progress while
- * the replay arrives, and handling them here is the only progress after it.
+ * Runs [attach], cancelling it with [AcpAttachStalledException] once [timing]'s handled updates
+ * have not moved for [attachIdleTimeout]. The SDK hands over a load's replay as it arrives, so
+ * they track this session alone; other chats' traffic says nothing about it.
  *
  * [idleClock] keeps the deadline on real time whatever the caller's dispatcher: it bounds
  * silence on a network and in our own handling, which a test's virtual clock would skip past.
- *
- * shortcut: any session's frames count, so a stuck load beside another chat's live turn on
- * the same socket keeps waiting; count per session id if that shows up.
  */
 private suspend fun <T> failingWhenIdle(
-    inboundFrames: StateFlow<Long>,
     timing: AttachTiming,
     idleClock: CoroutineDispatcher,
     attach: suspend () -> T,
@@ -1028,13 +1007,11 @@ private suspend fun <T> failingWhenIdle(
         val work = async { attach() }
         withContext(idleClock) {
             while (!work.isCompleted) {
-                val frames = inboundFrames.value
                 val handled = timing.handledUpdates.value
                 val alive =
                     withTimeoutOrNull(attachIdleTimeout) {
                         merge(
                             flow { emit(work.join()) },
-                            inboundFrames.filter { it != frames }.map { },
                             timing.handledUpdates.filter { it != handled }.map { },
                         ).first()
                     }

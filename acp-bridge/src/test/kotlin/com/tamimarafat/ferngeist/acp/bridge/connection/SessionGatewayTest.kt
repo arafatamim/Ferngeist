@@ -2,7 +2,6 @@ package com.tamimarafat.ferngeist.acp.bridge.connection
 
 import com.agentclientprotocol.annotations.UnstableApi
 import com.agentclientprotocol.client.Client
-import com.agentclientprotocol.client.ClientOperationsFactory
 import com.agentclientprotocol.client.ClientSession
 import com.agentclientprotocol.client.ClientSubagentSession
 import com.agentclientprotocol.common.ClientSessionOperations
@@ -18,7 +17,6 @@ import com.agentclientprotocol.model.PermissionOptionId
 import com.agentclientprotocol.model.PermissionOptionKind
 import com.agentclientprotocol.model.PromptResponse
 import com.agentclientprotocol.model.RequestPermissionOutcome
-import com.agentclientprotocol.model.ResumeSessionResponse
 import com.agentclientprotocol.model.SessionConfigId
 import com.agentclientprotocol.model.SessionConfigOption
 import com.agentclientprotocol.model.SessionConfigOptionValue
@@ -198,12 +196,14 @@ class SessionGatewayTest {
         return bridge
     }
 
-    private suspend fun sessionOperations(
+    private fun sessionOperations(
         gateway: SessionGateway,
         sessionId: String,
-    ): ClientSessionOperations =
-        (gatewayField(gateway, "operationsFactory") as ClientOperationsFactory)
-            .createClientOperations(SessionId(sessionId), ResumeSessionResponse())
+    ): ClientSessionOperations {
+        val operationsFor = SessionGateway::class.java.getDeclaredMethod("operationsFor", String::class.java)
+        operationsFor.isAccessible = true
+        return operationsFor.invoke(gateway, sessionId) as ClientSessionOperations
+    }
 
     private fun permissionRequest(toolCallId: String): SessionUpdate.ToolCallUpdate =
         SessionUpdate.ToolCallUpdate(

@@ -89,9 +89,6 @@ internal class AcpTransportClient(
         )
     val sdkClient: Client? get() = socket.client
 
-    /** See [AcpSocket.inboundFrames]. */
-    val inboundFrames: StateFlow<Long> get() = socket.inboundFrames
-
     val currentConnectionConfig: AcpConnectionConfig? get() = currentConfig
 
     suspend fun connect(

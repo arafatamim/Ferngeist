@@ -4,8 +4,6 @@ import com.agentclientprotocol.annotations.UnstableApi
 import com.agentclientprotocol.client.Client
 import com.agentclientprotocol.protocol.Protocol
 import com.agentclientprotocol.protocol.ProtocolOptions
-import com.agentclientprotocol.rpc.TransportFrame
-import com.agentclientprotocol.transport.Transport
 import com.agentclientprotocol.transport.WebSocketTransport
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpDiagnosticsStore
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpTransportListener
@@ -17,9 +15,6 @@ import io.ktor.client.plugins.websocket.webSocketSession
 import io.ktor.client.request.url
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import java.io.IOException
@@ -68,24 +63,6 @@ internal class AcpSocket(
 ) {
     var client: Client? = null
         private set
-    private val inbound = MutableStateFlow(0L)
-
-    /**
-     * Frames received on every connection this socket has opened. An attach waits on it to
-     * tell a slow load from a dead one: the SDK holds a load's updates until its reply.
-     */
-    val inboundFrames: StateFlow<Long> get() = inbound
-
-    /** [transport], counting every frame it receives into [inboundFrames]. */
-    fun counting(transport: Transport): Transport =
-        object : Transport by transport {
-            override fun onFrame(handler: (TransportFrame) -> Unit) {
-                transport.onFrame { frame ->
-                    inbound.update { it + 1 }
-                    handler(frame)
-                }
-            }
-        }
 
     // The transport itself identifies the generation. Only one of timeout, error,
     // close or intentional teardown can claim it.
@@ -124,7 +101,7 @@ internal class AcpSocket(
         val protocol =
             Protocol(
                 parentScope = webSocketSession,
-                transport = counting(transport),
+                transport = transport,
                 options = ProtocolOptions(protocolDebugName = "FerngeistACP"),
             )
         transport.onError { error -> scope.launch { handleTermination(transport, resetState, error) } }

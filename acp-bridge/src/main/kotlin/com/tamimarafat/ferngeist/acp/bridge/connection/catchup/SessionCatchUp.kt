@@ -2,7 +2,6 @@ package com.tamimarafat.ferngeist.acp.bridge.connection.catchup
 
 import com.agentclientprotocol.annotations.UnstableApi
 import com.agentclientprotocol.client.Client
-import com.agentclientprotocol.client.ClientOperationsFactory
 import com.agentclientprotocol.client.ClientSession
 import com.agentclientprotocol.common.Event
 import com.agentclientprotocol.common.SessionCreationParameters
@@ -13,6 +12,7 @@ import com.agentclientprotocol.protocol.JsonRpcException
 import com.agentclientprotocol.rpc.ACPJson
 import com.agentclientprotocol.rpc.MethodName
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpAttachStalledException
+import com.tamimarafat.ferngeist.acp.bridge.connection.callbacks.BridgeSessionOperations
 import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent
 import com.tamimarafat.ferngeist.acp.bridge.session.CatchUpCursor
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionBridge
@@ -93,13 +93,6 @@ private fun catchUpBlock(meta: JsonElement?): JsonObject? = (meta as? JsonObject
 internal fun replyTurnActive(meta: JsonElement?): Boolean? =
     catchUpBlock(meta)?.get("turnActive")?.jsonPrimitive?.booleanOrNull
 
-/** This factory, also handing each attach reply's `_meta` to [onReply]: the SDK passes the reply only here. */
-internal fun ClientOperationsFactory.readingReplyMeta(onReply: (JsonElement?) -> Unit): ClientOperationsFactory =
-    ClientOperationsFactory { id, response ->
-        onReply(response._meta)
-        createClientOperations(id, response)
-    }
-
 /** The catch-up block of a resume reply's `_meta`; an agent's own reply has none, which is a gap. */
 private fun parseCatchUpReply(meta: JsonElement?): CatchUpReply {
     val block = catchUpBlock(meta)
@@ -122,7 +115,7 @@ internal class CaughtUp(
  * state the bridge already holds; see [settleCatchUp]. [log] records a resume that failed.
  */
 internal class CatchUpAttach(
-    private val operationsFactory: ClientOperationsFactory,
+    private val operationsFor: (sessionId: String) -> BridgeSessionOperations,
     private val log: (String) -> Unit,
 ) {
     /**
@@ -134,11 +127,11 @@ internal class CatchUpAttach(
         parameters: SessionCreationParameters,
         cursor: CatchUpCursor,
         canLoad: Boolean,
-        register: suspend (ClientSession) -> Unit,
+        register: suspend (ClientSession, BridgeSessionOperations) -> Unit,
     ): Result<SessionBridge>? {
-        val caughtUp =
-            resumeCatchingUp(bridge.sessionId, parameters, cursor, operationsFactory, log) ?: return null
-        register(caughtUp.session)
+        val operations = operationsFor(bridge.sessionId)
+        val caughtUp = resumeCatchingUp(bridge.sessionId, parameters, cursor, operations, log) ?: return null
+        register(caughtUp.session, operations)
         return runCatching {
             settleCatchUp(bridge, caughtUp.reply, parameters, canLoad)
             bridge
@@ -158,11 +151,9 @@ private suspend fun Client.resumeCatchingUp(
     sessionId: String,
     parameters: SessionCreationParameters,
     cursor: CatchUpCursor,
-    operationsFactory: ClientOperationsFactory,
+    operations: BridgeSessionOperations,
     log: (String) -> Unit,
 ): CaughtUp? {
-    var replyMeta: JsonElement? = null
-    val readingReply = operationsFactory.readingReplyMeta { replyMeta = it }
     val resume =
         SessionCreationParameters(
             cwd = parameters.cwd,
@@ -170,12 +161,12 @@ private suspend fun Client.resumeCatchingUp(
             systemPrompt = parameters.systemPrompt,
             _meta = cursor.toResumeMeta(),
         )
-    return runCatching { resumeSession(SessionId(sessionId), resume, readingReply) }
+    return runCatching { resumeSession(SessionId(sessionId), resume, operations) }
         .onFailure { error ->
             if (error is CancellationException) throw error
             log("catch-up resume $sessionId failed: ${error.message}")
         }.getOrNull()
-        ?.let { CaughtUp(it, parseCatchUpReply(replyMeta)) }
+        ?.let { CaughtUp(it, parseCatchUpReply(operations.setup?._meta)) }
 }
 
 /**
