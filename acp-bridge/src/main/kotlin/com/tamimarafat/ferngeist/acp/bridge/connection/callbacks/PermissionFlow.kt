@@ -43,25 +43,6 @@ internal class PermissionFlow {
             iterator.remove()
         }
     }
-
-    /**
-     * Completes every pending permission for [sessionId] with
-     * [RequestPermissionOutcome.Cancelled] and removes it, returning the affected
-     * tool call ids. Used when a turn is cancelled: `requestPermissions` suspends on
-     * the deferred, so leaving it pending would block the agent's tool call forever.
-     */
-    fun cancelPendingForSession(sessionId: String): List<String> {
-        val cancelled = mutableListOf<String>()
-        val iterator = pendingPermissionRequests.entries.iterator()
-        while (iterator.hasNext()) {
-            val entry = iterator.next()
-            if (entry.key.sessionId != sessionId) continue
-            entry.value.complete(RequestPermissionOutcome.Cancelled)
-            cancelled += entry.key.toolCallId
-            iterator.remove()
-        }
-        return cancelled
-    }
 }
 
 private data class PermissionRequestKey(

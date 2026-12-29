@@ -517,11 +517,10 @@ internal class SessionGateway(
      * Cancels the current streaming turn via `session/cancel` RPC.
      *
      * On success the session is marked as having a cancel in flight (so a prompt
-     * stream that dies without a terminal event reports `"cancelled"`), and any
-     * pending permission requests are completed as [RequestPermissionOutcome.Cancelled]:
-     * [BridgeSessionOperations.requestPermissions] suspends on its deferred, so leaving
-     * one pending would block the agent's tool call forever. A failure is recorded
-     * and **propagates**. Swallowing it here left the UI
+     * stream that dies without a terminal event reports `"cancelled"`), and pending
+     * elicitations are cancelled. The SDK answers the pending permission requests
+     * itself, which drops their cards, see [BridgeSessionOperations.requestPermissions].
+     * A failure is recorded and **propagates**. Swallowing it here left the UI
      * reporting a cancelled turn the agent never received, and made both of
      * [AcpChatSessionFacade.cancelStreaming]'s failure branches unreachable. False when the
      * session is not attached, so no cancel went out.
@@ -545,9 +544,6 @@ internal class SessionGateway(
         }
         outcome.getOrThrow()
 
-        permissionFlow.cancelPendingForSession(sessionId).forEach { toolCallId ->
-            emitToBridge(sessionId, AppSessionEvent.ToolPermissionResolved(toolCallId))
-        }
         elicitationFlow.cancelPendingForSession(sessionId).forEach { key ->
             emitToBridge(sessionId, AppSessionEvent.ElicitationResolved(key))
         }

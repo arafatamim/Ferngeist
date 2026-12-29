@@ -8,6 +8,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -23,7 +24,11 @@ class BridgeSessionOperationsTest {
                     permissionFlow = PermissionFlow(),
                     elicitationFlow = ElicitationFlow(),
                     attachTiming = { null },
-                    emit = { event, _ -> events += event },
+                    // Suspends, as a bridge busy with another update does.
+                    emit = { event, _ ->
+                        yield()
+                        events += event
+                    },
                 )
             val request =
                 launch {

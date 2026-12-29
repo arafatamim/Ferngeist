@@ -18,6 +18,8 @@ import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionPermissionOption
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 
 /**
@@ -85,7 +87,7 @@ internal class BridgeSessionOperations(
             // The SDK cancels this call when the session is cancelled or closed. Drop the
             // prompt card with it, then rethrow so the SDK answers `cancelled`.
             permissionFlow.takePending(sessionId, toolId)
-            emit(AppSessionEvent.ToolPermissionResolved(toolId), null)
+            dismiss(AppSessionEvent.ToolPermissionResolved(toolId))
             throw error
         }
     }
@@ -111,10 +113,13 @@ internal class BridgeSessionOperations(
             // cannot linger past the connection that owned it, then rethrow so the
             // agent sees the elicitation die with its turn.
             elicitationFlow.takePending(domain.key)
-            emit(AppSessionEvent.ElicitationResolved(domain.key), null)
+            dismiss(AppSessionEvent.ElicitationResolved(domain.key))
             throw error
         }
     }
+
+    /** Emits even though this call is cancelled: a busy bridge suspends, and the prompt would stay up. */
+    private suspend fun dismiss(event: AppSessionEvent) = withContext(NonCancellable) { emit(event, null) }
 
     @OptIn(UnstableApi::class)
     override suspend fun completeElicitation(notification: CompleteElicitationNotification) {

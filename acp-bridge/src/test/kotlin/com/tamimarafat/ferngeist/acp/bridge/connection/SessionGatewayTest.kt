@@ -838,42 +838,6 @@ class SessionGatewayTest {
             assertEquals(RequestPermissionOutcome.Cancelled, second.await().outcome)
         }
 
-    @Test
-    fun `cancelling one session leaves a colliding permission in another session pending`() =
-        runTest {
-            val gateway = newGateway()
-            val bridge = installSession(gateway, "s1", FakeClientSession(listOf(emptyFlow())))
-            installSession(gateway, "s2", FakeClientSession(listOf(emptyFlow())))
-            val firstOperations = sessionOperations(gateway, "s1")
-            val secondOperations = sessionOperations(gateway, "s2")
-            val request = permissionRequest(TOOL_CALL_ID)
-
-            val first =
-                async {
-                    firstOperations.requestPermissions(request, permissionOptions, null)
-                }
-            val second =
-                async {
-                    secondOperations.requestPermissions(request, permissionOptions, null)
-                }
-            runCurrent()
-
-            gateway.cancelSession("s1")
-            runCurrent()
-
-            assertEquals(RequestPermissionOutcome.Cancelled, first.await().outcome)
-            assertTrue(
-                bridge.events.replayCache.any {
-                    it is AppSessionEvent.ToolPermissionResolved && it.toolCallId == TOOL_CALL_ID
-                },
-            )
-            assertFalse(second.isCompleted)
-
-            gateway.respondPermissionSelected("s2", TOOL_CALL_ID, "allow-once")
-            val selected = second.await().outcome as RequestPermissionOutcome.Selected
-            assertEquals("allow-once", selected.optionId.value)
-        }
-
     private companion object {
         const val TOOL_CALL_ID = "shared-tool-call"
     }
