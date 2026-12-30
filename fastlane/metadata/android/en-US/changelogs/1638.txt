@@ -1,0 +1,3 @@
+• Run the gateway on this phone with Porthole (beta, arm64 only)
+• Charts, suggested replies and review checklists in chat
+• Other improvements and fixes

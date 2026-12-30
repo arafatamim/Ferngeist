@@ -1,14 +1,37 @@
 
-## [Unreleased]
+## [1.9.0] - 2026-12-30
+
+### Features
+
+- *(gateway)* Beta: run the gateway and its agents on this phone through Porthole (arm64 only), set up from Add gateway without a pairing code. Stop it, or start it again, from its agents screen.
+- *(chat)* Show charts, suggested replies and code review checklists inside replies. Tables of numbers get bars or a chart without agent support.
+- *(chat)* Tap a suggested reply to send it, or long-press it to edit it first. Only the latest turn offers them, below its status line.
+- *(chat)* Prompts sent while the agent is working now wait for the turn to end. Swipe one up to steer it into the running turn, or to stop the turn and send it when the agent can't be steered.
+- *(chat)* A sent prompt now flies from the text box, or the suggested reply you tapped, into its place in the chat. A queued prompt you swipe up flies from where you let go.
+- *(chat)* Show agent notices and context compactions as lines in the transcript, with their details and the summary the agent kept folded underneath.
+- *(sessions)* Show the signed-in account or “Not signed in” in the connection status sheet, and ask for sign-in before starting a new chat.
+- *(sessions)* Start a new session straight away when a project is already picked. Without one, the new-session sheet keeps its create button in view.
+- *(home)* Start a quick chat in a new project folder with “Other project…”.
+- *(connection)* Disconnect chats you aren't viewing after 15 quiet minutes. They reconnect when you return to them; a working agent, or one waiting for you, is never disconnected.
+
+### Fixes
+
+- *(session)* Keep running tools shown as running when the connection drops, instead of marking them failed.
+- *(chat)* Recover the whole missed reply after reconnecting.
+- *(chat)* Keep a prompt whose connection drops while it is being steered, marked as failed with a retry, instead of losing it.
+- *(chat)* Fade queued prompts out as they are swiped away, instead of cutting them off.
+- *(chat)* Clear the permission card when the request is cancelled.
+- *(chat)* Show the agent's reason when it rejects a request as invalid.
+- *(chat)* Stop another chat's traffic from keeping a stuck session load waiting.
+
+## [1.6.0 - 1.8.5]
 
 ### Features
 
 - *(home)* Animate the Projects section and its pinned title as projects appear or disappear.
 - *(home)* Label the quick-chat action “New quick chat” with a chat icon.
 - *(home)* Show the six most recently updated projects in quick chat.
-- *(home)* Start a quick chat in a new project folder with “Other project…”.
 - *(chat)* Give the composer a rounder expanded panel and a capsule-shaped collapsed bar.
-- *(chat)* Tap a suggested reply to send it, or long-press it to edit it first. Only the latest turn offers them, below its status line.
 - *(sessions)* Use grouped expressive action menus with icons and a separate delete action on chat cards.
 - *(sessions)* Combine project, agent, and worktree filters in sheets so floating toolbars fit narrow screens.
 - *(theme)* Use the complete wallpaper-derived dynamic color scheme where available, with a fern palette as fallback.
@@ -16,16 +39,9 @@
 - *(chat)* Replace the session switcher count with an attention or error icon, with a brief hop and haptic when another session needs attention, fails, or finishes.
 - *(chat)* Group the session switcher by project and show each chat's agent logo and activity shape.
 - *(gateway)* Show bundled agent logos when the gateway provides no registry logo.
-- *(chat)* Prompts sent while the agent is working now wait for the turn to end. Swipe one up to steer it into the running turn, or to stop the turn and send it when the agent can't be steered.
-- *(chat)* A sent prompt now flies from the text box, or the suggested reply you tapped, into its place in the chat. A queued prompt you swipe up flies from where you let go.
-- *(gateway)* Beta: run the gateway and its agents on this phone through Porthole, set up from Add gateway without a pairing code. Stop it, or start it again, from its agents screen.
-- *(sessions)* Start a new session straight away when a project is already picked. Without one, the new-session sheet keeps its create button in view.
-- *(connection)* Disconnect chats you aren't viewing after 15 quiet minutes. They reconnect when you return to them; a working agent, or one waiting for you, is never disconnected.
-- *(chat)* Show agent notices and context compactions as lines in the transcript, with their details and the summary the agent kept folded underneath.
+
 ### Fixes
 
-- *(chat)* Fade queued prompts out as they are swiped away, instead of cutting them off.
-- *(chat)* Keep a prompt whose connection drops while it is being steered, marked as failed with a retry, instead of losing it.
 - *(home)* Keep the pinned section title in sync while scrolling between projects and agents.
 - *(home)* Wait for gateway launch consent before loading or showing projects.
 - *(home)* Hide the refresh indicator over the projects list while keeping pull-to-refresh available.
