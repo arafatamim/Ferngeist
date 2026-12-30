@@ -62,9 +62,9 @@ class ServerListViewModelTest {
     fun setup() {
         Dispatchers.setMain(testDispatcher)
 
-        // The viewmodel clears `isLoading` on the first real emission of each query,
-        // so both repository flows must actually emit. A relaxed mock returns a flow
-        // that never does, and the loading flag would never clear.
+        // The viewmodel clears `isLoading` on the first real emission of the catalog query,
+        // so that flow must actually emit. A relaxed mock returns a flow that never does,
+        // and the loading flag would never clear.
         every { launchableTargetRepository.getTargets() } returns flowOf(emptyList())
         every { projectCatalog.homeSessions } returns flowOf(emptyList())
         every { agentLauncher.session(any()) } returns launchSession
@@ -83,6 +83,21 @@ class ServerListViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
     }
+
+    @Test
+    fun servers_beforeQueryCompletes_areUnknownRatherThanEmpty() =
+        runTest(testDispatcher) {
+            val query = MutableSharedFlow<List<LaunchableTarget>>()
+            every { launchableTargetRepository.getTargets() } returns query
+            val viewModel = createViewModel()
+
+            viewModel.servers.test {
+                assertEquals(null, awaitItem())
+                runCurrent()
+                query.emit(emptyList())
+                assertEquals(emptyList<LaunchableTarget>(), awaitItem())
+            }
+        }
 
     @Test
     fun connectAndOpenServer_beforeCollection_deliversNavigationWhenCollected() =

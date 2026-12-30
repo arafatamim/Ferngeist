@@ -105,10 +105,10 @@ private fun rememberServerListState(viewModel: ServerListViewModel): ServerListS
     val agentActivities by viewModel.agentActivities.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     return ServerListScreenState(
-        servers = servers,
+        servers = servers.orEmpty(),
         gatewayCount = gatewayCount,
         uiState = uiState,
-        isLoading = isLoading,
+        isLoading = isLoading || servers == null,
         recentSessions = recentSessions,
         projects = projects,
         snackbarHostState = snackbarHostState,
@@ -293,6 +293,7 @@ private fun ServerListScaffold(
         Box(Modifier.padding(padding)) {
             ServerListContent(
                 pager = pager,
+                isLoading = isLoading,
                 servers = servers,
                 heroSession = heroSession,
                 olderSessions = olderSessions,
@@ -482,6 +483,7 @@ private fun ServerListDialogsHost(
 @Composable
 private fun ServerListContent(
     pager: HomePagerMotion,
+    isLoading: Boolean,
     servers: List<LaunchableTarget>,
     heroSession: RecentSession?,
     olderSessions: List<RecentSession>,
@@ -509,7 +511,10 @@ private fun ServerListContent(
                 .fillMaxSize(),
     ) {
         when {
-            // The splash covers the initial queries on a cold start.
+            // The splash covers the initial queries on a cold start, but not on a restore after
+            // process death or behind a notification launch; stay blank rather than claim "empty".
+            isLoading -> {}
+
             servers.isEmpty() -> {
                 EmptyServerContent(
                     heroSession = heroSession,

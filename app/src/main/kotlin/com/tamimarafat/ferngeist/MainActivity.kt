@@ -96,8 +96,8 @@ class MainActivity : ComponentActivity() {
         // anything to show. Only a cold start lands on `server_list`, the screen that flips
         // `homeScreenReady`. A config-change relaunch restores whatever was on top — chat included
         // — never composes `server_list`, and would hold the splash forever with the window
-        // unshown: a black screen with no focused window, then an ANR. Nothing is lost on a
-        // relaunch, because the list ViewModel survives it and draws populated either way.
+        // unshown: a black screen with no focused window, then an ANR. The list ViewModel survives
+        // a config change and draws populated; after process death the list stays blank until loaded.
         // A chat notification tap navigates past `server_list` on the first frame, often before
         // its load lands, so it would hold the (icon-less) splash forever too.
         val holdSplash = savedInstanceState == null && resolveChatDeepLink(intent) == null

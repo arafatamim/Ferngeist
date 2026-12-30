@@ -139,10 +139,11 @@ class ServerListViewModel
         /** This screen's verification transport; [AgentLauncher] owns everything behind it. */
         private val session: AgentLaunchSession = agentLauncher.session(viewModelScope)
 
-        val servers: StateFlow<List<LaunchableTarget>> =
+        /** Null until the query has run, so "not loaded yet" never reads as "no agents". */
+        val servers: StateFlow<List<LaunchableTarget>?> =
             repos.launchableTargetRepository
                 .getTargets()
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
         val gatewayHealth: StateFlow<Map<String, GatewayHealth>> =
             channelFlow {
@@ -236,18 +237,16 @@ class ServerListViewModel
                 }
             }
 
-            // Mark loaded only once BOTH underlying queries have actually run. `servers`
-            // and `recentSessions` are each StateFlows seeded with emptyList(), so
-            // collecting either clears the flag on that synthetic initial value — a
-            // frame before any real row. That is what flashed "no agents yet" before the
-            // list, and let the launch splash drop while the recents were still empty so
-            // the sheet popped open a frame later. Each repository flow's first emission
-            // is a completed query, empty when there is genuinely nothing, so awaiting
-            // one from each is the honest signal. `first()` cancels on delivery: two
-            // short-lived subscriptions, no lasting duplicate collectors alongside the
-            // stateIn ones.
+            // Mark loaded only once the catalog queries have actually run. `recentSessions`
+            // is a StateFlow seeded with emptyList(), so collecting it clears the flag on
+            // that synthetic initial value — a frame before any real row. That let the
+            // launch splash drop while the recents were still empty so the sheet popped
+            // open a frame later. The repository flow's first emission is a completed query,
+            // empty when there is genuinely nothing, so awaiting it is the honest signal.
+            // `first()` cancels on delivery: a short-lived subscription, no lasting
+            // duplicate collector alongside the stateIn one. `servers` carries its own
+            // signal (null): a second query here could finish before the one the UI reads.
             viewModelScope.launch {
-                repos.launchableTargetRepository.getTargets().first()
                 projectCatalog.homeSessions.first()
                 projectCatalog.state.first { it.isReady }
                 _isLoading.value = false
