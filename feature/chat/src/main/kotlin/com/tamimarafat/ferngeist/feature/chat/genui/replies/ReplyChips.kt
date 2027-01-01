@@ -17,7 +17,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -28,27 +27,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.tamimarafat.ferngeist.core.common.ui.handCursor
 import com.tamimarafat.ferngeist.core.common.ui.motion.rememberPressShape
 import com.tamimarafat.ferngeist.core.common.ui.onSecondaryClick
+import com.tamimarafat.ferngeist.core.common.ui.typography.HuggingText
 import com.tamimarafat.ferngeist.feature.chat.R
 import com.tamimarafat.ferngeist.feature.chat.ui.flight.PromptFlights
 import com.tamimarafat.ferngeist.feature.chat.ui.flight.PromptSource
 import com.tamimarafat.ferngeist.feature.chat.ui.userBubbleShape
-import kotlin.math.ceil
 
 private const val REPLIES_LOG_TAG = "FerngeistReplies"
 
@@ -162,36 +156,14 @@ private fun ReplyLabel(
     option: String,
     source: PromptSource,
 ) {
-    val style = MaterialTheme.typography.labelLarge
-    val measurer = rememberTextMeasurer()
-    Text(
+    HuggingText(
         text = option,
-        style = style,
+        style = MaterialTheme.typography.labelLarge,
         maxLines = LABEL_MAX_LINES,
-        overflow = TextOverflow.Ellipsis,
         onTextLayout = { source.layout = it },
-        modifier =
-            Modifier.onPlaced { source.text = it }.hugLines { maxWidth ->
-                measurer.measure(
-                    option,
-                    style,
-                    overflow = TextOverflow.Ellipsis,
-                    maxLines = LABEL_MAX_LINES,
-                    constraints = Constraints(maxWidth = maxWidth),
-                )
-            },
+        modifier = Modifier.onPlaced { source.text = it },
     )
 }
-
-/** A wrapped Text claims all the width it is offered; this narrows it to its longest line. */
-private fun Modifier.hugLines(measureLines: (maxWidth: Int) -> TextLayoutResult) =
-    layout { measurable, constraints ->
-        val lines = measureLines(constraints.maxWidth)
-        val longest = (0 until lines.lineCount).maxOf { lines.getLineRight(it) - lines.getLineLeft(it) }
-        val width = ceil(longest).toInt().coerceIn(constraints.minWidth, constraints.maxWidth)
-        val placeable = measurable.measure(constraints.copy(maxWidth = width))
-        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-    }
 
 private const val PREVIEW_REPLIES = """
 - Show the diff

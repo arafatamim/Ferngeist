@@ -3,13 +3,12 @@ package com.tamimarafat.ferngeist.feature.chat.ui.message
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.agentclientprotocol.model.ContentBlock
+import com.tamimarafat.ferngeist.core.common.ui.typography.HuggingText
 import com.tamimarafat.ferngeist.core.model.ChatImageData
 import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactAccess
 import com.tamimarafat.ferngeist.feature.chat.markdown.documentMarkdownTypography
@@ -57,12 +56,11 @@ private fun PromptText(
 ) {
     if (block.text.isBlank()) return
     QuoteSelectionContainer(quoteSelection) {
-        Text(
+        HuggingText(
             text = block.text,
             style = documentMarkdownTypography().bodyLarge,
             color = textColor,
             maxLines = maxLines,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }
