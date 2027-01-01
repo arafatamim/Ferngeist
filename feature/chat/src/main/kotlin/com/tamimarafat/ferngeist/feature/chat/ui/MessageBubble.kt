@@ -97,7 +97,7 @@ import com.tamimarafat.ferngeist.feature.chat.ui.audio.AudioPlaybackController
 import com.tamimarafat.ferngeist.feature.chat.ui.content.AssistantContent
 import com.tamimarafat.ferngeist.feature.chat.ui.flight.PromptFlights
 import com.tamimarafat.ferngeist.feature.chat.ui.flight.PromptLanding
-import com.tamimarafat.ferngeist.feature.chat.ui.message.PlanBubble
+import com.tamimarafat.ferngeist.feature.chat.ui.message.PlanBlock
 import com.tamimarafat.ferngeist.feature.chat.ui.message.StreamingIndicator
 import com.tamimarafat.ferngeist.feature.chat.ui.message.UserContentBlocks
 import com.tamimarafat.ferngeist.feature.chat.ui.scroll.ActiveRails
@@ -663,7 +663,7 @@ private fun ColumnScope.AssistantBlock(
         is SegmentBlock.Single -> {
             when (block.segment.kind) {
                 AssistantSegment.Kind.PLAN -> {
-                    PlanBubble(block.segment.planEntries.orEmpty())
+                    PlanBlock(block.segment, host.latestPlanId)
                 }
 
                 AssistantSegment.Kind.CONTENT -> {

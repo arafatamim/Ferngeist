@@ -3,7 +3,9 @@ package com.tamimarafat.ferngeist.feature.chat
 import com.agentclientprotocol.model.ContentBlock
 import com.tamimarafat.ferngeist.core.model.AssistantSegment
 import com.tamimarafat.ferngeist.core.model.ChatImageData
+import com.tamimarafat.ferngeist.core.model.ChatMessage
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -139,6 +141,18 @@ class MessageRunsTest {
 
         assertEquals(listOf("c0", "p0", "c1"), blocks.map { it.key })
         assertTrue(blocks[1] is SegmentBlock.Single)
+    }
+
+    @Test
+    fun onlyTheNewestPlanAcrossRepliesIsCurrent() {
+        fun reply(vararg ids: String) =
+            ChatMessage(
+                role = ChatMessage.Role.ASSISTANT,
+                segments = ids.map { segment(it, AssistantSegment.Kind.PLAN, "") }.toPersistentList(),
+            )
+        val messages = listOf(reply("old"), reply("new"), ChatMessage(role = ChatMessage.Role.USER))
+
+        assertEquals("new", messages.latestPlanSegmentId())
     }
 
     private fun calls(vararg ids: String) = ids.map { segment(it, AssistantSegment.Kind.TOOL_CALL, "") }

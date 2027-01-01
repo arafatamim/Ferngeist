@@ -58,6 +58,7 @@
     <string name="chat_reasoning">Reasoning</string>
     <string name="chat_reasoning_desc">Show reasoning</string>
     <string name="chat_plan_desc">Plan</string>
+    <string name="chat_plan_superseded">Plan updated</string>
     <string name="chat_completed_desc">Completed</string>
     <string name="chat_error_desc">Error</string>
     <string name="chat_image_unavailable">Image unavailable</string>

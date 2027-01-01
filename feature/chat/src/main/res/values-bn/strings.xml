@@ -21,6 +21,7 @@
     <string name="chat_reasoning">যুক্তি</string>
     <string name="chat_reasoning_desc">যুক্তি দেখুন</string>
     <string name="chat_plan_desc">পরিকল্পনা</string>
+    <string name="chat_plan_superseded">পরিকল্পনা হালনাগাদ হয়েছে</string>
     <string name="chat_completed_desc">সম্পন্ন</string>
     <string name="chat_error_desc">ত্রুটি</string>
     <string name="chat_image_unavailable">ছবি পাওয়া যায়নি</string>

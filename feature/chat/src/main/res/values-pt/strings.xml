@@ -21,6 +21,7 @@
     <string name="chat_reasoning">Raciocínio</string>
     <string name="chat_reasoning_desc">Mostrar raciocínio</string>
     <string name="chat_plan_desc">Plano</string>
+    <string name="chat_plan_superseded">Plano atualizado</string>
     <string name="chat_completed_desc">Concluído</string>
     <string name="chat_error_desc">Erro</string>
     <string name="chat_image_unavailable">Imagem indisponível</string>

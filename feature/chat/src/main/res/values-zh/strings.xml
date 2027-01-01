@@ -25,6 +25,7 @@
     <string name="chat_reasoning">推理</string>
     <string name="chat_reasoning_desc">显示推理过程</string>
     <string name="chat_plan_desc">计划</string>
+    <string name="chat_plan_superseded">计划已更新</string>
     <string name="chat_completed_desc">已完成</string>
     <string name="chat_error_desc">错误</string>
     <string name="chat_image_unavailable">图片不可用</string>

@@ -37,6 +37,7 @@ import com.tamimarafat.ferngeist.core.common.ui.loading.LoadingIndicator
 import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.feature.chat.ChatState
 import com.tamimarafat.ferngeist.feature.chat.R
+import com.tamimarafat.ferngeist.feature.chat.latestPlanSegmentId
 import com.tamimarafat.ferngeist.feature.chat.markdown.MarkdownHost
 import com.tamimarafat.ferngeist.feature.chat.ui.ChatEmptyHero
 import com.tamimarafat.ferngeist.feature.chat.ui.scroll.BOTTOM_SPACER_KEY
@@ -74,6 +75,8 @@ internal fun ChatMessageList(
     val fadePx = with(LocalDensity.current) { pinnedPromptFadeDistance.roundToPx() }
     val runway = rememberRunway(scroll, windowed, itemKey, listBottomPadding())
     val workingTree = state.git.turnWorkingTree()
+    val latestPlanId = remember(allMessages) { allMessages.latestPlanSegmentId() }
+    val transcriptHost = remember(host, latestPlanId) { host.copy(latestPlanId = latestPlanId) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -111,7 +114,7 @@ internal fun ChatMessageList(
                     onThoughtClick = onThoughtClick,
                     onToolCallClick = onToolCallClick,
                     onRetryMessage = onRetryMessage,
-                    host = host,
+                    host = transcriptHost,
                     rails = scroll.activeRails,
                 )
             }

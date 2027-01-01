@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -38,8 +39,41 @@ import androidx.compose.ui.unit.dp
 import com.agentclientprotocol.model.PlanEntry
 import com.agentclientprotocol.model.PlanEntryPriority
 import com.agentclientprotocol.model.PlanEntryStatus
+import com.tamimarafat.ferngeist.core.model.AssistantSegment
 import com.tamimarafat.ferngeist.feature.chat.R
 import com.tamimarafat.ferngeist.feature.chat.ui.PLAN_TICK_POP_MIN_SCALE
+
+/** A plan segment: its card, or a label once [latestPlanId] names a newer one. */
+@Composable
+internal fun PlanBlock(
+    segment: AssistantSegment,
+    latestPlanId: String?,
+) {
+    if (latestPlanId == null || latestPlanId == segment.id) {
+        PlanBubble(segment.planEntries.orEmpty())
+    } else {
+        SupersededPlanLabel()
+    }
+}
+
+@Composable
+private fun SupersededPlanLabel() {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = Icons.Rounded.Checklist,
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = stringResource(R.string.chat_plan_superseded),
+            style = MaterialTheme.typography.labelMedium,
+            color = color,
+        )
+    }
+}
 
 @Composable
 internal fun PlanBubble(
@@ -140,25 +174,29 @@ private fun PlanCheckbox(
 @Composable
 internal fun PlanBubblePreview() {
     Surface {
-        PlanBubble(
-            entries =
-                listOf(
-                    PlanEntry(
-                        content = "Analyze the existing codebase structure",
-                        priority = PlanEntryPriority.HIGH,
-                        status = PlanEntryStatus.COMPLETED,
+        Column {
+            SupersededPlanLabel()
+            Spacer(modifier = Modifier.height(8.dp))
+            PlanBubble(
+                entries =
+                    listOf(
+                        PlanEntry(
+                            content = "Analyze the existing codebase structure",
+                            priority = PlanEntryPriority.HIGH,
+                            status = PlanEntryStatus.COMPLETED,
+                        ),
+                        PlanEntry(
+                            content = "Identify components that need refactoring",
+                            priority = PlanEntryPriority.HIGH,
+                            status = PlanEntryStatus.IN_PROGRESS,
+                        ),
+                        PlanEntry(
+                            content = "Create unit tests for critical functions",
+                            priority = PlanEntryPriority.MEDIUM,
+                            status = PlanEntryStatus.PENDING,
+                        ),
                     ),
-                    PlanEntry(
-                        content = "Identify components that need refactoring",
-                        priority = PlanEntryPriority.HIGH,
-                        status = PlanEntryStatus.IN_PROGRESS,
-                    ),
-                    PlanEntry(
-                        content = "Create unit tests for critical functions",
-                        priority = PlanEntryPriority.MEDIUM,
-                        status = PlanEntryStatus.PENDING,
-                    ),
-                ),
-        )
+            )
+        }
     }
 }

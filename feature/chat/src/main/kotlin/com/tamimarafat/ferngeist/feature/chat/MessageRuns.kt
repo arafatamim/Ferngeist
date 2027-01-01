@@ -1,6 +1,7 @@
 package com.tamimarafat.ferngeist.feature.chat
 
 import com.tamimarafat.ferngeist.core.model.AssistantSegment
+import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.ChatResourceLink
 import com.tamimarafat.ferngeist.core.model.resourceLink
 import com.tamimarafat.ferngeist.core.model.text
@@ -34,6 +35,12 @@ private fun List<AssistantSegment>.runsOf(kind: AssistantSegment.Kind): List<Seg
         .flatMap { if (it is SegmentBlock.Group) it.items else listOf(it) }
         .filterIsInstance<SegmentBlock.Run>()
         .filter { it.kind == kind }
+
+/** The newest plan in the transcript; every earlier one is out of date. */
+internal fun List<ChatMessage>.latestPlanSegmentId(): String? =
+    asReversed().firstNotNullOfOrNull { message ->
+        message.segments.findLast { it.kind == AssistantSegment.Kind.PLAN }?.id
+    }
 
 /** One rendered block of an assistant bubble. */
 internal sealed interface SegmentBlock {

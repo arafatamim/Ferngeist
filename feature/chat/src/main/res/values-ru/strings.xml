@@ -25,6 +25,7 @@
     <string name="chat_reasoning">Рассуждение</string>
     <string name="chat_reasoning_desc">Показать рассуждение</string>
     <string name="chat_plan_desc">План</string>
+    <string name="chat_plan_superseded">План обновлён</string>
     <string name="chat_completed_desc">Завершено</string>
     <string name="chat_error_desc">Ошибка</string>
     <string name="chat_image_unavailable">Изображение недоступно</string>
