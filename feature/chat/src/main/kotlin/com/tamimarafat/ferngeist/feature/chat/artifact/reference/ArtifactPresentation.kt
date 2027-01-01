@@ -69,6 +69,19 @@ internal fun presentationOf(
         else -> ArtifactPresentation.CARD
     }
 
+// The gateway's codes for "no file there"; `forbidden` and `too_large` files exist.
+private val noFileErrors = setOf("not_found", "invalid_path")
+
+/**
+ * Whether the host has [path] to show a card or chip for, given its [stats], null until it answers:
+ * prose and links also name paths that are gone or on another machine. A host that cannot be asked
+ * answers empty.
+ */
+internal fun hostHasFile(
+    path: String,
+    stats: Map<String, ChatArtifactStat>?,
+): Boolean = stats != null && stats[path]?.error !in noFileErrors
+
 /**
  * Whether [path]'s card fetches the file to show it before a tap: an image the host reports
  * readable and within the transcript image cap. An unknown size never fetches, since the read

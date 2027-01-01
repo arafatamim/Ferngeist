@@ -27,6 +27,7 @@ import com.adamglin.compose.markdown.core.model.InlineNode
 import com.tamimarafat.ferngeist.core.model.ChatResourceLink
 import com.tamimarafat.ferngeist.core.model.artifact.ChatArtifactStat
 import com.tamimarafat.ferngeist.feature.chat.artifact.reference.ArtifactPresentation
+import com.tamimarafat.ferngeist.feature.chat.artifact.reference.hostHasFile
 import com.tamimarafat.ferngeist.feature.chat.artifact.reference.label
 import com.tamimarafat.ferngeist.feature.chat.artifact.reference.paragraphArtifacts
 import com.tamimarafat.ferngeist.feature.chat.artifact.reference.presentation
@@ -115,24 +116,28 @@ private fun CardRow(
 ) {
     val unique = remember(cards) { cards.distinctBy { it.path } }
     val paths = remember(unique) { unique.map { it.path } }
-    val stats by produceState(emptyMap<String, ChatArtifactStat>(), paths, host) {
+    val cached = remember(paths, host) { paths.mapNotNull { path -> host.knownStats[path]?.let { path to it } } }
+    val stats by produceState(cached.toMap().takeIf { cached.size == paths.size }, paths, host) {
         // Size and early unavailability are hints: a host that cannot answer leaves plain cards.
         value =
             runCatching { paths.zip(host.stat(paths)).toMap() }
+                .onSuccess { host.knownStats.putAll(it) }
                 .onFailure { if (it is CancellationException) throw it }
                 .getOrDefault(emptyMap())
     }
+    val visible = unique.filter { hostHasFile(it.path, stats) }
+    if (visible.isEmpty()) return
     // Wraps at the width it is given, never claims it: a user bubble stays as narrow as its content.
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        unique.forEach { card ->
+        visible.forEach { card ->
             key(card.path) {
                 // Fade only: a live bubble's height spring already carries the size change.
                 val entrance = remember { MutableTransitionState(!animate).apply { targetState = true } }
                 AnimatedVisibility(entrance, enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec())) {
-                    Card(card.path, card.label, host, stats[card.path], card.reportedSize)
+                    Card(card.path, card.label, host, stats?.get(card.path), card.reportedSize)
                 }
             }
         }

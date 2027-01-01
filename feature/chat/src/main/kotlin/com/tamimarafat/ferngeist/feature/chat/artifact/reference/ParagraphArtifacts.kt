@@ -105,7 +105,8 @@ private val webUrl = Regex("""\b[A-Za-z][A-Za-z0-9+.-]*://\S+|\bwww\.\S+""")
 private val quotedRun = Regex(""""([^"\n]*\s[^"\n]*)"|'([^'\n]*\s[^'\n]*)'""")
 
 // Path runs, optionally after a Windows drive; ':' and '#' end one, so "A.kt:42" keeps its line apart.
-private val plainToken = Regex("""(?<![\w:])(?:[A-Za-z]:[\\/])?[\w.~@+\-/\\]+""")
+// '$' and "${VAR}" stay in the run, so a variable is never cut off the path it starts.
+private val plainToken = Regex("""(?<![\w:])(?:[A-Za-z]:[\\/])?(?:\$\{\w+\}|[\w.~@+\-/\\$])+""")
 
 private fun plainMentions(literal: String): List<Mention> {
     if (literal.isBlank()) return emptyList()
@@ -198,7 +199,9 @@ private class MentionResolver(
         val mention = token.trimEnd('.').removePrefix("./")
         if (mention.isEmpty() || mention.last() in "/\\" || mention.startsWith('~')) return emptyList()
         val slashed = mention.replace('\\', '/')
-        val evidence = fileEvidence(slashed, turnPaths, workspace) ?: return emptyList()
+        val evidence =
+            (if (shellVariablePath.containsMatchIn(slashed)) null else fileEvidence(slashed, turnPaths, workspace))
+                ?: return emptyList()
         if (evidence.isNotEmpty()) return evidence
         val counts =
             when {

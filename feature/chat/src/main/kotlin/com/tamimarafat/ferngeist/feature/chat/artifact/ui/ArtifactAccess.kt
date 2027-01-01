@@ -9,9 +9,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,6 +36,7 @@ import com.tamimarafat.ferngeist.feature.chat.artifact.storage.shareArtifact
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -55,7 +58,31 @@ internal class ArtifactAccess(
     val thumbnail: suspend (path: String, maxPx: Int) -> ImageBitmap,
     /** Opens one of [candidates] at an optional line in the file sheet, asking which when a name is shared. */
     val openFile: (candidates: List<String>, line: Int?) -> Unit,
-)
+) {
+    /** The host's last answers, so what is scrolled back into view is placed without waiting for them again. */
+    val knownStats = mutableStateMapOf<String, ChatArtifactStat>()
+
+    /** Paths file chips ask about, answered in batches by [answerWanted]. */
+    val wanted = Channel<String>(Channel.UNLIMITED)
+
+    /** Asks the host about [wanted] paths until cancelled; a host that cannot be asked leaves them present. */
+    suspend fun answerWanted() {
+        for (first in wanted) {
+            val queued = sequenceOf(first) + generateSequence { wanted.tryReceive().getOrNull() }
+            queued.distinct().chunked(MAX_STAT_PATHS).toList().forEach { paths ->
+                runCatching { knownStats.putAll(paths.zip(stat(paths))) }
+                    .onFailure { failure ->
+                        if (failure is CancellationException) throw failure
+                        val unanswered = paths.filterNot { it in knownStats }
+                        knownStats.putAll(unanswered.associateWith { ChatArtifactStat(size = null, error = null) })
+                    }
+            }
+        }
+    }
+}
+
+// The gateway rejects a longer stat request.
+private const val MAX_STAT_PATHS = 64
 
 /** The files the turn's tool calls name, so a bare name in prose resolves to the file the turn touched. */
 internal val LocalTurnPaths = compositionLocalOf<Set<String>> { emptySet() }
@@ -108,32 +135,36 @@ internal fun rememberArtifactAccess(
             if (uri != null) scope.launch { snackbar.showSnackbar(context.save(cache, io, bound, request.path, uri)) }
         }
     if (!enabled) return null
-    return remember(context, cache, picker, snackbar, noViewer, openFile) {
-        ArtifactAccess(
-            open = { path ->
-                val bound = requireWorkspace(currentReader(), "read $path from")
-                cache.use(bound, path) { artifact ->
-                    val shared = withContext(io) { shareArtifact(artifact, File(context.cacheDir, "artifact-shares")) }
-                    if (!context.view(artifact.copy(file = shared))) snackbar.showSnackbar(noViewer)
-                }
-            },
-            download = { path, name ->
-                currentReader()?.let {
-                    pending = PendingArtifactDownload(path, it.identity)
-                    pendingReader = it
-                    picker.launch(name)
-                }
-            },
-            stat = { paths ->
-                requireWorkspace(currentReader(), "describe files from").stat(paths)
-            },
-            thumbnail = { path, maxPx ->
-                val bound = requireWorkspace(currentReader(), "read $path from")
-                cache.use(bound, path) { artifact -> withContext(io) { decodeThumbnail(artifact, maxPx) } }
-            },
-            openFile = openFile,
-        )
-    }
+    val access =
+        remember(context, cache, picker, snackbar, noViewer, openFile) {
+            ArtifactAccess(
+                open = { path ->
+                    val bound = requireWorkspace(currentReader(), "read $path from")
+                    cache.use(bound, path) { artifact ->
+                        val shared =
+                            withContext(io) { shareArtifact(artifact, File(context.cacheDir, "artifact-shares")) }
+                        if (!context.view(artifact.copy(file = shared))) snackbar.showSnackbar(noViewer)
+                    }
+                },
+                download = { path, name ->
+                    currentReader()?.let {
+                        pending = PendingArtifactDownload(path, it.identity)
+                        pendingReader = it
+                        picker.launch(name)
+                    }
+                },
+                stat = { paths ->
+                    requireWorkspace(currentReader(), "describe files from").stat(paths)
+                },
+                thumbnail = { path, maxPx ->
+                    val bound = requireWorkspace(currentReader(), "read $path from")
+                    cache.use(bound, path) { artifact -> withContext(io) { decodeThumbnail(artifact, maxPx) } }
+                },
+                openFile = openFile,
+            )
+        }
+    LaunchedEffect(access) { access.answerWanted() }
+    return access
 }
 
 /** [reader], or a failure saying the chat has no gateway workspace to [purpose]. */

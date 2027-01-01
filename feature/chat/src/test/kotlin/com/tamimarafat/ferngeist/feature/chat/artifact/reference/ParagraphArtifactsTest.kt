@@ -3,6 +3,7 @@ package com.tamimarafat.ferngeist.feature.chat.artifact.reference
 import com.adamglin.compose.markdown.core.api.MarkdownEngine
 import com.adamglin.compose.markdown.core.dialect.MarkdownDialect
 import com.adamglin.compose.markdown.core.model.BlockNode
+import com.tamimarafat.ferngeist.core.model.artifact.ChatArtifactStat
 import com.tamimarafat.ferngeist.feature.chat.artifact.reference.ArtifactPresentation.CARD
 import com.tamimarafat.ferngeist.feature.chat.artifact.reference.ArtifactPresentation.INLINE_IMAGE
 import com.tamimarafat.ferngeist.feature.chat.artifact.reference.ArtifactPresentation.SOURCE_CHIP
@@ -178,6 +179,25 @@ class ParagraphArtifactsTest {
     @Test
     fun `a malformed parent relative link remains text instead of crashing the transcript`() {
         assertEquals(emptyList<ParagraphArtifact>(), artifacts("[bad](../bad%00.pdf)"))
+    }
+
+    @Test
+    fun `a path behind a shell variable stays text`() {
+        assertEquals(
+            emptyList<Pair<String, ArtifactPresentation>>(),
+            summary("`\$XDG_DATA_HOME/game/save.pdf` or \${HOME}/save.pdf"),
+        )
+    }
+
+    @Test
+    fun `the host has no file it lacks, nor one before it answers`() {
+        val missing = mapOf(probe to ChatArtifactStat(size = null, error = "not_found"))
+        val unreadable = mapOf(probe to ChatArtifactStat(size = null, error = "forbidden"))
+
+        assertEquals(false, hostHasFile(probe, stats = null))
+        assertEquals(false, hostHasFile(probe, stats = missing))
+        assertEquals(true, hostHasFile(probe, stats = unreadable))
+        assertEquals(true, hostHasFile(probe, stats = emptyMap()))
     }
 
     private fun summary(

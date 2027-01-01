@@ -7,7 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.Placeholder
@@ -24,7 +23,10 @@ import com.tamimarafat.ferngeist.feature.chat.artifact.reference.ArtifactKind
 import com.tamimarafat.ferngeist.feature.chat.artifact.reference.artifactKind
 import com.tamimarafat.ferngeist.feature.chat.artifact.reference.fileEvidence
 import com.tamimarafat.ferngeist.feature.chat.artifact.reference.fileLink
+import com.tamimarafat.ferngeist.feature.chat.artifact.reference.hostHasFile
 import com.tamimarafat.ferngeist.feature.chat.artifact.reference.relativeFilePath
+import com.tamimarafat.ferngeist.feature.chat.artifact.reference.shellVariablePath
+import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactAccess
 import com.tamimarafat.ferngeist.feature.chat.markdown.InlineChips
 import com.tamimarafat.ferngeist.feature.chat.ui.files.filePath
 
@@ -33,7 +35,8 @@ internal fun List<AssistantSegment>.fileReferences(): Set<String> =
     mapNotNullTo(LinkedHashSet()) { it.toolCall?.filePath() } + fileChanges().map { it.path }
 
 // Runs of path characters; ':' and '#' end a token, so "A.kt:42" chips the name and keeps the line.
-private val pathToken = Regex("""[\w.~@+\-/\\]+""")
+// '$' and "${VAR}" stay in the run, so a variable is never cut off the path it starts.
+private val pathToken = Regex("""(?:\$\{\w+\}|[\w.~@+\-/\\$])+""")
 
 /**
  * Where [literal] names a file, and the chip id each opens ([chipCandidates]). The [workspace]'s
@@ -57,7 +60,8 @@ internal fun findFileReferences(
             val end = match.range.first + match.value.trimEnd('.').length
             val start = match.range.first + if (match.value.startsWith("./")) 2 else 0
             val mention = literal.substring(start, end).replace('\\', '/')
-            val evidence = fileEvidence(mention, paths, workspace)
+            val evidence =
+                if (shellVariablePath.containsMatchIn(mention)) null else fileEvidence(mention, paths, workspace)
             val file =
                 when {
                     evidence == null -> {
@@ -93,41 +97,50 @@ private val chipChromeHeight = 4.dp
 private val chipIcon = 14.dp
 
 /**
- * Text file mentions in a turn's prose as inline [FileChip]s that open the whole file
- * ([fileOpener]), [paths] being the turn's files; none without an opener. None while the
- * turn streams: a file edited late would chip prose already on screen. Other files are
- * attachment cards only; HTML is both.
+ * Text file mentions in a turn's prose as inline [FileChip]s that open the whole file through
+ * [artifacts], [paths] being the turn's files; none without [artifacts]. A file chips once the
+ * host says it has it ([hostHasFile]). None while the turn streams: a file edited late would chip
+ * prose already on screen. Other files are attachment cards only; HTML is both.
  */
 @Composable
 internal fun rememberFileChips(
     paths: Set<String>,
     isStreaming: Boolean,
-    fileOpener: ((List<String>, Int?) -> Unit)?,
+    artifacts: ArtifactAccess?,
 ): InlineChips? {
     val workspace = LocalWorkspaceFiles.current
     val cwd = LocalWorkspaceRoot.current
-    val open by rememberUpdatedState(fileOpener)
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.bodySmall
     val density = LocalDensity.current
     val chips =
-        remember(paths, workspace, cwd, measurer, style, density) {
+        remember(paths, workspace, cwd, measurer, style, density, artifacts) {
             // Built on first use: a written path can name a file no call touched.
             val cache = HashMap<Pair<String, Int>, InlineTextContent>()
+            // Asked once per instance: a chip shows the last answer while the host gives a new one.
+            val asked = HashSet<String>()
+
+            fun present(path: String): Boolean {
+                val host = artifacts ?: return false
+                if (asked.add(path)) host.wanted.trySend(path)
+                return hostHasFile(path, host.knownStats.takeIf { path in it })
+            }
             // The id leads with the text as written, which the chip shows: a written path stays a path.
             InlineChips(
                 find = { literal ->
                     val sources = findFileReferences(literal, paths, workspace, cwd).filter { isSource(it.second) }
-                    sources.map { (range, file) ->
+                    sources.mapNotNull { (range, file) ->
+                        val files = chipCandidates(file).filter(::present)
                         val mention = literal.substring(range)
                         val label = mention.takeIf { it.startsWith('/') }?.let { fileLink(it, cwd)?.first } ?: mention
-                        range to label + CANDIDATE_SEPARATOR + file
+                        val id = (listOf(label) + files).joinToString(CANDIDATE_SEPARATOR)
+                        (range to id).takeIf { files.isNotEmpty() }
                     }
                 },
                 link = { destination ->
-                    fileLink(destination, cwd)?.takeIf { isSource(it.first) }?.let { (path, suffix) ->
-                        (path + CANDIDATE_SEPARATOR + path) to suffix
-                    }
+                    fileLink(destination, cwd)
+                        ?.takeIf { isSource(it.first) && present(it.first) }
+                        ?.let { (path, suffix) -> (path + CANDIDATE_SEPARATOR + path) to suffix }
                 },
                 content = { id, maxWidth ->
                     cache.getOrPut(id to maxWidth) {
@@ -139,12 +152,12 @@ internal fun rememberFileChips(
                             label,
                             measurer.measure(label, style, constraints = Constraints(maxWidth = textWidth)).size,
                             density,
-                        ) { open?.invoke(candidates, null) }
+                        ) { artifacts?.openFile?.invoke(candidates, null) }
                     }
                 },
             )
         }
-    return chips.takeIf { fileOpener != null && !isStreaming }
+    return chips.takeIf { artifacts != null && !isStreaming }
 }
 
 /**

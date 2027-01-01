@@ -107,6 +107,14 @@ class FileReferencesTest {
     }
 
     @Test
+    fun aPathBehindAShellVariableStaysText() {
+        val none = emptyList<Pair<IntRange, String>>()
+        listOf("\$XDG_DATA_HOME/game/save.txt", "\${HOME}/game/save.txt").forEach {
+            assertEquals(it, none, findFileReferences(it, emptySet()))
+        }
+    }
+
+    @Test
     fun aBareNameTheListHasOnceOpensItAndASharedOneOffersEveryCandidate() {
         val workspace = workspace("internal/api/proof.go", "a/Util.kt", "b/Util.kt")
 

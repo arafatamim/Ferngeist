@@ -37,6 +37,9 @@ private fun Map<String, List<String>>.listed(mention: String): List<String> {
     }
 }
 
+/** `$HOME/…` or `${XDG_DATA_HOME}/…`: a location the shell expands, not a file the host can be asked for. */
+internal val shellVariablePath = Regex("""^\$(?:\w+|\{\w+\})[/\\]""")
+
 /**
  * A relative path to a file with an extension, `dir/name.ext`: no leading `/`, `~` or `..`, and a
  * first segment without a dot unless it leads with one (`.github/`), so `example.com/a.html`,

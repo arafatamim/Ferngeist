@@ -532,7 +532,7 @@ private fun AssistantMessageContent(
                 .takeIf { message.isStreaming }
         val blocks = message.segments.displayBlocks()
         val turnPaths = remember(message.segments) { message.segments.fileReferences() }
-        val fileChips = rememberFileChips(turnPaths, message.isStreaming, host.artifacts?.openFile)
+        val fileChips = rememberFileChips(turnPaths, message.isStreaming, host.artifacts)
         val proseHost = remember(host, fileChips) { host.copy(chips = fileChips) }
         CompositionLocalProvider(LocalTurnPaths provides turnPaths) {
             // Blocks after a revealing run wait for it. Reset inside this restart scope:

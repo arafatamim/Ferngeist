@@ -71,6 +71,7 @@ class ParagraphAttachmentsTest {
                         paths.map {
                             when {
                                 "gone" in it -> ChatArtifactStat(null, "not_found")
+                                "locked" in it -> ChatArtifactStat(null, "forbidden")
                                 "huge" in it -> ChatArtifactStat(MAX_IMAGE_BYTES + 1L, null)
                                 else -> ChatArtifactStat(2048, null)
                             }
@@ -92,13 +93,14 @@ class ParagraphAttachmentsTest {
     private val thumbnails = mutableListOf<String>()
 
     @Test
-    fun `one stat call labels each card with its size and marks an unreadable file before any tap`() {
-        show("See /tmp/a.pdf and /tmp/gone.pdf")
+    fun `one stat call sizes each card, marks an unreadable file and drops a missing one`() {
+        show("See /tmp/a.pdf, /tmp/locked.pdf and [old](/tmp/gone.pdf)")
         compose.waitForIdle()
 
         compose.onNodeWithText("PDF · 2", substring = true, useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Unavailable. Tap to retry.", useUnmergedTree = true).assertExists()
-        assertEquals(listOf(listOf("/tmp/a.pdf", "/tmp/gone.pdf")), stats)
+        compose.onNodeWithContentDescription("gone.pdf").assertDoesNotExist()
+        assertEquals(listOf(listOf("/tmp/a.pdf", "/tmp/locked.pdf", "/tmp/gone.pdf")), stats)
         assertEquals("nothing is read until a tap", emptyList<String>(), opened)
     }
 
