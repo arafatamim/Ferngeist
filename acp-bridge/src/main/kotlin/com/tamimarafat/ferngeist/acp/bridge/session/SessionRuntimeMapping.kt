@@ -85,7 +85,7 @@ internal fun summarizeEvent(event: AppSessionEvent): String =
         is AppSessionEvent.CommandsUpdated -> "commands=${event.commands.size}"
         is AppSessionEvent.SessionInfoUpdated -> "title=${event.title} updatedAt=${event.updatedAt}"
         is AppSessionEvent.TurnEndUnheard -> "turnEndUnheard"
-        is AppSessionEvent.LoadReset -> "loadReset"
+        is AppSessionEvent.ReplayTotal -> "replayTotal=${event.updates}"
         is AppSessionEvent.PromptDelivered -> "clientId=${event.clientId}"
         is AppSessionEvent.TurnComplete -> "stopReason=${event.stopReason}"
         is AppSessionEvent.Notice -> "noticeSeverity=${event.notice.severity}"

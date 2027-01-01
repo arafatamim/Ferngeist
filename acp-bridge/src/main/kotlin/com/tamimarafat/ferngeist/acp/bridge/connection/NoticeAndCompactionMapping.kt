@@ -1,11 +1,15 @@
 package com.tamimarafat.ferngeist.acp.bridge.connection
 
 import com.agentclientprotocol.model.SessionUpdate
+import com.tamimarafat.ferngeist.acp.bridge.connection.transport.InBandReplayNotices
 import com.tamimarafat.ferngeist.acp.bridge.connection.transport.LOAD_RESET_METHOD
+import com.tamimarafat.ferngeist.acp.bridge.connection.transport.RESUMED_METHOD
 import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent
 import com.tamimarafat.ferngeist.core.model.ChatNotice
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 
-/** Notice, compaction and load-reset updates; any other update left to this one is unknown. */
+/** Notice, compaction and replay-notice updates; any other update left to this one is unknown. */
 internal fun mapOtherUpdate(update: SessionUpdate): AppSessionEvent =
     when (update) {
         is SessionUpdate.Notice -> {
@@ -35,7 +39,19 @@ internal fun mapOtherUpdate(update: SessionUpdate): AppSessionEvent =
         }
 
         else -> {
-            val kind = (update as? SessionUpdate.UnknownSessionUpdate)?.sessionUpdateType
-            if (kind == LOAD_RESET_METHOD) AppSessionEvent.LoadReset else AppSessionEvent.Unknown(update.toString())
+            (update as? SessionUpdate.UnknownSessionUpdate)?.let(::mapReplayNotice)
+                ?: AppSessionEvent.Unknown(update.toString())
         }
     }
+
+/** A gateway notice [InBandReplayNotices] put among the updates; null for a kind that is none. */
+private fun mapReplayNotice(update: SessionUpdate.UnknownSessionUpdate): AppSessionEvent? {
+    val discardsEarlier =
+        when (update.sessionUpdateType) {
+            LOAD_RESET_METHOD -> true
+            RESUMED_METHOD -> false
+            else -> return null
+        }
+    val updates = (update.rawJson["updates"] as? JsonPrimitive)?.intOrNull
+    return AppSessionEvent.ReplayTotal(updates, discardsEarlier)
+}

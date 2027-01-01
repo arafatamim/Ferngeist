@@ -6,7 +6,7 @@ import com.agentclientprotocol.model.ContentBlock
 import com.agentclientprotocol.model.ToolCallStatus
 import com.agentclientprotocol.rpc.ACPJson
 import com.agentclientprotocol.rpc.JsonRpcRequest
-import com.tamimarafat.ferngeist.acp.bridge.connection.transport.InBandLoadReset
+import com.tamimarafat.ferngeist.acp.bridge.connection.transport.InBandReplayNotices
 import com.tamimarafat.ferngeist.acp.bridge.facade.ChatOpening
 import com.tamimarafat.ferngeist.acp.bridge.facade.SessionLoadCoordinator
 import com.tamimarafat.ferngeist.acp.bridge.facade.SessionLoadOutcome
@@ -74,7 +74,9 @@ class SessionTailLoadTest {
     ) = """{"updates":[${updates.joinToString { params(it) }}],"before":$before,"hasMore":$hasMore,"gap":false}"""
 
     private fun gateway(): SessionGateway =
-        newGateway().also { installSdkClient(it, clientOver(InBandLoadReset(transport)).apply { protocol.start() }) }
+        newGateway().also { gateway ->
+            installSdkClient(gateway, clientOver(InBandReplayNotices(transport)).apply { protocol.start() })
+        }
 
     /** A load cut short: what came before the reset, then the state and the newest turn. */
     private suspend fun SessionGateway.openTail(): SessionBridge =
@@ -197,7 +199,7 @@ class SessionTailLoadTest {
     fun `a load its transport dropped is not a failure`() =
         runBlocking {
             val connection = newConnection()
-            val client = clientOver(InBandLoadReset(transport)).apply { protocol.start() }
+            val client = clientOver(InBandReplayNotices(transport)).apply { protocol.start() }
             installSdkClient(connection.sessions, client)
             val coordinator =
                 SessionLoadCoordinator(
@@ -206,6 +208,7 @@ class SessionTailLoadTest {
                     currentCapabilitiesProvider = { AgentCapabilities(loadSession = true) },
                     onAttachBridge = {},
                     onSessionReady = {},
+                    onReplayProgress = {},
                 )
 
             val load = async { coordinator.run() }

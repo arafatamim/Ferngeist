@@ -2,6 +2,7 @@ package com.tamimarafat.ferngeist.acp.bridge.session
 
 import com.tamimarafat.ferngeist.core.model.ChatElicitationRequest
 import com.tamimarafat.ferngeist.core.model.ChatMessage
+import com.tamimarafat.ferngeist.core.model.ReplayProgress
 import com.tamimarafat.ferngeist.core.model.TurnStatus
 import kotlinx.serialization.Serializable
 import kotlin.time.ComparableTimeMark
@@ -48,6 +49,8 @@ data class SessionSnapshot(
     val historyGap: Boolean = false,
     /** See [com.tamimarafat.ferngeist.core.model.ChatSessionSnapshot.turnUnresolved]. */
     val turnUnresolved: Boolean = false,
+    /** How far the running `session/load` replay is; read only while HYDRATING. */
+    val replay: ReplayProgress = ReplayProgress(),
     /** See [com.tamimarafat.ferngeist.core.model.ChatSessionSnapshot.hasOlderHistory]. */
     val hasOlderHistory: Boolean = false,
 )

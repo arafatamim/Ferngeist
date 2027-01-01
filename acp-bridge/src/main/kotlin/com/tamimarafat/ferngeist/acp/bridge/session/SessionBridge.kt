@@ -130,9 +130,12 @@ class SessionBridge(
         closesPrompt: Boolean = false,
     ) {
         debug { "emitEvent type=${event::class.simpleName}" }
-        if (event is AppSessionEvent.LoadReset) {
-            // The replay it cuts starts over; outside a replay there is nothing to discard.
-            if (snapshot.value.loadState == SessionLoadState.HYDRATING) runtime.beginHydration()
+        if (event is AppSessionEvent.ReplayTotal) {
+            // Outside a replay there is nothing to discard or count.
+            if (snapshot.value.loadState == SessionLoadState.HYDRATING) {
+                if (event.discardsEarlier) runtime.beginHydration()
+                runtime.onEvent(event)
+            }
             return
         }
         val processed = runtime.onEvent(event, updateSeq, closesPrompt)
@@ -512,8 +515,14 @@ sealed interface AppSessionEvent {
         val content: ContentBlock,
     ) : AppSessionEvent
 
-    /** The gateway cut a tail load short: every update it has sent so far is discarded. */
-    data object LoadReset : AppSessionEvent
+    /**
+     * The gateway says how many [updates] the running replay still brings. [discardsEarlier]: it
+     * cut a tail load short, and every update sent so far is discarded.
+     */
+    data class ReplayTotal(
+        val updates: Int?,
+        val discardsEarlier: Boolean,
+    ) : AppSessionEvent
 
     data class Unknown(
         val raw: String,

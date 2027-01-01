@@ -186,17 +186,22 @@ internal class SessionGateway(
      * Attaches of one session run one at a time: a reconnect's restore and a chat's own load
      * can overlap, and a failed attach's teardown would close the bridge the other still holds.
      * A later attach then finds the session loaded, or runs afresh.
+     *
+     * [onBridge] gets the bridge before the attach RPC, so the caller can watch a replay rebuild it.
      */
     suspend fun attachSession(
         rpc: SessionAttachRpc,
         sessionId: String,
         cwd: String,
         epoch: String? = null,
+        onBridge: (SessionPort) -> Unit = {},
     ): SessionPort? {
         // The new-chat placeholder is a route value, not a session: an agent that loads or resumes
         // an unknown id may create one under it, and every later tap on that chat mints anew.
         require(sessionId != NEW_SESSION_ARG) { "The new-chat placeholder is not a session id" }
-        return attachLocks.computeIfAbsent(sessionId) { Mutex() }.withLock { attachLocked(rpc, sessionId, cwd, epoch) }
+        return attachLocks.computeIfAbsent(sessionId) { Mutex() }.withLock {
+            attachLocked(rpc, sessionId, cwd, epoch, onBridge)
+        }
     }
 
     @OptIn(UnstableApi::class)
@@ -205,6 +210,7 @@ internal class SessionGateway(
         sessionId: String,
         cwd: String,
         epoch: String?,
+        onBridge: (SessionPort) -> Unit,
     ): SessionPort? {
         getLoadedSession(sessionId)?.let { existing -> return existing }
 
@@ -217,6 +223,7 @@ internal class SessionGateway(
                 sessionRegistry.storeBridge(sessionId, it)
             }
         bridge.runtime.beginAttach()
+        onBridge(bridge)
         val timing = AttachTiming().also { attachTimings[sessionId] = it }
         var succeeded = false
         try {

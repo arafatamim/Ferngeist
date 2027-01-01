@@ -93,7 +93,7 @@ internal class AcpSocket(
         // HttpClient.acpProtocolOnClientWebSocket() because Protocol.transport
         // is private — we need onError/onClose for reconnection.
         // Switch to the extension if a future SDK exposes Protocol.transport publicly.
-        val wire = InBandLoadReset(WebSocketTransport(parentScope = webSocketSession, wss = webSocketSession))
+        val wire = InBandReplayNotices(WebSocketTransport(parentScope = webSocketSession, wss = webSocketSession))
         val transport =
             ForegroundProbeTransport(wire, scope) {
                 val error = IOException("No response to foreground connection check within 2 seconds.")

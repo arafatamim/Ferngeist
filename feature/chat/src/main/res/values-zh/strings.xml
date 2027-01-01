@@ -61,6 +61,8 @@
 
     <string name="chat_load_error_title">无法加载此会话</string>
 
+    <string name="chat_loading_transcript">正在加载对话记录</string>
+
     <string name="chat_permission_title">需要权限</string>
     <string name="chat_deny">拒绝</string>
     <string name="chat_cancel">取消</string>

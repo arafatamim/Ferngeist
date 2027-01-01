@@ -230,7 +230,7 @@ internal fun ChatScreenBody(
         }
 
         state.isLoading && state.messages.isEmpty() -> {
-            ChatLoadingSkeleton(listTopPadding = listTopPadding)
+            ChatLoadingSkeleton(listTopPadding = listTopPadding, percent = state.replayProgress?.percent)
         }
 
         state.error != null && state.messages.isEmpty() -> {

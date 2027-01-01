@@ -6,6 +6,7 @@ import com.tamimarafat.ferngeist.core.model.ChatFileData
 import com.tamimarafat.ferngeist.core.model.ChatImageData
 import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.PromptExtras
+import com.tamimarafat.ferngeist.core.model.ReplayProgress
 import com.tamimarafat.ferngeist.core.model.TurnStatus
 import com.tamimarafat.ferngeist.core.model.blob.EmbeddedBlobStore
 import com.tamimarafat.ferngeist.core.model.content
@@ -87,6 +88,9 @@ internal data class RuntimeData(
     val lastSeq: Long = 0,
     /** Set while older turns are still on the gateway; see [SessionRuntime.prependHistory]. */
     val older: HistoryCursor? = null,
+    /** Updates a running replay has applied, and how many the gateway said it brings; null before it says. */
+    val replayed: Int = 0,
+    val replayTotal: Int? = null,
 ) {
     fun after(updateSeq: Long?): RuntimeData =
         when {
@@ -113,6 +117,22 @@ private fun RuntimeData.reopened(): RuntimeData? {
         turnOutcome = TurnStatus.UNKNOWN,
         turnSettled = false,
     )
+}
+
+/** One update further into a replay; [AppSessionEvent.ReplayTotal] says how many are still to come. */
+private fun RuntimeData.counting(event: AppSessionEvent): RuntimeData =
+    if (event is AppSessionEvent.ReplayTotal) {
+        copy(replayed = 0, replayTotal = event.updates)
+    } else {
+        copy(replayed = replayed + 1)
+    }
+
+/** The replayed transcript stays unpublished until it commits, but its progress shows the replay moving. */
+private fun MutableStateFlow<SessionSnapshot>.publishReplayProgress(replay: RuntimeData) {
+    // Whole percents, so a long replay publishes a bounded number of steps.
+    val percent = replay.replayTotal?.let { (replay.replayed * 100L / it.coerceAtLeast(1)).toInt().coerceAtMost(100) }
+    val progress = ReplayProgress(replay.messages.size, percent)
+    if (value.replay != progress) value = value.copy(replay = progress)
 }
 
 /** An update a catch-up replays in its place, so it is not applied out of order. */
@@ -231,6 +251,7 @@ class SessionRuntime(
             _snapshot.value =
                 _snapshot.value.copy(
                     loadState = SessionLoadState.HYDRATING,
+                    replay = ReplayProgress(),
                     messages = emptyList(),
                     isStreaming = false,
                     availableCommands = emptyList(),
@@ -418,12 +439,13 @@ class SessionRuntime(
                         .lastOrNull()
                         ?.takeIf { it.isStreaming }
                         ?.id
-                buffered = reduce(buffered, event, nowMs = null, eventSeq).after(updateSeq)
+                buffered = reduce(buffered, event, nowMs = null, eventSeq).after(updateSeq).counting(event)
                 // The gateway reports a turn that ended while detached ahead of the load reply; keep
                 // its reply and duration so the hydrated transcript stamps the turn.
                 if (event is AppSessionEvent.TurnComplete) {
                     buffered = buffered.copy(openReplyId = open, turnDurationMs = event.durationMs)
                 }
+                _snapshot.publishReplayProgress(buffered)
                 debug {
                     "event#$seq bufferedApplied messages=${buffered.messages.size} " +
                         "streaming=${buffered.isStreaming}"

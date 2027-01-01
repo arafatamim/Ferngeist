@@ -8,10 +8,15 @@ import com.tamimarafat.ferngeist.acp.bridge.connection.AcpConnection
 import com.tamimarafat.ferngeist.acp.bridge.connection.SessionAttachRpc
 import com.tamimarafat.ferngeist.acp.bridge.connection.formatAcpErrorMessage
 import com.tamimarafat.ferngeist.acp.bridge.connection.sessionAttachRpc
+import com.tamimarafat.ferngeist.acp.bridge.session.SessionLoadState
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionPort
+import com.tamimarafat.ferngeist.core.model.ReplayProgress
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 
 /**
  * Attaches one session over the connection: an already-registered bridge is reused,
@@ -29,6 +34,8 @@ internal class SessionLoadCoordinator(
     private val currentCapabilitiesProvider: () -> AgentCapabilities?,
     private val onAttachBridge: suspend (SessionPort) -> Unit,
     private val onSessionReady: suspend () -> Unit,
+    /** Progress of a running `session/load` replay; null when none is running. */
+    private val onReplayProgress: (ReplayProgress?) -> Unit,
 ) {
     /**
      * [sessionId] defaults to the chat's own session; a fresh connect passes the id
@@ -68,7 +75,7 @@ internal class SessionLoadCoordinator(
         val client = connectionManager.sdkClient
         val bridge =
             try {
-                connectionManager.sessions.attachSession(rpc, sessionId, opening.cwd, epoch)
+                attachReportingReplay(rpc, sessionId, epoch)
             } catch (error: Exception) {
                 // Broad catch: session/load can fail on transport, auth, or SDK protocol errors;
                 // each is an outcome instead of a crash of the loading coroutine.
@@ -112,6 +119,28 @@ internal class SessionLoadCoordinator(
                 } else {
                     SessionLoadOutcome.Failed(formatAcpErrorMessage(error, rpc.failureLabel))
                 }
+            }
+        }
+
+    private suspend fun attachReportingReplay(
+        rpc: SessionAttachRpc,
+        sessionId: String,
+        epoch: String?,
+    ): SessionPort? =
+        coroutineScope {
+            var watcher: Job? = null
+            try {
+                connectionManager.sessions.attachSession(rpc, sessionId, opening.cwd, epoch) { bridge ->
+                    watcher =
+                        launch {
+                            bridge.snapshot.collect {
+                                if (it.loadState == SessionLoadState.HYDRATING) onReplayProgress(it.replay)
+                            }
+                        }
+                }
+            } finally {
+                watcher?.cancel()
+                onReplayProgress(null)
             }
         }
 }

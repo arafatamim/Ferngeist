@@ -41,6 +41,7 @@ import com.tamimarafat.ferngeist.core.model.GatewayWorkspaceConnection
 import com.tamimarafat.ferngeist.core.model.LaunchableTarget
 import com.tamimarafat.ferngeist.core.model.NEW_SESSION_ARG
 import com.tamimarafat.ferngeist.core.model.PromptExtras
+import com.tamimarafat.ferngeist.core.model.ReplayProgress
 import com.tamimarafat.ferngeist.core.model.SteerOutcome
 import com.tamimarafat.ferngeist.core.model.TurnActivity
 import com.tamimarafat.ferngeist.core.model.artifact.ChatArtifactReader
@@ -149,6 +150,8 @@ class AcpChatSessionFacade(
     // ---- Hub tracking ----
     private val _liveChatId = MutableStateFlow<String?>(null)
     override val liveChatId: StateFlow<String?> = _liveChatId.asStateFlow()
+    private val _replayProgress = MutableStateFlow<ReplayProgress?>(null)
+    override val replayProgress: StateFlow<ReplayProgress?> = _replayProgress.asStateFlow()
     private var resolvedAgentId: String? = null
 
     /** The update numbering of the agent process the last launch attached to; see SessionGateway.attachSession. */
@@ -195,6 +198,7 @@ class AcpChatSessionFacade(
             currentCapabilitiesProvider = { currentAcpCapabilities ?: connectionManager.agentCapabilities.value },
             onAttachBridge = ::attachSessionBridge,
             onSessionReady = { _sessionReady.emit(Unit) },
+            onReplayProgress = { _replayProgress.value = it },
         )
     }
 

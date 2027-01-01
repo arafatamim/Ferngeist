@@ -3,6 +3,7 @@ package com.tamimarafat.ferngeist.feature.chat.ui.skeleton
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,9 +35,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tamimarafat.ferngeist.feature.chat.R
 import kotlin.math.ceil
 
 private const val SKELETON_SHIMMER_BAND_PX = 200f
@@ -43,6 +51,9 @@ private const val SKELETON_SHIMMER_MILLIS = 800
 
 /** Ceiling on pattern repeats: unbounded constraints would otherwise loop forever. */
 private const val SKELETON_MAX_PASSES = 16
+
+/** How far down full progress colours: below this the lines have all but faded out. */
+private const val SKELETON_FILL_REACH = 0.8f
 private val skeletonLineHeight = 12.dp
 private val skeletonLineGap = 8.dp
 
@@ -88,13 +99,36 @@ private val skeletonPatternHeight: Dp =
  * The pattern repeats until it covers the viewport and dissolves toward the
  * bottom, so the screen reads as "transcript on the way" rather than four
  * bubbles floating above empty space.
+ *
+ * The skeleton is also the progress bar: its lines take on colour from the top
+ * down as the replay reaches [percent], which is null until there is a total.
  */
 @Composable
 internal fun ChatLoadingSkeleton(
     listTopPadding: Dp,
+    percent: Int?,
     modifier: Modifier = Modifier,
 ) {
-    BoxWithConstraints(modifier = modifier.fillMaxSize().clipToBounds()) {
+    val fraction = (percent ?: 0) / 100f
+    val filled = animateFloatAsState(fraction, ProgressIndicatorDefaults.ProgressAnimationSpec)
+    val fillColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+    val description = stringResource(R.string.chat_loading_transcript)
+    BoxWithConstraints(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .clipToBounds()
+                // The colour is the only progress on screen, so screen readers get it from here.
+                .semantics {
+                    contentDescription = description
+                    progressBarRangeInfo =
+                        if (percent == null) {
+                            ProgressBarRangeInfo.Indeterminate
+                        } else {
+                            ProgressBarRangeInfo(fraction, 0f..1f)
+                        }
+                },
+    ) {
         // Sweep the full measured width: a fixed pixel range leaves wide
         // screens half-static.
         val sweepWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
@@ -114,6 +148,12 @@ internal fun ChatLoadingSkeleton(
                     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
                     .drawWithContent {
                         drawContent()
+                        // SrcIn colours only the lines, not the gaps between them.
+                        drawRect(
+                            color = fillColor,
+                            size = size.copy(height = size.height * filled.value * SKELETON_FILL_REACH),
+                            blendMode = BlendMode.SrcIn,
+                        )
                         drawRect(
                             brush =
                                 Brush.verticalGradient(
@@ -203,6 +243,6 @@ private fun rememberSkeletonShimmerBrush(sweepWidthPx: Float): Brush {
 @Composable
 private fun ChatLoadingSkeletonPreview() {
     Surface {
-        ChatLoadingSkeleton(listTopPadding = 0.dp)
+        ChatLoadingSkeleton(listTopPadding = 0.dp, percent = 50)
     }
 }

@@ -94,6 +94,8 @@
 
     <string name="chat_load_error_title">Couldn\'t load this session</string>
 
+    <string name="chat_loading_transcript">Loading transcript</string>
+
     <string name="chat_permission_title">Permission required</string>
     <string name="chat_deny">Deny</string>
     <string name="chat_cancel">Cancel</string>

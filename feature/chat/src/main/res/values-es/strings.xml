@@ -54,6 +54,8 @@
 
     <string name="chat_load_error_title">No se pudo cargar esta sesión</string>
 
+    <string name="chat_loading_transcript">Cargando la transcripción</string>
+
     <string name="chat_permission_title">Permiso requerido</string>
     <string name="chat_deny">Denegar</string>
     <string name="chat_cancel">Cancelar</string>

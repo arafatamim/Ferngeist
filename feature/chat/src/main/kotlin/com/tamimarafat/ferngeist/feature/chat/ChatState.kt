@@ -9,6 +9,7 @@ import com.tamimarafat.ferngeist.core.model.ChatConnectionState
 import com.tamimarafat.ferngeist.core.model.ChatElicitationRequest
 import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.GatewayWorkspaceConnection
+import com.tamimarafat.ferngeist.core.model.ReplayProgress
 import com.tamimarafat.ferngeist.core.model.UsageState
 import com.tamimarafat.ferngeist.core.model.auth.AuthenticationRequest
 
@@ -28,6 +29,8 @@ data class ChatState(
     val restoredScrollSnapshot: ChatScrollSnapshot? = null,
     val authentication: AuthenticationRequest? = null,
     val isLoading: Boolean = false,
+    /** See [com.tamimarafat.ferngeist.core.model.ChatSessionState.replayProgress]. */
+    val replayProgress: ReplayProgress? = null,
     val isStreaming: Boolean = false,
     val isSessionReady: Boolean = false,
     /**

@@ -460,9 +460,22 @@ interface ChatSessionFacade :
     ChatSessionInteraction,
     ChatWorkspaceReader
 
+/**
+ * How far a running history replay is. [messages] is what it has rebuilt so far; [percent] is
+ * known only once the gateway has said how much is left.
+ */
+data class ReplayProgress(
+    val messages: Int = 0,
+    val percent: Int? = null,
+)
+
 /** Observable session snapshots, independent of one-shot events. */
 interface ChatSessionState {
     val agentInstallProgress: Flow<AgentInstallProgress?>
+        get() = flowOf(null)
+
+    /** Progress of a running load's history replay; null when none is running. */
+    val replayProgress: Flow<ReplayProgress?>
         get() = flowOf(null)
 
     val authentication: StateFlow<AuthenticationRequest?>

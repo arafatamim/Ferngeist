@@ -59,6 +59,8 @@
 
     <string name="chat_load_error_title">Не удалось загрузить сессию</string>
 
+    <string name="chat_loading_transcript">Загрузка расшифровки</string>
+
     <string name="chat_permission_title">Требуется разрешение</string>
     <string name="chat_deny">Отклонить</string>
     <string name="chat_cancel">Отмена</string>

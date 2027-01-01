@@ -382,6 +382,9 @@ class ChatViewModel
                     }
                 }
             }
+            viewModelScope.launch {
+                sessionFacade.replayProgress.collect { updateState { copy(replayProgress = it) } }
+            }
             updateState { copy(serverId = this@ChatViewModel.serverId, isNewChat = !openedExistingSession) }
             // Announce this chat's screen presence to the hub so the connection
             // notification deep-links back here instead of dropping the user on
