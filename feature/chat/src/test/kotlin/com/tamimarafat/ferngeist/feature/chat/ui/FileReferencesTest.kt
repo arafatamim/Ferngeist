@@ -107,6 +107,11 @@ class FileReferencesTest {
     }
 
     @Test
+    fun aUrlACallReadIsNotATurnFile() {
+        assertEquals(emptySet<String>(), listOf(call(ToolKind.READ, "help://eval/commit")).fileReferences())
+    }
+
+    @Test
     fun aPathBehindAShellVariableStaysText() {
         val none = emptyList<Pair<IntRange, String>>()
         listOf("\$XDG_DATA_HOME/game/save.txt", "\${HOME}/game/save.txt").forEach {

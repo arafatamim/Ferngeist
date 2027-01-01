@@ -30,9 +30,13 @@ import com.tamimarafat.ferngeist.feature.chat.artifact.ui.ArtifactAccess
 import com.tamimarafat.ferngeist.feature.chat.markdown.InlineChips
 import com.tamimarafat.ferngeist.feature.chat.ui.files.filePath
 
-/** The files a turn's tool calls name: what each read, edit, delete or move works on, and every diff's file. */
+/**
+ * The files a turn's tool calls name: what each read, edit, delete or move works on, and every diff's
+ * file. A URL (`help://eval/commit`) is no host file, and its last segment would match a prose word.
+ */
 internal fun List<AssistantSegment>.fileReferences(): Set<String> =
-    mapNotNullTo(LinkedHashSet()) { it.toolCall?.filePath() } + fileChanges().map { it.path }
+    (mapNotNull { it.toolCall?.filePath() } + fileChanges().map { it.path })
+        .filterTo(LinkedHashSet()) { "://" !in it }
 
 // Runs of path characters; ':' and '#' end a token, so "A.kt:42" chips the name and keeps the line.
 // '$' and "${VAR}" stay in the run, so a variable is never cut off the path it starts.
