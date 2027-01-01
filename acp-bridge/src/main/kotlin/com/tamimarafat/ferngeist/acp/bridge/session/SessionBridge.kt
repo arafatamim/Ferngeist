@@ -130,6 +130,11 @@ class SessionBridge(
         closesPrompt: Boolean = false,
     ) {
         debug { "emitEvent type=${event::class.simpleName}" }
+        if (event is AppSessionEvent.LoadReset) {
+            // The replay it cuts starts over; outside a replay there is nothing to discard.
+            if (snapshot.value.loadState == SessionLoadState.HYDRATING) runtime.beginHydration()
+            return
+        }
         val processed = runtime.onEvent(event, updateSeq, closesPrompt)
         _events.emit(processed)
         if (processed is AppSessionEvent.ModelSelectionConfirmed) {
@@ -506,6 +511,9 @@ sealed interface AppSessionEvent {
         val compactionId: String,
         val content: ContentBlock,
     ) : AppSessionEvent
+
+    /** The gateway cut a tail load short: every update it has sent so far is discarded. */
+    data object LoadReset : AppSessionEvent
 
     data class Unknown(
         val raw: String,

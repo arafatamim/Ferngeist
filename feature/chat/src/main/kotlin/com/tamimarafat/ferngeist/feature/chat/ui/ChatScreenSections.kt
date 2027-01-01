@@ -220,6 +220,7 @@ internal fun ChatScreenBody(
     host: MarkdownHost,
     onRetryMessage: ((String) -> Unit)? = null,
     installProgress: AgentInstallProgress? = null,
+    onLoadOlderHistory: () -> Unit = {},
 ) {
     when {
         installProgress != null && state.isLoading && state.messages.isEmpty() -> {
@@ -250,6 +251,7 @@ internal fun ChatScreenBody(
                 onThoughtClick = onThoughtClick,
                 onToolCallClick = onToolCallClick,
                 onRetryMessage = onRetryMessage,
+                onLoadOlderHistory = onLoadOlderHistory,
                 host = host,
             )
         }

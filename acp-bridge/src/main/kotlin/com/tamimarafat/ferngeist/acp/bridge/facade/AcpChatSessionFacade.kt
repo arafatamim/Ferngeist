@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -242,7 +243,7 @@ class AcpChatSessionFacade(
             publishCapabilities()
             val outcome =
                 sessionLoadCoordinator.run(sessionId = activeSessionId, announceReady = false, epoch = launchEpoch)
-            if (outcome is SessionLoadOutcome.Failed) _loadFailed.emit(outcome.message)
+            report(outcome)
         }
     }
 
@@ -316,7 +317,7 @@ class AcpChatSessionFacade(
 
         val outcome = sessionLoadCoordinator.run(announceReady = !quiet, epoch = launchEpoch)
         openTimer?.mark(if (outcome is SessionLoadOutcome.Attached) "load" else "loadFailed")
-        if (outcome is SessionLoadOutcome.Failed) _loadFailed.emit(outcome.message)
+        report(outcome, quiet)
     }
 
     override suspend fun fetchSessionTitle(): String? =
@@ -357,6 +358,34 @@ class AcpChatSessionFacade(
      * connect is the only path: the gateway launches a fresh runtime and
      * mints the session, and the session attach follows from [ensureSessionReadyForSend].
      */
+    override suspend fun loadOlderHistory(): Boolean {
+        val bridge = sessionBridge ?: return false
+        return connectionManager.sessions.loadOlderHistory(bridge.sessionId)
+    }
+
+    /** Surfaces a failed load. A dropped one runs again once a new socket is up. */
+    private suspend fun report(
+        outcome: SessionLoadOutcome,
+        quiet: Boolean = false,
+    ) {
+        when (outcome) {
+            is SessionLoadOutcome.Failed -> {
+                _loadFailed.emit(outcome.message)
+            }
+
+            is SessionLoadOutcome.Dropped -> {
+                scope.launch {
+                    connectionManager.connectionState.first {
+                        it is AcpConnectionState.Connected && connectionManager.sdkClient !== outcome.client
+                    }
+                    loadSessionInternal(quiet)
+                }
+            }
+
+            SessionLoadOutcome.Attached -> {}
+        }
+    }
+
     override suspend fun reconnect() {
         bridgeOperationMutex.withLock {
             ensureConnectedAndInitialized()
@@ -788,7 +817,7 @@ class AcpChatSessionFacade(
                 return
             }
             val outcome = sessionLoadCoordinator.run(sessionId = chatSession, epoch = context.epoch)
-            if (outcome is SessionLoadOutcome.Failed) _loadFailed.emit(outcome.message)
+            report(outcome)
         }
     }
 
@@ -865,7 +894,7 @@ class AcpChatSessionFacade(
 
             if (activeSessionId != NEW_SESSION_ARG) {
                 val outcome = sessionLoadCoordinator.run(sessionId = activeSessionId)
-                if (outcome is SessionLoadOutcome.Failed) _loadFailed.emit(outcome.message)
+                report(outcome)
                 return@withLock sessionBridge
             }
             chatAuthentication.createSession(cwd, launchEpoch)?.also {

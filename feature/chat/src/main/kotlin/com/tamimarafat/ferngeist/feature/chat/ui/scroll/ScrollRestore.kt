@@ -12,6 +12,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
 import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.feature.chat.ChatScrollSnapshot
+import com.tamimarafat.ferngeist.feature.chat.ui.transcript.TranscriptRows
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.first
  *
  * @param restoredScrollSnapshot snapshot to restore from (null = fresh session)
  * @param restoreReady true when messages are loaded and ready for scroll restoration
+ * @param partialHistory true while older turns are still on the gateway
  */
 @Composable
 internal fun rememberChatScrollState(
@@ -29,6 +31,7 @@ internal fun rememberChatScrollState(
     activelyStreaming: Boolean,
     restoredScrollSnapshot: ChatScrollSnapshot?,
     restoreReady: Boolean,
+    partialHistory: Boolean,
     onScrollSnapshotChange: (ChatScrollSnapshot) -> Unit,
 ): ChatScrollHandle {
     val handle = remember(sessionId) { ChatScrollHandle(LazyListState()) }
@@ -66,17 +69,26 @@ internal fun rememberChatScrollState(
         if (!restoreReady || !handle.restorePending || renderedMessages.isEmpty()) return@LaunchedEffect
         val snapshot = restoredScrollSnapshot ?: return@LaunchedEffect
         val rows = snapshotFlow { handle.rows }.first { it != null } ?: return@LaunchedEffect
-        val restoredIndex =
-            snapshot.anchorMessageId
-                ?.let(rows::rowOfMessage)
-                ?: snapshot.firstVisibleItemIndex.coerceIn(0, rows.endIndex)
+        val row = rows.restoredRow(snapshot, partialHistory)
         handle.restore(
-            index = restoredIndex,
-            offset = { snapshot.offsetForRestore(viewportWidthDp()).coerceAtLeast(0) },
-            isFollowing = snapshot.isFollowing,
+            index = row ?: rows.endIndex,
+            offset = { if (row == null) 0 else snapshot.offsetForRestore(viewportWidthDp()).coerceAtLeast(0) },
+            isFollowing = row == null || snapshot.isFollowing,
         )
     }
     return handle
+}
+
+/** The row to reopen at, or null to open at the newest turn. */
+internal fun TranscriptRows.restoredRow(
+    snapshot: ChatScrollSnapshot,
+    partialHistory: Boolean,
+): Int? {
+    val anchor = snapshot.anchorMessageId
+    val anchored = anchor?.let(::rowOfMessage)
+    // A tail load leaves out turns the saved index counted, so it would point at another turn.
+    if (anchored == null && anchor != null && partialHistory) return null
+    return anchored ?: snapshot.firstVisibleItemIndex.coerceIn(0, endIndex)
 }
 
 @OptIn(kotlinx.coroutines.FlowPreview::class)

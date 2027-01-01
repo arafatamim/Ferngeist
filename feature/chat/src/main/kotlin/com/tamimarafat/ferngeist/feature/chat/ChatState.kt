@@ -35,6 +35,9 @@ data class ChatState(
      * end on a turn whose outcome the live session has not confirmed yet, so its close waits.
      */
     val awaitingHydration: Boolean = false,
+    /** The transcript starts part-way: older turns are loaded as the reader nears the top. */
+    val hasOlderHistory: Boolean = false,
+    val loadingOlderHistory: Boolean = false,
     /** See [com.tamimarafat.ferngeist.core.model.ChatSessionSnapshot.turnUnresolved]. */
     val turnUnresolved: Boolean = false,
     /** See [com.tamimarafat.ferngeist.core.model.ChatSessionSnapshot.turnRunning]. */

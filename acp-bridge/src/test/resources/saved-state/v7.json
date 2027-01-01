@@ -322,5 +322,9 @@
   "turnDurationMs": null,
   "epoch": "ep-1",
   "lastSeq": 10,
-  "turnUnresolved": false
+  "turnUnresolved": false,
+  "older": {
+    "epoch": "ep-1",
+    "before": 3
+  }
 }

@@ -65,7 +65,10 @@ class SavedSessionStateFormatTest {
             val state = Json.parseToJsonElement(golden).jsonObject
             val added = setOf("compaction", "notice")
             val messages = state.getValue("messages").jsonArray.map { JsonObject(it.jsonObject - added) }
-            val released = JsonObject(state - "turnUnresolved" + ("messages" to JsonArray(messages))).toString()
+            val released =
+                JsonObject(
+                    state - "turnUnresolved" - "older" + ("messages" to JsonArray(messages)),
+                ).toString()
             val runtime = SessionRuntime("ses_golden")
 
             runtime.restore(released)

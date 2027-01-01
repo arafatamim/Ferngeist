@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonElement
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -245,8 +246,11 @@ class AcpConnection(
 
     /** The parameters of a `session/new`, `session/load` or `session/resume` in [cwd]. */
     @OptIn(UnstableApi::class)
-    internal fun sessionParameters(cwd: String): SessionCreationParameters =
-        SessionCreationParameters(cwd = cwd, mcpServers = emptyList(), systemPrompt = hintSystemPrompt())
+    internal fun sessionParameters(
+        cwd: String,
+        meta: JsonElement? = null,
+    ): SessionCreationParameters =
+        SessionCreationParameters(cwd = cwd, mcpServers = emptyList(), systemPrompt = hintSystemPrompt(), _meta = meta)
 
     /**
      * Re-attaches the sessions held before a background reconnect. Runs before the

@@ -97,6 +97,7 @@ internal fun mapSnapshot(
         pendingElicitations = snapshot.pendingElicitations,
         dropsRepeatPrompts = snapshot.dropsRepeatPrompts,
         historyGap = snapshot.historyGap,
+        hasOlderHistory = snapshot.hasOlderHistory,
         turnUnresolved = snapshot.turnUnresolved && !gatewayTurnActive,
         turnRunning = snapshot.isStreaming || snapshot.turnUnresolved || gatewayTurnActive,
         usage =

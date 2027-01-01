@@ -20,11 +20,22 @@ internal fun List<ChatMessage>.turnKeys(): Map<String, TurnKey> {
     return replies.entries.associate { (key, id) -> id to key }
 }
 
-/** Each prompt, by id, to its turn: the key a replay gives the same prompt under a new id. */
-internal fun List<ChatMessage>.promptKeys(): Map<String, TurnKey> =
+/**
+ * Each prompt, by id, to its turn: the key a replay gives the same prompt under a new id. A [partial]
+ * transcript does not know a prompt's number in the session, which [UNNUMBERED] stands for.
+ */
+internal fun List<ChatMessage>.promptKeys(partial: Boolean = false): Map<String, TurnKey> =
     filter { it.role == ChatMessage.Role.USER }
         .withIndex()
-        .associate { (index, prompt) -> prompt.id to TurnKey(index, prompt.content.trim().hashCode()) }
+        .associate { (index, prompt) ->
+            prompt.id to TurnKey(if (partial) UNNUMBERED else index, prompt.content.trim().hashCode())
+        }
+
+/** Whether two keys can name one prompt: same text, and the same number where both have one. */
+internal fun TurnKey.isSamePrompt(other: TurnKey): Boolean =
+    promptHash == other.promptHash && (index == other.index || index == UNNUMBERED || other.index == UNNUMBERED)
+
+private const val UNNUMBERED = -1
 
 /** Puts [stored] times back on replies a replay brought back without them. */
 internal fun List<ChatMessage>.withStoredTurns(

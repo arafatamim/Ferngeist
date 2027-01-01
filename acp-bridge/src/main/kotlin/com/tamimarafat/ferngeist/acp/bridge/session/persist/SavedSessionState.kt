@@ -1,6 +1,7 @@
 package com.tamimarafat.ferngeist.acp.bridge.session.persist
 
 import com.tamimarafat.ferngeist.acp.bridge.session.CommandInfo
+import com.tamimarafat.ferngeist.acp.bridge.session.HistoryCursor
 import com.tamimarafat.ferngeist.acp.bridge.session.LegacyModeState
 import com.tamimarafat.ferngeist.acp.bridge.session.LegacyModelState
 import com.tamimarafat.ferngeist.acp.bridge.session.RuntimeData
@@ -56,6 +57,7 @@ internal data class SavedSessionState(
     val lastSeq: Long,
     // Defaulted: a file saved before this field existed still reads, so the version stays.
     val turnUnresolved: Boolean = false,
+    val older: HistoryCursor? = null,
 )
 
 // Defaults are encoded: ids and timestamps default to fresh values on decode.
@@ -99,6 +101,7 @@ private fun RuntimeData.toSaved() =
         epoch = epoch,
         lastSeq = lastSeq,
         turnUnresolved = turnUnresolved,
+        older = older,
     )
 
 // A permission prompt is dropped: its request died with the process, and the gateway re-sends
@@ -125,6 +128,7 @@ private fun SavedSessionState.toRuntimeData() =
         epoch = epoch,
         lastSeq = lastSeq,
         turnUnresolved = turnUnresolved || isStreaming,
+        older = older,
     )
 
 private fun ChatMessage.withoutPermissionPrompts(): ChatMessage {

@@ -1,5 +1,6 @@
 package com.tamimarafat.ferngeist.acp.bridge.facade
 
+import com.agentclientprotocol.client.Client
 import com.agentclientprotocol.model.AgentCapabilities
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpAttachStalledException
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpAuthenticationRequiredException
@@ -9,15 +10,18 @@ import com.tamimarafat.ferngeist.acp.bridge.connection.formatAcpErrorMessage
 import com.tamimarafat.ferngeist.acp.bridge.connection.sessionAttachRpc
 import com.tamimarafat.ferngeist.acp.bridge.session.SessionPort
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * Attaches one session over the connection: an already-registered bridge is reused,
  * else the attach RPC the agent advertises (`session/load` replays history,
  * `session/resume` only reattaches) runs, failing once it stalls (see [AcpAttachStalledException]).
  *
- * No recovery lives here: reconnect belongs to the connection layer
+ * No retry lives here: reconnect belongs to the connection layer
  * (`resume` -> attach -> `session/load`) and session recovery to the gateway, so a
  * failure is reported as-is instead of being retried or answered with a fresh session.
+ * A load its transport dropped is no failure: see [SessionLoadOutcome.Dropped].
  */
 internal class SessionLoadCoordinator(
     private val connectionManager: AcpConnection,
@@ -61,25 +65,14 @@ internal class SessionLoadCoordinator(
         rpc: SessionAttachRpc,
         epoch: String?,
     ): SessionLoadOutcome {
+        val client = connectionManager.sdkClient
         val bridge =
             try {
                 connectionManager.sessions.attachSession(rpc, sessionId, opening.cwd, epoch)
-            } catch (_: AcpAuthenticationRequiredException) {
-                return SessionLoadOutcome.Failed(
-                    "ACP authentication is required for this server. " +
-                        "Return to the session list and authenticate first.",
-                )
-            } catch (_: AcpAttachStalledException) {
-                return SessionLoadOutcome.Failed("Session load timed out. Check server connection and retry.")
-            } catch (error: CancellationException) {
-                // Screen closed mid-load: never degrade cancellation into a
-                // load failure (or into the fresh-session fallback).
-                throw error
             } catch (error: Exception) {
-                // Broad catch: session/load can fail on transport, auth, or SDK
-                // protocol errors; each is surfaced as a load failure instead of
-                // crashing the loading coroutine.
-                return SessionLoadOutcome.Failed(formatAcpErrorMessage(error, rpc.failureLabel))
+                // Broad catch: session/load can fail on transport, auth, or SDK protocol errors;
+                // each is an outcome instead of a crash of the loading coroutine.
+                return failureOutcome(error, rpc, client)
             }
         return if (bridge != null) {
             onAttachBridge(bridge)
@@ -88,6 +81,39 @@ internal class SessionLoadCoordinator(
             SessionLoadOutcome.Failed("Could not load this session. Check connection and retry.")
         }
     }
+
+    private suspend fun failureOutcome(
+        error: Exception,
+        rpc: SessionAttachRpc,
+        client: Client?,
+    ): SessionLoadOutcome =
+        when (error) {
+            is AcpAuthenticationRequiredException -> {
+                SessionLoadOutcome.Failed(
+                    "ACP authentication is required for this server. " +
+                        "Return to the session list and authenticate first.",
+                )
+            }
+
+            is AcpAttachStalledException -> {
+                SessionLoadOutcome.Failed("Session load timed out. Check server connection and retry.")
+            }
+
+            // Screen closed mid-load: never degrade cancellation into a load failure (or into the
+            // fresh-session fallback). A live caller was cancelled by its transport dropping.
+            is CancellationException -> {
+                currentCoroutineContext().ensureActive()
+                SessionLoadOutcome.Dropped(client)
+            }
+
+            else -> {
+                if (connectionManager.sdkClient !== client) {
+                    SessionLoadOutcome.Dropped(client)
+                } else {
+                    SessionLoadOutcome.Failed(formatAcpErrorMessage(error, rpc.failureLabel))
+                }
+            }
+        }
 }
 
 /**
@@ -128,5 +154,10 @@ internal sealed interface SessionLoadOutcome {
 
     data class Failed(
         val message: String,
+    ) : SessionLoadOutcome
+
+    /** The socket [client] ran on went away under the load, which the next connection repeats. */
+    data class Dropped(
+        val client: Client?,
     ) : SessionLoadOutcome
 }

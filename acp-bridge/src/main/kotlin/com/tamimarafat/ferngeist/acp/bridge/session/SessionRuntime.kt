@@ -85,6 +85,8 @@ internal data class RuntimeData(
      */
     val epoch: String? = null,
     val lastSeq: Long = 0,
+    /** Set while older turns are still on the gateway; see [SessionRuntime.prependHistory]. */
+    val older: HistoryCursor? = null,
 ) {
     fun after(updateSeq: Long?): RuntimeData =
         when {
@@ -124,6 +126,36 @@ private fun List<ChatMessage>.confirmingLastSent(): List<ChatMessage> =
     confirmingDelivery(lastOrNull { it.role == ChatMessage.Role.USER && it.clientId != null }?.clientId)
 
 /**
+ * The messages a replay leaves. session/load never replays a TurnComplete, so every assistant bubble
+ * built by the reducer is left isStreaming=true. Finalize ALL of them (not just the last) so a loaded
+ * transcript can never carry a stray streaming flag. [turnEndHeld] and [turnRunning] are as in
+ * [SessionRuntime.completeHydration].
+ */
+private fun finalizedReplay(
+    messages: List<ChatMessage>,
+    turnEndHeld: Boolean,
+    turnRunning: Boolean,
+): List<ChatMessage> =
+    when {
+        turnEndHeld -> {
+            SessionMessageReducer.finishStreaming(messages)
+        }
+
+        // The gateway still runs the turn: its reply goes on in the last bubble.
+        turnRunning -> {
+            SessionMessageReducer.reopenTrailingReply(SessionMessageReducer.finishStreaming(messages))
+        }
+
+        else -> {
+            failUnfinishedToolCalls(
+                messages.map { message ->
+                    if (message.isStreaming) message.copy(isStreaming = false) else message
+                },
+            )
+        }
+    }
+
+/**
  * Owns canonical transcript/session state for one ACP session.
  *
  * SessionRuntime is the single source of truth for a session's UI state. All mutations
@@ -146,8 +178,8 @@ class SessionRuntime(
     private val clock: () -> Long? = { null },
     /** Wall clock for when a turn finished, shown to the reader as a time of day. */
     private val wallClock: () -> Long = System::currentTimeMillis,
-    private val blobCache: EmbeddedBlobStore? = null,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    internal val blobCache: EmbeddedBlobStore? = null,
+    internal val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val mutex = Mutex()
 
@@ -167,6 +199,9 @@ class SessionRuntime(
      */
     private var catchingUp = false
 
+    /** From a replay's start until its commit, [live] is not a transcript a catch-up can build on. */
+    private var uncommitted = false
+
     /** What the last attach learned about the gateway; see [SessionSnapshot.dropsRepeatPrompts]. */
     private var dropsRepeatPrompts: Boolean? = false
 
@@ -182,10 +217,13 @@ class SessionRuntime(
         )
     val snapshot: StateFlow<SessionSnapshot> = _snapshot.asStateFlow()
 
+    internal val historyCursor: HistoryCursor? get() = live.older
+
     suspend fun beginHydration() {
         mutex.withLock {
             debug { "beginHydration: clearing buffered/live snapshot view" }
             buffered = RuntimeData()
+            uncommitted = true
             // `usage` is deliberately NOT cleared here: it describes the context window of
             // this same session, and agents only emit `usage_update` at the end of a turn
             // (never during a `session/load` replay). Clearing it would blank the context
@@ -212,39 +250,21 @@ class SessionRuntime(
      * the session stays busy until that turn's end arrives; the replay is folded here instead,
      * since the [AppSessionEvent.TurnEndUnheard] that would fold it also ends the turn. A turn end
      * held by the attach also keeps it open, so [settleAttach] closes (and times) its reply.
+     * [older]: the replay held only the newest turns, and these are the ones before it.
      */
-    suspend fun completeHydration(turnRunning: Boolean = false) {
+    suspend fun completeHydration(
+        turnRunning: Boolean = false,
+        older: HistoryCursor? = null,
+    ) {
         mutex.withLock {
             val running = turnRunning || heldTurnEnd != null
+            uncommitted = false
+            if (older != null) buffered = buffered.withoutStatePlan()
             debug {
                 "completeHydration: committing buffered messages=${buffered.messages.size}, " +
                     "bufferedStreaming=${buffered.isStreaming}"
             }
-            // session/load never replays a TurnComplete, so every assistant bubble built by
-            // the reducer is left isStreaming=true. Finalize ALL of them (not just the last)
-            // so a loaded transcript can never carry a stray streaming flag — and derive the
-            // snapshot flag from the messages instead of hard-coding it, keeping the two in sync.
-            val finalizedMessages =
-                when {
-                    heldTurnEnd != null -> {
-                        SessionMessageReducer.finishStreaming(buffered.messages)
-                    }
-
-                    // The gateway still runs the turn: its reply goes on in the last bubble.
-                    turnRunning -> {
-                        SessionMessageReducer.reopenTrailingReply(
-                            SessionMessageReducer.finishStreaming(buffered.messages),
-                        )
-                    }
-
-                    else -> {
-                        failUnfinishedToolCalls(
-                            buffered.messages.map { message ->
-                                if (message.isStreaming) message.copy(isStreaming = false) else message
-                            },
-                        )
-                    }
-                }
+            val finalizedMessages = finalizedReplay(buffered.messages, heldTurnEnd != null, turnRunning)
             // A replay that brings no config keeps the attached session's: a gap refill
             // starts after attach already pushed it, and the raw load reply is not mapped.
             // shortcut: a replay that truly clears every option keeps the old ones until the next update.
@@ -252,6 +272,7 @@ class SessionRuntime(
             live =
                 buffered.copy(
                     epoch = live.epoch,
+                    older = older,
                     messages = finalizedMessages,
                     isStreaming = running || finalizedMessages.any { it.isStreaming },
                     title = buffered.title ?: live.title,
@@ -281,13 +302,10 @@ class SessionRuntime(
         }
     }
 
-    suspend fun markReady() {
+    /** Publishes [change] of the live state as READY; null leaves everything as it is. */
+    internal suspend fun publishChange(change: (RuntimeData, SessionLoadState) -> RuntimeData?) {
         mutex.withLock {
-            if (_snapshot.value.loadState == SessionLoadState.HYDRATING) {
-                debug { "markReady: ignored while HYDRATING" }
-                return@withLock
-            }
-            debug { "markReady: publishing READY with liveMessages=${live.messages.size}" }
+            live = change(live, _snapshot.value.loadState) ?: return
             publishLive(loadState = SessionLoadState.READY, error = null)
         }
     }
@@ -564,7 +582,8 @@ class SessionRuntime(
             val held = live.epoch
             if (epoch != null && held != epoch) live = live.copy(epoch = epoch, lastSeq = 0)
             CatchUpCursor(held ?: return@withLock null, live.lastSeq)
-                .takeIf { epoch == null || held == epoch }
+                // A replay that never committed is loaded again, which the gateway resumes.
+                .takeIf { !uncommitted && (epoch == null || held == epoch) }
                 .also { catchingUp = attaching && it != null }
         }
 
@@ -640,6 +659,7 @@ class SessionRuntime(
                 dropsRepeatPrompts = dropsRepeatPrompts,
                 historyGap = historyGap,
                 turnUnresolved = live.turnUnresolved,
+                hasOlderHistory = live.older != null,
             )
         debug {
             // Computed only when logging: `content` joins every reply segment, once per streamed update otherwise.

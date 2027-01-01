@@ -381,6 +381,8 @@ data class ChatSessionSnapshot(
      * unresolved, or the gateway that holds the prompt reports it. What the chat waits on and stops.
      */
     val turnRunning: Boolean = false,
+    /** The transcript starts part-way: older turns are loaded on request. */
+    val hasOlderHistory: Boolean = false,
 )
 
 /**
@@ -554,6 +556,12 @@ interface ChatSessionLifecycle {
      * externally-driven reconnect. Idempotent and safe to call repeatedly.
      */
     suspend fun reconnect()
+
+    /**
+     * Puts older turns above a transcript loaded from its newest ones; false when they could not be
+     * read. The result shows in [ChatSessionState.sessionSnapshot].
+     */
+    suspend fun loadOlderHistory(): Boolean = false
 }
 
 /** User actions sent to an attached session. */

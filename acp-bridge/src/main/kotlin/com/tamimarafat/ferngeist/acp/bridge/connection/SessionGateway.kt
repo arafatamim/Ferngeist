@@ -22,10 +22,14 @@ import com.tamimarafat.ferngeist.acp.bridge.connection.callbacks.parseSteerOutco
 import com.tamimarafat.ferngeist.acp.bridge.connection.callbacks.steerFailureOutcome
 import com.tamimarafat.ferngeist.acp.bridge.connection.callbacks.steeringParams
 import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.CatchUpAttach
+import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.HISTORY_METHOD
 import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.clientIdMeta
 import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.deliveredOnce
 import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.gatewayTurnDurationMs
+import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.loadOlderTurns
+import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.replyHistoryCursor
 import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.replyTurnActive
+import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.tailLoadMeta
 import com.tamimarafat.ferngeist.acp.bridge.connection.catchup.updateSeq
 import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent
 import com.tamimarafat.ferngeist.acp.bridge.session.CatchUpCursor
@@ -261,22 +265,24 @@ internal class SessionGateway(
                 // hydrating would wipe the transcript a reattached bridge still holds.
                 if (rpc == SessionAttachRpc.LOAD) bridge.beginHydration()
 
-                val parameters = connection.sessionParameters(cwd)
                 val operations = operationsFor(sessionId)
                 val session =
                     when (rpc) {
                         SessionAttachRpc.LOAD -> {
+                            val parameters = connection.sessionParameters(cwd, tailLoadMeta())
                             client.loadSession(SessionId(sessionId), parameters, operations)
                         }
 
                         SessionAttachRpc.RESUME -> {
-                            client.resumeSession(SessionId(sessionId), parameters, operations)
+                            client.resumeSession(SessionId(sessionId), connection.sessionParameters(cwd), operations)
                         }
                     }
                 val registeredBridge = registerSession(session, cwd, operations)
                 // The gateway's word on the turn; a direct agent's reply has none, and closes it.
                 val running = replyTurnActive(operations.setup?._meta) == true
-                if (rpc == SessionAttachRpc.LOAD) registeredBridge.completeHydration(running)
+                if (rpc == SessionAttachRpc.LOAD) {
+                    registeredBridge.completeHydration(running, replyHistoryCursor(operations.setup?._meta))
+                }
                 registeredBridge.runtime.settleAttach(turnRunning = running)
                 registeredBridge
             }
@@ -700,6 +706,29 @@ internal class SessionGateway(
         pending.deferred.complete(ElicitationMappers.cancelResponse())
         emitToBridge(sessionId, AppSessionEvent.ElicitationResolved(key))
     }
+
+    /**
+     * Puts older turns above [sessionId]'s transcript, one request at a time and never across an
+     * attach; false when they could not be read.
+     */
+    suspend fun loadOlderHistory(sessionId: String): Boolean =
+        attachLocks.computeIfAbsent(sessionId) { Mutex() }.withLock {
+            val client = connection.sdkClient
+            val bridge = sessionRegistry.getBridge(sessionId)
+            // Set only while the session is attached on this connection.
+            val cwd = sessionCwds[sessionId]
+            if (client == null || bridge == null || cwd == null) return@withLock false
+            connection.diagnosticsStore.appendRpcEntry(RpcDirection.OUTBOUND_REQUEST, HISTORY_METHOD)
+            runCatching { client.loadOlderTurns(bridge, connection.sessionParameters(cwd)) }
+                .onFailure { error ->
+                    // A dropped transport cancels the request, not this caller.
+                    currentCoroutineContext().ensureActive()
+                    connection.diagnosticsStore.appendError(
+                        HISTORY_METHOD,
+                        formatAcpErrorMessage(error, "Loading earlier messages failed"),
+                    )
+                }.isSuccess
+        }
 
     /**
      * Returns a session attached on the current connection, or null. A bridge kept

@@ -425,6 +425,7 @@ private fun BoxScope.ChatScreenContentOverlays(
             onRetryMessage = { clientId ->
                 viewModel.dispatch(ChatIntent.RetryMessage(clientId))
             },
+            onLoadOlderHistory = { viewModel.dispatch(ChatIntent.LoadOlderHistory) },
             host = host,
         )
     }

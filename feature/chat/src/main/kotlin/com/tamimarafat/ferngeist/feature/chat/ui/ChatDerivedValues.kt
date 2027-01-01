@@ -83,6 +83,7 @@ private fun rememberChatScrollAndAnimation(
             activelyStreaming = activelyStreaming,
             restoredScrollSnapshot = state.restoredScrollSnapshot,
             restoreReady = renderedMessages.isNotEmpty() && !state.isLoading,
+            partialHistory = state.hasOlderHistory,
             onScrollSnapshotChange = onScrollSnapshotChange,
         )
 

@@ -10,6 +10,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.tamimarafat.ferngeist.core.model.ChatMessage
 import com.tamimarafat.ferngeist.core.model.TurnKey
 import com.tamimarafat.ferngeist.core.model.store.TargetDataAccess
+import com.tamimarafat.ferngeist.feature.chat.isSamePrompt
 import com.tamimarafat.ferngeist.feature.chat.promptKeys
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.Serializable
@@ -69,9 +70,10 @@ class PhoneTurnClock(
         sessionId: String,
         messages: List<ChatMessage>,
         now: Long,
+        partial: Boolean = false,
     ) {
         val before = turns[serverId to sessionId] ?: return
-        val updatedAt = latestOwnTurnEnd(before, messages)
+        val updatedAt = latestOwnTurnEnd(before, messages, partial)
         if (updatedAt == before.updatedAt) return
         targetData.write(serverId) {
             merge(before.copy(updatedAt = updatedAt, prompts = emptyList()))
@@ -129,12 +131,15 @@ class PhoneTurnClock(
 private fun latestOwnTurnEnd(
     turn: PhoneTurn,
     messages: List<ChatMessage>,
+    partial: Boolean,
 ): Long {
-    val keys = messages.promptKeys()
+    val keys = messages.promptKeys(partial)
     var ownPrompt = false
     var updatedAt = turn.updatedAt
     for (message in messages) {
-        if (message.role == ChatMessage.Role.USER) ownPrompt = keys[message.id] in turn.prompts
+        if (message.role == ChatMessage.Role.USER) {
+            ownPrompt = keys[message.id]?.let { key -> turn.prompts.any(key::isSamePrompt) } == true
+        }
         if (ownPrompt && message.role == ChatMessage.Role.ASSISTANT) {
             message.turn?.let { updatedAt = maxOf(updatedAt, it.finishedAt) }
         }

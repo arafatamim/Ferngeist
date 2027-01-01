@@ -1,10 +1,11 @@
 package com.tamimarafat.ferngeist.acp.bridge.connection
 
 import com.agentclientprotocol.model.SessionUpdate
+import com.tamimarafat.ferngeist.acp.bridge.connection.transport.LOAD_RESET_METHOD
 import com.tamimarafat.ferngeist.acp.bridge.session.AppSessionEvent
 import com.tamimarafat.ferngeist.core.model.ChatNotice
 
-/** Notice and compaction updates; any other update left to this one is unknown. */
+/** Notice, compaction and load-reset updates; any other update left to this one is unknown. */
 internal fun mapOtherUpdate(update: SessionUpdate): AppSessionEvent =
     when (update) {
         is SessionUpdate.Notice -> {
@@ -34,6 +35,7 @@ internal fun mapOtherUpdate(update: SessionUpdate): AppSessionEvent =
         }
 
         else -> {
-            AppSessionEvent.Unknown(update.toString())
+            val kind = (update as? SessionUpdate.UnknownSessionUpdate)?.sessionUpdateType
+            if (kind == LOAD_RESET_METHOD) AppSessionEvent.LoadReset else AppSessionEvent.Unknown(update.toString())
         }
     }

@@ -60,10 +60,12 @@ internal class ChatScrollHandle(
     internal var rows: TranscriptRows?
         get() = transcriptRows
         set(value) {
-            val opening = transcriptRows?.turns.isNullOrEmpty()
+            val previous = transcriptRows
+            val opening = previous?.turns.isNullOrEmpty()
             // The newest message, not the newest turn: a reply can land in the last turn. Loading
             // older leaves it unchanged, so that keeps its anchor.
-            val appended = value?.lastMessageId != transcriptRows?.lastMessageId
+            val appended = value?.lastMessageId != previous?.lastMessageId
+            if (previous != null && value != null) holdOverPrepend(previous, value)
             transcriptRows = value
             if (appended && policy.followsAppend(opening, live)) listState.requestScrollToItem(endIndexHint)
         }
@@ -268,13 +270,22 @@ internal class ChatScrollHandle(
         }
     }
 
-    /** Loading older retains the turn being read, rather than the load-earlier control above it. */
-    internal fun holdWindowAnchor(
-        rows: TranscriptRows,
-        messageId: String,
-        offset: Int,
+    /**
+     * Turns added above keep the turn being read in place. Left to the list, the anchor is the
+     * load-older row itself, and the new turns land under it, pushing that turn away.
+     */
+    private fun holdOverPrepend(
+        previous: TranscriptRows,
+        next: TranscriptRows,
     ) {
-        rows.rowOfMessage(messageId)?.let { listState.requestScrollToItem(it, -offset) }
+        val oldest = previous.turns.firstOrNull() ?: return
+        val oldestRow = next.rowOfMessage(oldest.first.id) ?: return
+        if (oldestRow <= next.leading) return
+        val (messageId, offset) =
+            listState.layoutInfo.visibleItemsInfo.firstNotNullOfOrNull { item ->
+                previous.turnAt(item.index)?.let { it.first.id to item.offset }
+            } ?: return
+        next.rowOfMessage(messageId)?.let { listState.requestScrollToItem(it, -offset) }
     }
 }
 

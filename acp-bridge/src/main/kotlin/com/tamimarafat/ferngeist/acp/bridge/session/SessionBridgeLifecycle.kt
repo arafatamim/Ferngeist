@@ -11,8 +11,11 @@ suspend fun SessionBridge.beginHydration() {
 }
 
 /** Marks hydration as completed and transitions the runtime toward ready; see [SessionRuntime.completeHydration]. */
-suspend fun SessionBridge.completeHydration(turnRunning: Boolean = false) {
-    runtime.completeHydration(turnRunning)
+suspend fun SessionBridge.completeHydration(
+    turnRunning: Boolean = false,
+    older: HistoryCursor? = null,
+) {
+    runtime.completeHydration(turnRunning, older)
 }
 
 /** Marks hydration as failed and stores the failure message. */
@@ -20,7 +23,7 @@ suspend fun SessionBridge.failHydration(error: String?) {
     runtime.failHydration(error)
 }
 
-/** Marks the session as ready once initial state has been fully built. */
+/** Marks the session as ready once initial state has been fully built; a running replay does that itself. */
 suspend fun SessionBridge.markReady() {
-    runtime.markReady()
+    runtime.publishChange { live, loadState -> live.takeIf { loadState != SessionLoadState.HYDRATING } }
 }

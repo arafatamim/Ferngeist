@@ -96,6 +96,25 @@ class PhoneTurnClockTest {
         }
 
     @Test
+    fun ownTurnInATranscriptThatStartsPartWay_stillCountsAsThePhones() =
+        test {
+            val clock = clock()
+            val earlier = userMessage("earlier")
+            val own = userMessage("fix it")
+            clock.record("server", "chat", 100, setOf(listOf(earlier, own).promptKeys().getValue(own.id)))
+            // A tail load holds the newest turns only, so the same prompt is now the first one.
+            clock.observe(
+                "server",
+                "chat",
+                listOf(own, ChatMessage(role = ChatMessage.Role.ASSISTANT, turn = TurnTiming(100, 90_000))),
+                now = 90_000,
+                partial = true,
+            )
+
+            assertEquals(90_000L, clock.lastTurn("server", "chat"))
+        }
+
+    @Test
     fun lateOlderEcho_cannotMoveThePhoneClockBackwards() =
         test {
             val clock = clock()

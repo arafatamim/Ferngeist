@@ -48,4 +48,6 @@ data class SessionSnapshot(
     val historyGap: Boolean = false,
     /** See [com.tamimarafat.ferngeist.core.model.ChatSessionSnapshot.turnUnresolved]. */
     val turnUnresolved: Boolean = false,
+    /** See [com.tamimarafat.ferngeist.core.model.ChatSessionSnapshot.hasOlderHistory]. */
+    val hasOlderHistory: Boolean = false,
 )

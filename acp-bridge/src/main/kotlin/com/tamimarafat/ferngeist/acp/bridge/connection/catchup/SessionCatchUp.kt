@@ -100,7 +100,7 @@ internal fun CatchUpCursor.toResumeMeta(): JsonObject =
     }
 
 /** The gateway's catch-up block in an attach reply's `_meta`; null in an agent's own reply. */
-private fun catchUpBlock(meta: JsonElement?): JsonObject? = (meta as? JsonObject)?.get(CATCH_UP_KEY) as? JsonObject
+internal fun catchUpBlock(meta: JsonElement?): JsonObject? = (meta as? JsonObject)?.get(CATCH_UP_KEY) as? JsonObject
 
 /**
  * Whether the gateway still runs a turn, by a plain load or resume reply's `_meta`; null when the
@@ -208,10 +208,11 @@ private suspend fun Client.settleCatchUp(
 }
 
 /**
- * Refills a gap with a `session/load` replayed into [bridge]. Raw, because the SDK session the
- * catch-up resume registered keeps routing the replay to the bridge; a second SDK attach would not.
+ * Replaces [bridge]'s transcript with a full `session/load`, which refills a gap. Raw, because the SDK
+ * session already registered keeps routing the replay to the bridge; a second SDK attach would not.
+ * The reply's word on the turn outranks [turnRunning].
  */
-private suspend fun Client.loadInto(
+internal suspend fun Client.loadInto(
     bridge: SessionBridge,
     parameters: SessionCreationParameters,
     turnRunning: Boolean,
@@ -224,6 +225,6 @@ private suspend fun Client.loadInto(
             putJsonArray("mcpServers") {}
             parameters.systemPrompt?.let { put("systemPrompt", ACPJson.encodeToJsonElement(it)) }
         }
-    protocol.sendRequestRaw(MethodName("session/load"), params)
-    bridge.completeHydration(turnRunning)
+    val reply = protocol.sendRequestRaw(MethodName("session/load"), params)
+    bridge.completeHydration(replyTurnActive((reply as? JsonObject)?.get("_meta")) ?: turnRunning)
 }

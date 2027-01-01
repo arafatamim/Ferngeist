@@ -58,6 +58,9 @@ sealed interface ChatIntent {
 
     data object DismissAuthentication : ChatIntent
 
+    /** The reader neared the top of a transcript that starts part-way. */
+    data object LoadOlderHistory : ChatIntent
+
     /** Retry sending a previously failed (or queued) message identified by its [clientId]. */
     data class RetryMessage(
         val clientId: String,

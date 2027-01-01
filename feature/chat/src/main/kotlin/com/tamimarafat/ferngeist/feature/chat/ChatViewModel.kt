@@ -554,15 +554,20 @@ class ChatViewModel
             // Only a phone-origin echo advances this clock; completion can arrive after the screen closes.
             if (echoKeys.isNotEmpty()) {
                 durableSessionId?.let {
-                    val prompts = snapshot.messages.promptKeys().filterKeys(echoKeys::containsKey)
-                    stores.phoneTurns.record(serverId, it, System.currentTimeMillis(), prompts.values.toSet())
+                    val keys = snapshot.messages.promptKeys(partial = snapshot.hasOlderHistory)
+                    val prompts = keys.filterKeys(echoKeys::containsKey).values.toSet()
+                    stores.phoneTurns.record(serverId, it, System.currentTimeMillis(), prompts)
                 }
             }
             durableSessionId?.let {
-                stores.phoneTurns.observe(serverId, it, snapshot.messages, System.currentTimeMillis())
+                val now = System.currentTimeMillis()
+                stores.phoneTurns.observe(serverId, it, snapshot.messages, now, partial = snapshot.hasOlderHistory)
             }
+            // A transcript that starts part-way cannot tell which turn is which, so it takes no stored times.
             val messages =
-                durableSessionId?.let { turnTimings.withTurnTimings(it, snapshot.messages) } ?: snapshot.messages
+                durableSessionId
+                    ?.takeUnless { snapshot.hasOlderHistory }
+                    ?.let { turnTimings.withTurnTimings(it, snapshot.messages) } ?: snapshot.messages
             updateState {
                 withSnapshot(snapshot, messages, reconciledPending, echoKeys, markdownProjection)
             }
@@ -611,6 +616,8 @@ class ChatViewModel
                 is ChatIntent.RetryMessage -> offlineQueue.retryMessage(intent.clientId)
 
                 is ChatIntent.RefreshGitStatus -> refreshGit()
+
+                is ChatIntent.LoadOlderHistory -> sessionFacade.loadOlder(state, { updateState(it) }, ::emitEffect)
 
                 ChatIntent.DismissAuthentication,
                 is ChatIntent.RemoveQueuedMessage,
@@ -845,6 +852,7 @@ private fun ChatState.withSnapshot(
         turnUnresolved = snapshot.turnUnresolved,
         turnRunning = snapshot.turnRunning,
         stopRequested = stopRequested && snapshot.turnRunning,
+        hasOlderHistory = snapshot.hasOlderHistory,
         isLoading =
             !loadErrorStands &&
                 (
@@ -870,4 +878,19 @@ private fun ChatState.withSnapshot(
                 }
             },
     )
+}
+
+/** One page at a time: the top of the transcript asks again for as long as it is in sight. */
+private suspend fun ChatSessionFacade.loadOlder(
+    state: StateFlow<ChatState>,
+    update: (ChatState.() -> ChatState) -> Unit,
+    emit: suspend (ChatEffect) -> Unit,
+) {
+    if (state.value.loadingOlderHistory) return
+    update { copy(loadingOlderHistory = true) }
+    try {
+        if (!loadOlderHistory()) emit(ChatEffect.ShowError("Couldn't load earlier messages"))
+    } finally {
+        update { copy(loadingOlderHistory = false) }
+    }
 }
