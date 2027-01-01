@@ -16,7 +16,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SheetValue
@@ -43,6 +42,7 @@ import androidx.core.net.toUri
 import com.tamimarafat.ferngeist.core.common.ui.handCursor
 import com.tamimarafat.ferngeist.core.common.ui.onEscapeKey
 import com.tamimarafat.ferngeist.core.common.ui.rememberEscapeFocusAnchor
+import com.tamimarafat.ferngeist.core.common.ui.sheet.FerngeistModalBottomSheet
 import com.tamimarafat.ferngeist.core.model.ChatElicitationField
 import com.tamimarafat.ferngeist.core.model.ChatElicitationRequest
 import com.tamimarafat.ferngeist.core.model.ChatElicitationValue
@@ -93,7 +93,7 @@ private fun ElicitationSheetShell(
             confirmValueChange = { value -> value != SheetValue.Hidden },
         )
     val escapeFocus = rememberEscapeFocusAnchor()
-    ModalBottomSheet(onDismissRequest = {}, sheetState = sheetState) {
+    FerngeistModalBottomSheet(onDismissRequest = {}, sheetState = sheetState) {
         Column(
             modifier =
                 Modifier

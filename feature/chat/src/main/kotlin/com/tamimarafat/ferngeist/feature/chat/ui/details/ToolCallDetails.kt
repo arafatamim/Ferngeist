@@ -20,7 +20,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
@@ -48,6 +47,7 @@ import com.tamimarafat.ferngeist.core.common.ui.dismissSheet
 import com.tamimarafat.ferngeist.core.common.ui.handCursor
 import com.tamimarafat.ferngeist.core.common.ui.onEscapeKey
 import com.tamimarafat.ferngeist.core.common.ui.rememberEscapeFocusAnchor
+import com.tamimarafat.ferngeist.core.common.ui.sheet.FerngeistModalBottomSheet
 import com.tamimarafat.ferngeist.core.git.ui.DiffRenderer
 import com.tamimarafat.ferngeist.core.git.ui.git.GitTooltip
 import com.tamimarafat.ferngeist.core.model.ChatImageData
@@ -90,7 +90,7 @@ internal fun ToolCallDetailsSheet(
     val scope = rememberCoroutineScope()
     val escapeFocus = rememberEscapeFocusAnchor()
 
-    ModalBottomSheet(
+    FerngeistModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
     ) {
@@ -283,7 +283,7 @@ internal fun ThoughtDetailsSheet(
         snapshotFlow { if (follow) scroll.maxValue else null }.filterNotNull().collect { scroll.scrollTo(it) }
     }
     fullscreenImage?.let { image -> ImageFullscreenViewer(image = image, onDismiss = { fullscreenImage = null }) }
-    ModalBottomSheet(
+    FerngeistModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
     ) {

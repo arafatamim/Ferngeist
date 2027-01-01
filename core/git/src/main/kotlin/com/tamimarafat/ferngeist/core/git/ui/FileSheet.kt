@@ -45,7 +45,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -83,6 +82,7 @@ import com.tamimarafat.ferngeist.core.common.ui.dismissSheet
 import com.tamimarafat.ferngeist.core.common.ui.handCursor
 import com.tamimarafat.ferngeist.core.common.ui.onEscapeKey
 import com.tamimarafat.ferngeist.core.common.ui.rememberEscapeFocusAnchor
+import com.tamimarafat.ferngeist.core.common.ui.sheet.FerngeistModalBottomSheet
 import com.tamimarafat.ferngeist.core.git.R
 import com.tamimarafat.ferngeist.core.git.files.FileView
 import com.tamimarafat.ferngeist.core.git.syntax.SyntaxHighlighting
@@ -106,6 +106,7 @@ fun FileSheet(
     onMarkdownPreviewChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     markdownRenderer: FileMarkdownRenderer,
+    modifier: Modifier = Modifier,
     parseDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     // Expanded only: the file lands after the sheet opens, as the tool call sheet's diff does.
@@ -144,7 +145,7 @@ fun FileSheet(
         val line = file.line?.takeIf { hasText } ?: return@LaunchedEffect
         rawScroll.scrollToItem((line - 1).coerceIn(0, lines.lastIndex))
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    FerngeistModalBottomSheet(onDismissRequest = onDismiss, modifier = modifier, sheetState = sheetState) {
         // The body's height differs between source and rendered, and wrapping reflows the
         // source; let the sheet follow instead of jumping.
         Column(
@@ -210,6 +211,7 @@ fun FilePickerSheet(
     candidates: List<String>,
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val sheetState =
         rememberBottomSheetState(
@@ -218,7 +220,7 @@ fun FilePickerSheet(
         )
     val scope = rememberCoroutineScope()
     val escapeFocus = rememberEscapeFocusAnchor()
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    FerngeistModalBottomSheet(onDismissRequest = onDismiss, modifier = modifier, sheetState = sheetState) {
         LazyColumn(
             modifier =
                 Modifier

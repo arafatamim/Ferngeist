@@ -16,7 +16,6 @@ import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
@@ -37,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tamimarafat.ferngeist.acp.bridge.catalog.project.ProjectSummary
 import com.tamimarafat.ferngeist.acp.bridge.catalog.project.projectRecencyOrder
+import com.tamimarafat.ferngeist.core.common.ui.sheet.FerngeistModalBottomSheet
 import com.tamimarafat.ferngeist.core.model.LaunchableTarget
 import com.tamimarafat.ferngeist.core.model.isAbsoluteHostPath
 import com.tamimarafat.ferngeist.core.model.isSameCwd
@@ -69,6 +69,7 @@ fun QuickChatSheet(
     statuses: Map<String, GatewayProjectLine.Agent>,
     onStart: (LaunchableTarget.GatewayAgent, cwd: String) -> Unit,
     onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val sheetState =
         rememberBottomSheetState(
@@ -88,7 +89,7 @@ fun QuickChatSheet(
     val bound = if (otherFolder != null) agents else agents.filter { it.gatewaySource.id == project?.gateway?.id }
     val default = project?.let { defaultAgent(it.chats, scope, bound) }
     val cwd = otherFolder?.trim() ?: project?.let { (scope as? WorktreeScope.Worktree)?.path ?: it.repo }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    FerngeistModalBottomSheet(onDismissRequest = onDismiss, modifier = modifier, sheetState = sheetState) {
         Column(
             modifier =
                 Modifier

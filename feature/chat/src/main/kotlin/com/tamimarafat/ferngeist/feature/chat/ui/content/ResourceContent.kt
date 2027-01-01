@@ -10,7 +10,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.agentclientprotocol.model.ContentBlock
 import com.agentclientprotocol.model.EmbeddedResourceResource
 import com.tamimarafat.ferngeist.core.common.ui.LocalSyntaxColors
+import com.tamimarafat.ferngeist.core.common.ui.sheet.FerngeistModalBottomSheet
 import com.tamimarafat.ferngeist.core.git.syntax.SyntaxLanguageResolver
 import com.tamimarafat.ferngeist.core.git.syntax.rememberHighlightedCode
 import com.tamimarafat.ferngeist.core.git.syntax.styledCode
@@ -138,7 +138,7 @@ private fun EmbeddedTextReader(
 ) {
     val label = remember(resource) { SyntaxLanguageResolver.fromPath(resource.uri) ?: mimeLabel(resource.mimeType) }
     val chunks = remember(resource.text) { resource.text.readerChunks() }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    FerngeistModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
             Text(resource.uri, style = MaterialTheme.typography.titleMedium)
             SelectionContainer {

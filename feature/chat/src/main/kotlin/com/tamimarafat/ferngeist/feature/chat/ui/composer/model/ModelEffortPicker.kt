@@ -38,7 +38,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SheetValue
@@ -80,6 +79,7 @@ import com.tamimarafat.ferngeist.core.common.ui.edgeFadeMask
 import com.tamimarafat.ferngeist.core.common.ui.handCursor
 import com.tamimarafat.ferngeist.core.common.ui.onEscapeKey
 import com.tamimarafat.ferngeist.core.common.ui.rememberEscapeFocusAnchor
+import com.tamimarafat.ferngeist.core.common.ui.sheet.FerngeistModalBottomSheet
 import com.tamimarafat.ferngeist.core.model.ChatConfigChoice
 import com.tamimarafat.ferngeist.core.model.ChatConfigChoiceGroup
 import com.tamimarafat.ferngeist.core.model.ChatConfigOption
@@ -155,7 +155,7 @@ internal fun ModelEffortSheet(
     val scope = rememberCoroutineScope()
     val escapeFocus = rememberEscapeFocusAnchor()
     val dismiss = { scope.dismissSheet(sheetState, onDismiss) }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    FerngeistModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier =
                 Modifier
