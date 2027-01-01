@@ -231,7 +231,7 @@ internal fun commandSuggestions(
     val names = (commands.recentCommands(recentNames) + commands).map(ChatCommand::name).distinct()
     return matchingSuggestions(names, query).take(MAX_COMPOSER_SUGGESTIONS).map { name ->
         val command = commands.first { it.name == name }
-        ComposerSuggestion(name, command.inputHint?.let { "$name [$it]" } ?: name)
+        ComposerSuggestion(name, command.inputHint?.let { "$name $it" } ?: name)
     }
 }
 

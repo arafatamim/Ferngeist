@@ -257,7 +257,7 @@ internal fun ChatComposerBar(
     val queueing = state.turnRunning
     val inlineHint =
         mentionState.inlineHint(messageText.text, messageText.selection)
-            ?: activeCommandInputHint(messageText.text, state.availableCommands)?.let { "[$it]" }
+            ?: activeCommandInputHint(messageText.text, state.availableCommands)
     val modelOption = remember(state.configOptions) { state.configOptions.selectOptionFor(ChatConfigCategory.Model) }
     val effortOption =
         remember(state.configOptions) { state.configOptions.selectOptionFor(ChatConfigCategory.ThoughtLevel) }
