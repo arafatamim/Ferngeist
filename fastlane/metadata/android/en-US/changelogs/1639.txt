@@ -1,0 +1,7 @@
+First preview of 1.10.0. Please tell us what breaks!
+
+• Reply to your agent straight from its notification (Android 12+)
+• Long chats open on the newest messages and load older ones as you scroll (needs an up-to-date gateway)
+• Hide projects you don't want on the home screen
+• Loading progress, a softer blurred chat edge and tidier plans
+• Fixes for queued prompts, file cards and unresponsive sheets

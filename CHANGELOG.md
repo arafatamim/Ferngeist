@@ -1,4 +1,26 @@
 
+## [1.10.0] - 2027-01-02
+
+### Features
+
+- *(notifications)* Reply to an agent from its completion or failure notification, on Android 12 and later, after unlocking. If the reply can't be delivered, a “Reply not sent” notification keeps your text.
+- *(chat)* Open long chats on the newest turns and load older ones as you scroll up, keeping your reading position. Needs an up-to-date gateway.
+- *(chat)* Show how far a chat's history has loaded on the loading placeholder.
+- *(chat)* Blur the transcript under the top bar and message box, on Android 13 and later. Low-memory devices are left unblurred.
+- *(chat)* Fold replaced plans into a “Plan updated” line, so only the newest plan shows as a card.
+- *(home)* Hide projects from the Projects tab by long-pressing them. Their chats stay in each agent's chat list, and hidden projects can be brought back from the device's “more” row.
+
+### Fixes
+
+- *(chat)* Keep a queued prompt visible when the chat refreshes while it is being added.
+- *(chat)* Show file cards and chips only for files that exist on the host, and leave paths that start with a shell variable as text.
+- *(chat)* Stop web addresses read by a tool from showing up as files from the turn.
+- *(chat)* Stop doubling the brackets around command hints.
+- *(chat)* Size your message bubbles to their longest line.
+- *(ui)* Recover bottom sheets that stopped responding to taps.
+- *(home)* Hide a project's age while one of its chats is working.
+- *(home)* Stop the empty screen flashing before your agents load.
+
 ## [1.9.0] - 2026-12-30
 
 ### Features
