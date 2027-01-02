@@ -9,6 +9,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,15 +22,25 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -47,6 +58,7 @@ import com.tamimarafat.ferngeist.core.common.ui.ProjectSharedBoundsKey
 import com.tamimarafat.ferngeist.core.common.ui.ProjectTitleSharedBoundsKey
 import com.tamimarafat.ferngeist.core.common.ui.chat.StatusWaveLine
 import com.tamimarafat.ferngeist.core.common.ui.chat.rememberStatusLineState
+import com.tamimarafat.ferngeist.core.common.ui.handCursor
 import com.tamimarafat.ferngeist.core.common.ui.status.AgentMark
 import com.tamimarafat.ferngeist.core.common.ui.status.CardPresentation
 import com.tamimarafat.ferngeist.core.common.ui.status.CardTone
@@ -86,15 +98,16 @@ internal fun ProjectHeroTile(
     onClick: () -> Unit,
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
+    onHide: () -> Unit,
     featured: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    PressSurface(
+    ProjectSurface(
+        project = project,
+        presentation = presentation,
         shape = RoundedCornerShape(cardCornerRadius),
-        color = presentation.tone.containerColor,
-        contentColor = presentation.tone.contentColor,
         onClick = onClick,
-        sharedBoundsKey = ProjectSharedBoundsKey(project.gateway.id, project.repo),
+        onHide = onHide,
         sharedTransitionScope = sharedTransitionScope,
         animatedContentScope = animatedContentScope,
         modifier = modifier,
@@ -172,16 +185,17 @@ internal fun ProjectTile(
     showGateway: Boolean,
     shape: RoundedCornerShape,
     onClick: () -> Unit,
+    onHide: () -> Unit,
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
     modifier: Modifier = Modifier,
 ) {
-    PressSurface(
+    ProjectSurface(
+        project = project,
+        presentation = presentation,
         shape = shape,
-        color = presentation.tone.containerColor,
-        contentColor = presentation.tone.contentColor,
         onClick = onClick,
-        sharedBoundsKey = ProjectSharedBoundsKey(project.gateway.id, project.repo),
+        onHide = onHide,
         sharedTransitionScope = sharedTransitionScope,
         animatedContentScope = animatedContentScope,
         modifier = modifier,
@@ -222,11 +236,60 @@ internal fun ProjectTile(
     }
 }
 
-/** The overflow behind the collapsed view: the names it hides, then the reveal it toggles. */
+/** The pressable card of one project, with its menu behind long press and secondary click. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalSharedTransitionApi::class)
+@Composable
+private fun ProjectSurface(
+    project: ProjectSummary,
+    presentation: CardPresentation,
+    shape: RoundedCornerShape,
+    onClick: () -> Unit,
+    onHide: () -> Unit,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedContentScope: AnimatedContentScope,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    var showMenu by rememberSaveable { mutableStateOf(false) }
+    Box(modifier) {
+        PressSurface(
+            shape = shape,
+            color = presentation.tone.containerColor,
+            contentColor = presentation.tone.contentColor,
+            onClick = onClick,
+            onLongClick = { showMenu = true },
+            sharedBoundsKey = ProjectSharedBoundsKey(project.gateway.id, project.repo),
+            sharedTransitionScope = sharedTransitionScope,
+            animatedContentScope = animatedContentScope,
+            content = content,
+        )
+        DropdownMenuPopup(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+            DropdownMenuGroup(
+                shapes = MenuDefaults.groupShape(0, 1),
+                interactionSource = remember { MutableInteractionSource() },
+            ) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.home_projects_hide)) },
+                    leadingIcon = { Icon(Icons.Outlined.VisibilityOff, contentDescription = null) },
+                    modifier = Modifier.handCursor(),
+                    onClick = {
+                        showMenu = false
+                        onHide()
+                    },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The overflow behind the collapsed view: the names it leaves out, then the reveal it toggles.
+ * Hidden projects open with it but are never named or counted, so [overflow] may be empty.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MoreProjectsRow(
-    hidden: List<ProjectSummary>,
+    overflow: List<ProjectSummary>,
     expanded: Boolean,
     onToggle: () -> Unit,
     sharedTransitionScope: SharedTransitionScope,
@@ -238,11 +301,73 @@ internal fun MoreProjectsRow(
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "moreProjects",
     )
+    ProjectFolderRow(
+        title =
+            when {
+                expanded -> stringResource(R.string.serverlist_show_less)
+                overflow.isEmpty() -> stringResource(R.string.serverlist_show_more)
+                else -> pluralStringResource(R.plurals.home_projects_more_count, overflow.size, overflow.size)
+            },
+        supporting =
+            overflow
+                .takeUnless { expanded || it.isEmpty() }
+                ?.joinToString(", ") { projectName(it.repo) },
+        onClick = onToggle,
+        sharedTransitionScope = sharedTransitionScope,
+        animatedContentScope = animatedContentScope,
+        modifier = modifier,
+    ) {
+        Icon(
+            Icons.Rounded.ExpandMore,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.rotate(rotation),
+        )
+    }
+}
+
+/** One hidden project in an opened group; pressing the row brings it back. */
+@Composable
+internal fun HiddenProjectRow(
+    project: ProjectSummary,
+    onShow: () -> Unit,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedContentScope: AnimatedContentScope,
+    modifier: Modifier = Modifier,
+) {
+    ProjectFolderRow(
+        title = projectName(project.repo),
+        supporting = stringResource(R.string.home_projects_hidden_label),
+        onClick = onShow,
+        sharedTransitionScope = sharedTransitionScope,
+        animatedContentScope = animatedContentScope,
+        modifier = modifier,
+    ) {
+        Icon(
+            Icons.Outlined.Visibility,
+            contentDescription = stringResource(R.string.home_projects_show),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** A full-width row for projects the grid leaves out: a folder, its label and [trailing]. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ProjectFolderRow(
+    title: String,
+    supporting: String?,
+    onClick: () -> Unit,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedContentScope: AnimatedContentScope,
+    modifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit,
+) {
     PressSurface(
         shape = RoundedCornerShape(cardCornerRadius),
         color = MaterialTheme.colorScheme.surfaceContainer,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        onClick = onToggle,
+        onClick = onClick,
         sharedBoundsKey = null,
         sharedTransitionScope = sharedTransitionScope,
         animatedContentScope = animatedContentScope,
@@ -275,18 +400,10 @@ internal fun MoreProjectsRow(
                 )
             }
             Column(Modifier.weight(1f)) {
-                Text(
-                    text =
-                        if (expanded) {
-                            stringResource(R.string.serverlist_show_less)
-                        } else {
-                            pluralStringResource(R.plurals.home_projects_more_count, hidden.size, hidden.size)
-                        },
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                if (!expanded) {
+                Text(text = title, style = MaterialTheme.typography.titleMedium)
+                if (supporting != null) {
                     Text(
-                        text = hidden.joinToString(", ") { projectName(it.repo) },
+                        text = supporting,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -294,12 +411,7 @@ internal fun MoreProjectsRow(
                     )
                 }
             }
-            Icon(
-                Icons.Rounded.ExpandMore,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.rotate(rotation),
-            )
+            trailing()
         }
     }
 }

@@ -10,6 +10,7 @@ import com.tamimarafat.ferngeist.core.model.SessionSummary
 import com.tamimarafat.ferngeist.core.model.TurnActivity
 import com.tamimarafat.ferngeist.core.model.chatIdFor
 import com.tamimarafat.ferngeist.core.model.isInside
+import com.tamimarafat.ferngeist.core.model.isSameCwd
 import com.tamimarafat.ferngeist.core.model.launchConsentKey
 import com.tamimarafat.ferngeist.core.model.repository.ChatCatalog
 import com.tamimarafat.ferngeist.core.model.repository.LaunchableTargetRepository
@@ -140,12 +141,18 @@ class ProjectCatalog
                             turns,
                             System.currentTimeMillis(),
                         ).sortedWith(sessionRowOrder)
+                val (hidden, shown) =
+                    listings.projects
+                        .withSessionActivity(sessions)
+                        .sortedWith(projectOrder)
+                        .partition { it.isHiddenIn(listings.snapshots) }
                 ProjectCatalogState(
-                    projects = listings.projects.withSessionActivity(sessions).sortedWith(projectOrder),
+                    projects = shown,
                     sessions = sessions,
-                    agentActivities = sessions.groupBy({ it.target.id }, { it.activity }),
+                    agentActivities = sessions.outside(hidden).groupBy({ it.target.id }, { it.activity }),
                     isReady = true,
                     agentStatuses = listings.agentStatuses,
+                    hiddenProjects = hidden,
                 )
             }.stateIn(scope, SharingStarted.Eagerly, ProjectCatalogState())
 
@@ -221,7 +228,14 @@ class ProjectCatalog
             state.filter { it.isReady }.map { it.sessions }.distinctUntilChanged()
 
         val homeSessions: Flow<List<SessionActivityRow>> =
-            observeSessionActivity().map { it.canonicalRows().take(HOME_SESSION_LIMIT) }.distinctUntilChanged()
+            state
+                .filter { it.isReady }
+                .map {
+                    it.sessions
+                        .outside(it.hiddenProjects)
+                        .canonicalRows()
+                        .take(HOME_SESSION_LIMIT)
+                }.distinctUntilChanged()
 
         override suspend fun getSession(
             serverId: String,
@@ -263,7 +277,7 @@ class ProjectCatalog
                         suppressed = mapOf(serverId to hidden),
                     ),
                 )
-                retireCreated(serverId, ids)
+                created.retire(serverId, ids)
             }
         }
 
@@ -317,7 +331,7 @@ class ProjectCatalog
                         previous.suppressed + (serverId to (previous.suppressed[serverId].orEmpty() + sessionId)),
                 ),
             )
-            retireCreated(serverId, setOf(sessionId))
+            created.retire(serverId, setOf(sessionId))
         }
 
         /**
@@ -344,12 +358,20 @@ class ProjectCatalog
                 turnStatusCatalog.retain(gatewayAgents.keys)
             }
 
-        private fun retireCreated(
-            serverId: String,
-            ids: Set<String>,
-        ) {
-            created.update { all -> all + (serverId to all[serverId].orEmpty().filterNot { it.id in ids }) }
-        }
+        /** Takes [repo] off the home surfaces, or puts it back; its chats stay in each agent's list. */
+        suspend fun setProjectHidden(
+            gatewaySourceId: String,
+            repo: String,
+            hidden: Boolean,
+        ): Unit =
+            withContext(ioDispatcher) {
+                snapshots.filterNotNull().first()
+                cache.writes.withLock {
+                    val previous = snapshots.value?.get(gatewaySourceId) ?: return@withLock
+                    val others = previous.hiddenRepos.filterNot { isSameCwd(it, repo) }.toSet()
+                    cache.publish(gatewaySourceId, previous.copy(hiddenRepos = if (hidden) others + repo else others))
+                }
+            }
 
         /**
          * Streams turn status while the app is visible, under the same discovery consent as the
@@ -461,7 +483,7 @@ class ProjectCatalog
                 if (line is GatewayProjectLine.Agent && line.status == "ok") {
                     bound.filter { it.binding.agentId == line.agentId }.forEach {
                         cache.forget(agentKey(it.id))
-                        retireCreated(it.id, line.chats.map { chat -> chat.sessionId }.toSet())
+                        created.retire(it.id, line.chats.map { chat -> chat.sessionId }.toSet())
                     }
                 }
             }
@@ -534,6 +556,12 @@ private fun knownRoots(
             fallbackPaths
     ).distinct()
 }
+
+/** Drops the created chats of [serverId] that a listing or a deletion now accounts for. */
+private fun MutableStateFlow<Map<String, List<SessionSummary>>>.retire(
+    serverId: String,
+    ids: Set<String>,
+) = update { all -> all + (serverId to all[serverId].orEmpty().filterNot { it.id in ids }) }
 
 private const val HOME_SESSION_LIMIT = 5
 

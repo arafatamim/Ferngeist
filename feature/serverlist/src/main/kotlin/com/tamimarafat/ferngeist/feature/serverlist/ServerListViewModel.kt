@@ -181,6 +181,10 @@ class ServerListViewModel
             combine(projectCatalog.state, projectDiscoveryAllowed) { state, allowed ->
                 if (allowed) state.projects else emptyList()
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        val hiddenProjects: StateFlow<List<ProjectSummary>> =
+            combine(projectCatalog.state, projectDiscoveryAllowed) { state, allowed ->
+                if (allowed) state.hiddenProjects else emptyList()
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
         private val _isLoading = MutableStateFlow(true)
         val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
@@ -286,6 +290,13 @@ class ServerListViewModel
             projectCatalog.refresh(force = force)
         }
 
+        fun setProjectHidden(
+            project: ProjectSummary,
+            hidden: Boolean,
+        ) {
+            viewModelScope.launch { projectCatalog.setProjectHidden(project.gateway.id, project.repo, hidden) }
+        }
+
         /**
          * Checks gateway launch consent; surfaces the pending-consent prompt when
          * the agent has not been approved yet. Returns false to stop the connect.
@@ -382,7 +393,9 @@ class ServerListViewModel
             outcome: AgentLaunchOutcome.Ready,
         ) {
             outcome.authenticatedMethodId?.let { authenticatedMethodId ->
-                savePreferredAuthMethod(server.id, authenticatedMethodId)
+                withContext(ioDispatcher) {
+                    repos.launchableTargetRepository.updatePreferredAuthMethod(server.id, authenticatedMethodId)
+                }
             }
             // Keep connectingServerId set through the prewarm listing:
             // the spinner stays up until navigation, with no dead gap.
@@ -433,7 +446,9 @@ class ServerListViewModel
                         return@launch
                     }
 
-                    savePreferredAuthMethod(serverId, methodId)
+                    withContext(ioDispatcher) {
+                        repos.launchableTargetRepository.updatePreferredAuthMethod(serverId, methodId)
+                    }
 
                     // Spinner stays up through the prewarm listing below;
                     // openConnectedServer clears it on navigate.
@@ -525,15 +540,6 @@ class ServerListViewModel
         fun dismissError() {
             pendingQuickChat = null
             _uiState.update { it.copy(showConnectionError = null) }
-        }
-
-        private suspend fun savePreferredAuthMethod(
-            targetId: String,
-            methodId: String,
-        ) {
-            withContext(ioDispatcher) {
-                repos.launchableTargetRepository.updatePreferredAuthMethod(targetId, methodId)
-            }
         }
 
         /**

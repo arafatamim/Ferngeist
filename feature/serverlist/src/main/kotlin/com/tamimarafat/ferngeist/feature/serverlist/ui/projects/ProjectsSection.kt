@@ -68,3 +68,10 @@ internal val ProjectChat.chatKey: String get() = "${target.id}/${summary.id}"
 
 private const val RECENT_PROJECT_WINDOW_MS = 48L * 60 * 60 * 1000
 private const val MAX_VISIBLE_PROJECTS = 5
+
+/** What the Projects page can do with one project; bundled so the sheet's layers pass one value. */
+internal data class ProjectActions(
+    val onOpen: (ProjectSummary) -> Unit,
+    val onHide: (ProjectSummary) -> Unit,
+    val onShow: (ProjectSummary) -> Unit,
+)

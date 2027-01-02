@@ -186,6 +186,7 @@
     <!-- A session the agent has not named yet. Never travels as a session title. -->
     <string name="serverlist_untitled_session">无标题会话</string>
     <string name="serverlist_section_projects">项目</string>
+    <string name="serverlist_show_more">展开</string>
     <string name="serverlist_show_less">收起</string>
     <string name="serverlist_quick_chat">新建快速聊天</string>
 
@@ -202,4 +203,7 @@
     <plurals name="home_projects_more_count"><item quantity="other">另外 %d 个项目</item></plurals>
     <plurals name="home_projects_summary_chats"><item quantity="other">%d 个对话</item></plurals>
     <plurals name="home_projects_summary_devices"><item quantity="other">%d 台设备</item></plurals>
+    <string name="home_projects_hide">隐藏项目</string>
+    <string name="home_projects_show">显示项目</string>
+    <string name="home_projects_hidden_label">已隐藏</string>
 </resources>

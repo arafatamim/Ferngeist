@@ -64,6 +64,7 @@ import com.tamimarafat.ferngeist.feature.serverlist.ui.home.HomePagerMotion
 import com.tamimarafat.ferngeist.feature.serverlist.ui.home.HomeTab
 import com.tamimarafat.ferngeist.feature.serverlist.ui.home.HomeTabBar
 import com.tamimarafat.ferngeist.feature.serverlist.ui.home.rememberHomePagerMotion
+import com.tamimarafat.ferngeist.feature.serverlist.ui.projects.ProjectActions
 import com.tamimarafat.ferngeist.gateway.projects.GatewayProjectLine
 import com.tamimarafat.ferngeist.core.common.R as CommonR
 
@@ -83,6 +84,7 @@ private data class ServerListScreenState(
     val isLoading: Boolean,
     val recentSessions: List<RecentSession>,
     val projects: List<ProjectSummary>,
+    val hiddenProjects: List<ProjectSummary>,
     val snackbarHostState: SnackbarHostState,
     val pendingAuthentication: PendingAuthentication?,
     val pendingLaunchConsent: PendingLaunchConsent?,
@@ -102,6 +104,7 @@ private fun rememberServerListState(viewModel: ServerListViewModel): ServerListS
     val liveServerIds by viewModel.liveServerIds.collectAsStateWithLifecycle()
     val connectedChatKeys by viewModel.connectedChatKeys.collectAsStateWithLifecycle()
     val projects by viewModel.projects.collectAsStateWithLifecycle()
+    val hiddenProjects by viewModel.hiddenProjects.collectAsStateWithLifecycle()
     val agentActivities by viewModel.agentActivities.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     return ServerListScreenState(
@@ -111,6 +114,7 @@ private fun rememberServerListState(viewModel: ServerListViewModel): ServerListS
         isLoading = isLoading || servers == null,
         recentSessions = recentSessions,
         projects = projects,
+        hiddenProjects = hiddenProjects,
         snackbarHostState = snackbarHostState,
         pendingAuthentication = uiState.pendingAuthentication,
         pendingLaunchConsent = uiState.pendingLaunchConsent,
@@ -202,7 +206,13 @@ fun ServerListScreen(
         servers = servers,
         recentSessions = recentSessions,
         projects = screenState.projects.filter { it.chats.isNotEmpty() },
-        onOpenProject = onOpenProject,
+        hiddenProjects = screenState.hiddenProjects.filter { it.chats.isNotEmpty() },
+        projectActions =
+            ProjectActions(
+                onOpen = onOpenProject,
+                onHide = { viewModel.setProjectHidden(it, true) },
+                onShow = { viewModel.setProjectHidden(it, false) },
+            ),
         uiState = uiState,
         liveServerIds = screenState.liveServerIds,
         gatewayHealthFlow = viewModel.gatewayHealth,
@@ -249,8 +259,8 @@ private fun ServerListScaffold(
     servers: List<LaunchableTarget>,
     recentSessions: List<RecentSession>,
     projects: List<ProjectSummary>,
-    refreshing: Boolean = false,
-    onOpenProject: (ProjectSummary) -> Unit = {},
+    hiddenProjects: List<ProjectSummary>,
+    projectActions: ProjectActions,
     uiState: ServerListUiState,
     liveServerIds: Set<String>,
     gatewayHealthFlow: kotlinx.coroutines.flow.StateFlow<Map<String, GatewayHealth>>,
@@ -263,8 +273,10 @@ private fun ServerListScaffold(
     onDelete: (String) -> Unit,
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
+    refreshing: Boolean = false,
 ) {
-    val pager = rememberHomePagerMotion(hasProjects = projects.isNotEmpty())
+    // Hidden projects keep the page: it holds the only way to bring them back.
+    val pager = rememberHomePagerMotion(hasProjects = projects.isNotEmpty() || hiddenProjects.isNotEmpty())
     val gatewayHealth = rememberGatewayHealth(gatewayHealthFlow, pager, isLoading, servers)
     val installProgress = uiState.connectingServerId?.let(uiState.installingAgents::get)
     if (pager.currentTab != HomeTab.AGENTS && uiState.pendingAuthentication == null && installProgress != null) {
@@ -298,8 +310,9 @@ private fun ServerListScaffold(
                 heroSession = heroSession,
                 olderSessions = olderSessions,
                 projects = projects,
+                hiddenProjects = hiddenProjects,
+                projectActions = projectActions,
                 refreshing = refreshing,
-                onOpenProject = onOpenProject,
                 uiState = uiState,
                 liveServerIds = liveServerIds,
                 gatewayHealth = gatewayHealth,
@@ -488,6 +501,8 @@ private fun ServerListContent(
     heroSession: RecentSession?,
     olderSessions: List<RecentSession>,
     projects: List<ProjectSummary>,
+    hiddenProjects: List<ProjectSummary>,
+    projectActions: ProjectActions,
     uiState: ServerListUiState,
     liveServerIds: Set<String>,
     gatewayHealth: Map<String, GatewayHealth>,
@@ -503,7 +518,6 @@ private fun ServerListContent(
     animatedContentScope: AnimatedContentScope,
     modifier: Modifier = Modifier,
     refreshing: Boolean = false,
-    onOpenProject: (ProjectSummary) -> Unit = {},
 ) {
     Box(
         modifier =
@@ -533,8 +547,9 @@ private fun ServerListContent(
                     olderSessions = olderSessions,
                     servers = servers,
                     projects = projects,
+                    hiddenProjects = hiddenProjects,
+                    projectActions = projectActions,
                     refreshing = refreshing,
-                    onOpenProject = onOpenProject,
                     uiState = uiState,
                     liveServerIds = liveServerIds,
                     gatewayHealth = gatewayHealth,

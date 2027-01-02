@@ -27,6 +27,9 @@
     <plurals name="home_projects_more_count"><item quantity="one">%d more project</item><item quantity="other">%d more projects</item></plurals>
     <plurals name="home_projects_summary_chats"><item quantity="one">%d chat</item><item quantity="other">%d chats</item></plurals>
     <plurals name="home_projects_summary_devices"><item quantity="one">%d device</item><item quantity="other">%d devices</item></plurals>
+    <string name="home_projects_hide">Hide project</string>
+    <string name="home_projects_show">Show project</string>
+    <string name="home_projects_hidden_label">Hidden</string>
 
     <!-- Server List -->
     <string name="serverlist_title">Ferngeist</string>
@@ -260,6 +263,7 @@
     <!-- A session the agent has not named yet. Never travels as a session title. -->
     <string name="serverlist_untitled_session">Untitled Session</string>
     <string name="serverlist_section_projects">Projects</string>
+    <string name="serverlist_show_more">Show more</string>
     <string name="serverlist_show_less">Show less</string>
     <string name="serverlist_quick_chat">New quick chat</string>
 </resources>

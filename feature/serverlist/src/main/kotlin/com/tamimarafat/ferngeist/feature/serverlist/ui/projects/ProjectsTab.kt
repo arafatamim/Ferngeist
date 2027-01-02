@@ -51,12 +51,13 @@ import com.tamimarafat.ferngeist.feature.serverlist.ui.cards.tileShape
 @Composable
 internal fun ProjectsTab(
     projects: List<ProjectSummary>,
+    hiddenProjects: List<ProjectSummary>,
     connectedChatKeys: Set<String>,
     gatewayHealth: Map<String, GatewayHealth>,
     gatewayCount: Int,
     now: Long,
     listState: LazyListState,
-    onOpenProject: (ProjectSummary) -> Unit,
+    actions: ProjectActions,
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
 ) {
@@ -75,7 +76,8 @@ internal fun ProjectsTab(
         }
     val gateways = remember(projects) { projects.map { it.gateway }.distinctBy { it.id } }
     val collapsedSet = collapsed.toSet()
-    val hidden = ordered - collapsedSet
+    val hiddenByGateway = hiddenProjects.groupBy { it.gateway.id }
+    val shownByGateway = ordered.groupBy { it.gateway.id }
     val featured =
         ordered.firstOrNull { project ->
             presentations.getValue(project).variant == CardVariant.HERO &&
@@ -92,21 +94,23 @@ internal fun ProjectsTab(
                 presentations,
                 featured,
                 { project -> project.connectedAgents(connectedChatKeys, turnStatuses) },
-                onOpenProject,
+                actions,
                 sharedTransitionScope to animatedContentScope,
             )
-        ordered.groupBy { it.gateway.id }.forEach { (gatewayId, deviceProjects) ->
-            projectDeviceGroup(deviceProjects, collapsedSet, gatewayId in expandedDevices, context) {
+        // A computer whose projects are all hidden still needs its group: that is the way back.
+        (shownByGateway.keys + hiddenByGateway.keys).forEach { gatewayId ->
+            val group = shownByGateway[gatewayId].orEmpty() to hiddenByGateway[gatewayId].orEmpty()
+            projectDeviceGroup(group, collapsedSet, gatewayId in expandedDevices, context) {
                 expandedDevices =
                     if (gatewayId in expandedDevices) expandedDevices - gatewayId else expandedDevices + gatewayId
             }
         }
-        if (hidden.isNotEmpty()) {
+        if (ordered.size > collapsedSet.size) {
             item(key = "summary") {
                 ProjectsSummary(projects, gateways.size, Modifier.homeItemMotion(this))
             }
         }
-        if (projects.isEmpty()) {
+        if (projects.isEmpty() && hiddenProjects.isEmpty()) {
             item(key = "projects-empty") { ProjectsEmpty(Modifier.animateItem()) }
         }
         // ponytail: clearance lets the final card scroll above the bottom controls.
@@ -119,28 +123,17 @@ private class ProjectGroupContext(
     val presentations: Map<ProjectSummary, CardPresentation>,
     val featured: ProjectSummary?,
     val connectedAgents: (ProjectSummary) -> List<ConnectedAgent>,
-    val onOpenProject: (ProjectSummary) -> Unit,
+    val actions: ProjectActions,
     val transitions: Pair<SharedTransitionScope, AnimatedContentScope>,
 )
 
+/** A device group's cards: the promoted projects full width, the rest in the two-up grid. */
 @OptIn(ExperimentalSharedTransitionApi::class)
-private fun LazyListScope.projectDeviceGroup(
-    allDeviceProjects: List<ProjectSummary>,
-    collapsedSet: Set<ProjectSummary>,
-    expanded: Boolean,
+private fun LazyListScope.deviceCards(
+    deviceProjects: List<ProjectSummary>,
     context: ProjectGroupContext,
-    onToggle: () -> Unit,
+    fade: Modifier,
 ) {
-    val gatewayId = allDeviceProjects.first().gateway.id
-    val deviceProjects = if (expanded) allDeviceProjects else allDeviceProjects.filter { it in collapsedSet }
-    val hiddenProjects = allDeviceProjects.filter { it !in collapsedSet }
-    val disconnected = context.gateways.first[gatewayId] == GatewayHealth.UNREACHABLE
-    val fade = if (disconnected) Modifier.alpha(DISCONNECTED_ALPHA) else Modifier
-    if (context.gateways.second != 1) {
-        item(key = "device:$gatewayId") {
-            AgentGroupHeader(allDeviceProjects.first().gateway, disconnected, Modifier.homeItemMotion(this))
-        }
-    }
     val (heroProjects, restingProjects) =
         deviceProjects.partition { context.presentations.getValue(it).variant == CardVariant.HERO }
     projectRows(heroProjects, context.presentations) { project, presentation ->
@@ -150,7 +143,8 @@ private fun LazyListScope.projectDeviceGroup(
             showGateway = false,
             featured = project == context.featured,
             connectedAgents = context.connectedAgents(project),
-            onClick = { context.onOpenProject(project) },
+            onClick = { context.actions.onOpen(project) },
+            onHide = { context.actions.onHide(project) },
             sharedTransitionScope = context.transitions.first,
             animatedContentScope = context.transitions.second,
             modifier = Modifier.padding(horizontal = 16.dp).homeItemMotion(this).then(fade),
@@ -162,16 +156,53 @@ private fun LazyListScope.projectDeviceGroup(
             presentation = presentation,
             showGateway = false,
             shape = shape,
-            onClick = { context.onOpenProject(project) },
+            onClick = { context.actions.onOpen(project) },
+            onHide = { context.actions.onHide(project) },
             sharedTransitionScope = context.transitions.first,
             animatedContentScope = context.transitions.second,
             modifier = modifier,
         )
     }
-    if (hiddenProjects.isNotEmpty()) {
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+private fun LazyListScope.projectDeviceGroup(
+    group: Pair<List<ProjectSummary>, List<ProjectSummary>>,
+    collapsedSet: Set<ProjectSummary>,
+    expanded: Boolean,
+    context: ProjectGroupContext,
+    onToggle: () -> Unit,
+) {
+    val (allDeviceProjects, hiddenProjects) = group
+    val gateway = (allDeviceProjects.firstOrNull() ?: hiddenProjects.first()).gateway
+    val gatewayId = gateway.id
+    val deviceProjects = if (expanded) allDeviceProjects else allDeviceProjects.filter { it in collapsedSet }
+    val overflow = allDeviceProjects.filter { it !in collapsedSet }
+    val disconnected = context.gateways.first[gatewayId] == GatewayHealth.UNREACHABLE
+    val fade = if (disconnected) Modifier.alpha(DISCONNECTED_ALPHA) else Modifier
+    if (context.gateways.second != 1) {
+        item(key = "device:$gatewayId") {
+            AgentGroupHeader(gateway, disconnected, Modifier.homeItemMotion(this))
+        }
+    }
+    deviceCards(deviceProjects, context, fade)
+    if (expanded) {
+        hiddenProjects.forEach { project ->
+            item(key = "hidden:$gatewayId/${project.repo}") {
+                HiddenProjectRow(
+                    project = project,
+                    onShow = { context.actions.onShow(project) },
+                    sharedTransitionScope = context.transitions.first,
+                    animatedContentScope = context.transitions.second,
+                    modifier = Modifier.padding(horizontal = 16.dp).homeItemMotion(this).then(fade),
+                )
+            }
+        }
+    }
+    if (overflow.isNotEmpty() || hiddenProjects.isNotEmpty()) {
         item(key = "more:$gatewayId") {
             MoreProjectsRow(
-                hidden = hiddenProjects,
+                overflow = overflow,
                 expanded = expanded,
                 onToggle = onToggle,
                 sharedTransitionScope = context.transitions.first,

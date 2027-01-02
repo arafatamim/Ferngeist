@@ -5,6 +5,7 @@ import com.tamimarafat.ferngeist.core.model.LaunchableTarget
 import com.tamimarafat.ferngeist.core.model.SessionActivityRow
 import com.tamimarafat.ferngeist.core.model.SessionSummary
 import com.tamimarafat.ferngeist.core.model.TurnActivity
+import com.tamimarafat.ferngeist.core.model.isSameCwd
 import com.tamimarafat.ferngeist.gateway.projects.GatewayProjectChat
 import com.tamimarafat.ferngeist.gateway.projects.GatewayProjectLine
 import com.tamimarafat.ferngeist.gateway.projects.GatewayProjectRepo
@@ -17,6 +18,7 @@ data class ProjectCatalogState(
     val sessions: List<SessionActivityRow> = emptyList(),
     val agentActivities: Map<String, List<TurnActivity>> = emptyMap(),
     val agentStatuses: Map<String, GatewayProjectLine.Agent> = emptyMap(),
+    val hiddenProjects: List<ProjectSummary> = emptyList(),
 )
 
 /** One repo on one gateway, with the chats bound agents reported in it. */
@@ -46,7 +48,20 @@ internal data class ProjectSnapshot(
     val suppressed: Map<String, Set<String>> = emptyMap(),
     val statuses: Map<String, GatewayProjectLine.Agent> = emptyMap(),
     val missingPaths: Map<String, List<String>> = emptyMap(),
+    val hiddenRepos: Set<String> = emptySet(),
 )
+
+internal fun ProjectSummary.isHiddenIn(snapshots: Map<String, ProjectSnapshot>): Boolean =
+    snapshots[gateway.id]?.hiddenRepos?.any { isSameCwd(it, repo) } == true
+
+/** Rows outside every hidden project: what the home surfaces show and count. */
+internal fun List<SessionActivityRow>.outside(hidden: List<ProjectSummary>): List<SessionActivityRow> =
+    filterNot { row ->
+        val gatewayId = (row.target as? LaunchableTarget.GatewayAgent)?.gatewaySource?.id
+        // A chat the gateway has not placed in a project yet is matched by its directory.
+        val path = row.projectPath ?: row.summary.cwd
+        path != null && hidden.any { it.gateway.id == gatewayId && isSameCwd(it.repo, path) }
+    }
 
 /** Only successful authoritative responses can retire deletion suppression. */
 internal fun ProjectSnapshot.merge(line: GatewayProjectLine): ProjectSnapshot =

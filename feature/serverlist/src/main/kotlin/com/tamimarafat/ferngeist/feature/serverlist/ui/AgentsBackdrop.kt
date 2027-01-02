@@ -67,6 +67,7 @@ import com.tamimarafat.ferngeist.feature.serverlist.ui.agents.AgentsTab
 import com.tamimarafat.ferngeist.feature.serverlist.ui.cards.sheetShape
 import com.tamimarafat.ferngeist.feature.serverlist.ui.home.HomePagerMotion
 import com.tamimarafat.ferngeist.feature.serverlist.ui.home.HomeTab
+import com.tamimarafat.ferngeist.feature.serverlist.ui.projects.ProjectActions
 import com.tamimarafat.ferngeist.feature.serverlist.ui.projects.ProjectsTab
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -80,6 +81,13 @@ internal fun AgentsBackdrop(
     olderSessions: List<RecentSession>,
     servers: List<LaunchableTarget>,
     uiState: ServerListUiState,
+    projectActions: ProjectActions,
+    onResumeSession: (RecentSession) -> Unit,
+    onConnect: (LaunchableTarget) -> Unit,
+    onEdit: (LaunchableTarget) -> Unit,
+    onDelete: (String) -> Unit,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedContentScope: AnimatedContentScope,
     liveServerIds: Set<String> = emptySet(),
     gatewayHealth: Map<String, GatewayHealth> = emptyMap(),
     gatewayCount: Int = 0,
@@ -87,13 +95,7 @@ internal fun AgentsBackdrop(
     agentActivities: Map<String, List<TurnActivity>> = emptyMap(),
     refreshing: Boolean = false,
     projects: List<ProjectSummary> = emptyList(),
-    onOpenProject: (ProjectSummary) -> Unit = {},
-    onResumeSession: (RecentSession) -> Unit,
-    onConnect: (LaunchableTarget) -> Unit,
-    onEdit: (LaunchableTarget) -> Unit,
-    onDelete: (String) -> Unit,
-    sharedTransitionScope: SharedTransitionScope,
-    animatedContentScope: AnimatedContentScope,
+    hiddenProjects: List<ProjectSummary> = emptyList(),
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -174,7 +176,8 @@ internal fun AgentsBackdrop(
         agentActivities = agentActivities,
         refreshing = refreshing,
         projects = projects,
-        onOpenProject = onOpenProject,
+        hiddenProjects = hiddenProjects,
+        projectActions = projectActions,
         onResumeSession = onResumeSession,
         onConnect = onConnect,
         onEdit = onEdit,
@@ -224,6 +227,7 @@ private fun BackdropLayers(
     topZonePx: Int,
     onTopZonePx: (Int) -> Unit,
     onRecentsPx: (Int) -> Unit,
+    projectActions: ProjectActions,
     liveServerIds: Set<String> = emptySet(),
     gatewayHealth: Map<String, GatewayHealth> = emptyMap(),
     gatewayCount: Int = 0,
@@ -231,7 +235,7 @@ private fun BackdropLayers(
     agentActivities: Map<String, List<TurnActivity>> = emptyMap(),
     refreshing: Boolean = false,
     projects: List<ProjectSummary> = emptyList(),
-    onOpenProject: (ProjectSummary) -> Unit = {},
+    hiddenProjects: List<ProjectSummary> = emptyList(),
 ) {
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().then(if (canReveal) Modifier.nestedScroll(sheetConnection) else Modifier),
@@ -269,7 +273,8 @@ private fun BackdropLayers(
             agentActivities = agentActivities,
             refreshing = refreshing,
             projects = projects,
-            onOpenProject = onOpenProject,
+            hiddenProjects = hiddenProjects,
+            projectActions = projectActions,
             onConnect = onConnect,
             onEdit = onEdit,
             onDelete = onDelete,
@@ -295,6 +300,12 @@ private fun FrontSheetLayer(
     viewportHeightPx: Float,
     servers: List<LaunchableTarget>,
     uiState: ServerListUiState,
+    projectActions: ProjectActions,
+    onConnect: (LaunchableTarget) -> Unit,
+    onEdit: (LaunchableTarget) -> Unit,
+    onDelete: (String) -> Unit,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedContentScope: AnimatedContentScope,
     liveServerIds: Set<String> = emptySet(),
     gatewayHealth: Map<String, GatewayHealth> = emptyMap(),
     gatewayCount: Int = 0,
@@ -302,12 +313,7 @@ private fun FrontSheetLayer(
     agentActivities: Map<String, List<TurnActivity>> = emptyMap(),
     refreshing: Boolean = false,
     projects: List<ProjectSummary> = emptyList(),
-    onOpenProject: (ProjectSummary) -> Unit = {},
-    onConnect: (LaunchableTarget) -> Unit,
-    onEdit: (LaunchableTarget) -> Unit,
-    onDelete: (String) -> Unit,
-    sharedTransitionScope: SharedTransitionScope,
-    animatedContentScope: AnimatedContentScope,
+    hiddenProjects: List<ProjectSummary> = emptyList(),
 ) {
     // Full-bleed container: the sheet surface is capped and centered on wide windows, but
     // the drag/scroll envelope (the outer BoxWithConstraints' nestedScroll, and the offset
@@ -349,7 +355,8 @@ private fun FrontSheetLayer(
             agentActivities = agentActivities,
             refreshing = refreshing,
             projects = projects,
-            onOpenProject = onOpenProject,
+            hiddenProjects = hiddenProjects,
+            projectActions = projectActions,
             onConnect = onConnect,
             onEdit = onEdit,
             onDelete = onDelete,
@@ -612,6 +619,7 @@ private fun AgentsBackdropSheet(
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
     viewportHeightPx: Float,
+    projectActions: ProjectActions,
     modifier: Modifier = Modifier,
     headerDragModifier: Modifier = Modifier,
     liveServerIds: Set<String> = emptySet(),
@@ -621,7 +629,7 @@ private fun AgentsBackdropSheet(
     agentActivities: Map<String, List<TurnActivity>> = emptyMap(),
     refreshing: Boolean = false,
     projects: List<ProjectSummary> = emptyList(),
-    onOpenProject: (ProjectSummary) -> Unit = {},
+    hiddenProjects: List<ProjectSummary> = emptyList(),
 ) {
     val viewportDp = with(LocalDensity.current) { viewportHeightPx.toDp() }
     Surface(
@@ -644,7 +652,8 @@ private fun AgentsBackdropSheet(
             agentActivities = agentActivities,
             refreshing = refreshing,
             projects = projects,
-            onOpenProject = onOpenProject,
+            hiddenProjects = hiddenProjects,
+            projectActions = projectActions,
             onConnect = onConnect,
             onEdit = onEdit,
             onDelete = onDelete,
@@ -719,6 +728,7 @@ private fun FrontLayerContent(
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
     viewportDp: Dp,
+    projectActions: ProjectActions,
     headerDragModifier: Modifier = Modifier,
     liveServerIds: Set<String> = emptySet(),
     gatewayHealth: Map<String, GatewayHealth> = emptyMap(),
@@ -727,7 +737,7 @@ private fun FrontLayerContent(
     agentActivities: Map<String, List<TurnActivity>> = emptyMap(),
     refreshing: Boolean = false,
     projects: List<ProjectSummary> = emptyList(),
-    onOpenProject: (ProjectSummary) -> Unit = {},
+    hiddenProjects: List<ProjectSummary> = emptyList(),
 ) {
     // Header pinned; only cards scroll. Outer is capped to viewport so
     // inner actually overflows (maxValue > 0); scroll to the very end first,
@@ -775,12 +785,13 @@ private fun FrontLayerContent(
                         HomeTab.PROJECTS -> {
                             ProjectsTab(
                                 projects = projects,
+                                hiddenProjects = hiddenProjects,
                                 gatewayHealth = gatewayHealth,
                                 gatewayCount = gatewayCount,
                                 connectedChatKeys = connectedChatKeys,
                                 now = now,
                                 listState = listStateFor(shown),
-                                onOpenProject = onOpenProject,
+                                actions = projectActions,
                                 sharedTransitionScope = sharedTransitionScope,
                                 animatedContentScope = animatedContentScope,
                             )

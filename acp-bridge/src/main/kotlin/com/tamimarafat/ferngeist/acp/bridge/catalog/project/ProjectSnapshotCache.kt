@@ -44,7 +44,9 @@ internal class ProjectSnapshotCache(
     fun clearMissingGatewaySnapshot(gatewayId: String) {
         val previous = snapshots.value?.get(gatewayId)
         // Deletion suppression still applies if the gateway starts serving projects again.
-        if (previous?.suppressed?.values?.any { it.isNotEmpty() } == true) {
+        if (previous != null &&
+            (previous.hiddenRepos.isNotEmpty() || previous.suppressed.values.any { it.isNotEmpty() })
+        ) {
             publish(gatewayId, previous.copy(agents = emptyMap(), checkouts = null))
         } else {
             forget(gatewayId)

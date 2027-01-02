@@ -167,6 +167,71 @@ class ProjectCatalogTest : ProjectCatalogFixture() {
         }
 
     @Test
+    fun `a hidden project leaves the home surfaces but stays in the agent's listing`() =
+        runTest {
+            store().write(gateway.id, previous)
+            val catalog = catalog(MockEngine { respond("", HttpStatusCode.OK) })
+            runCurrent()
+
+            catalog.setProjectHidden(gateway.id, repo, true)
+            runCurrent()
+
+            val state = catalog.state.value
+            assertTrue(state.projects.isEmpty())
+            assertEquals(listOf(repo), state.hiddenProjects.map { it.repo })
+            assertTrue(state.agentActivities.isEmpty())
+            assertTrue(catalog.homeSessions.first().isEmpty())
+            assertEquals(listOf("old-claude"), catalog.getSessions(claude.id).first().map { it.id })
+        }
+
+    @Test
+    fun `a hidden project stays hidden through a refresh and a restart until shown`() =
+        runTest {
+            store().write(gateway.id, previous)
+            val catalog = catalog(MockEngine { respond(agentLine("claude", "ok", "new-claude"), HttpStatusCode.OK) })
+            runCurrent()
+            catalog.setProjectHidden(gateway.id, repo, true)
+            catalog.refresh(force = true).join()
+            runCurrent()
+
+            assertTrue(
+                catalog.state.value.projects
+                    .isEmpty(),
+            )
+            val restarted = catalog(MockEngine { respond("", HttpStatusCode.OK) })
+            runCurrent()
+            assertTrue(
+                restarted.state.value.projects
+                    .isEmpty(),
+            )
+
+            restarted.setProjectHidden(gateway.id, repo, false)
+            runCurrent()
+            assertEquals(
+                listOf(repo),
+                restarted.state.value.projects
+                    .map { it.repo },
+            )
+            assertTrue(
+                restarted.state.value.hiddenProjects
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun `a 404 keeps which projects are hidden`() =
+        runTest {
+            store().write(gateway.id, previous.copy(hiddenRepos = setOf(repo)))
+            val catalog = catalog(MockEngine { respond("", HttpStatusCode.NotFound) })
+            runCurrent()
+
+            catalog.refresh(force = true).join()
+            runCurrent()
+
+            assertEquals(setOf(repo), store().readAll()[gateway.id]?.hiddenRepos)
+        }
+
+    @Test
     fun `chats of agents not bound on this phone are dropped`() {
         val snapshot = previous.copy(agents = previous.agents + ("gemini" to listOf(chat("unbound"))))
 

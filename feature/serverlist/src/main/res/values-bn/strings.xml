@@ -168,6 +168,7 @@
     <!-- A session the agent has not named yet. Never travels as a session title. -->
     <string name="serverlist_untitled_session">শিরোনামহীন সেশন</string>
     <string name="serverlist_section_projects">প্রকল্প</string>
+    <string name="serverlist_show_more">আরও দেখুন</string>
     <string name="serverlist_show_less">কম দেখুন</string>
     <string name="serverlist_quick_chat">নতুন দ্রুত চ্যাট</string>
 
@@ -184,4 +185,7 @@
     <plurals name="home_projects_more_count"><item quantity="one">%d টি আরও প্রকল্প</item><item quantity="other">%d টি আরও প্রকল্প</item></plurals>
     <plurals name="home_projects_summary_chats"><item quantity="one">%d টি চ্যাট</item><item quantity="other">%d টি চ্যাট</item></plurals>
     <plurals name="home_projects_summary_devices"><item quantity="one">%d টি ডিভাইস</item><item quantity="other">%d টি ডিভাইস</item></plurals>
+    <string name="home_projects_hide">প্রকল্প লুকান</string>
+    <string name="home_projects_show">প্রকল্প দেখান</string>
+    <string name="home_projects_hidden_label">লুকানো</string>
 </resources>

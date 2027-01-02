@@ -168,6 +168,7 @@
     <!-- A session the agent has not named yet. Never travels as a session title. -->
     <string name="serverlist_untitled_session">Sessão sem título</string>
     <string name="serverlist_section_projects">Projetos</string>
+    <string name="serverlist_show_more">Mostrar mais</string>
     <string name="serverlist_show_less">Mostrar menos</string>
     <string name="serverlist_quick_chat">Nova conversa rápida</string>
 
@@ -184,4 +185,7 @@
     <plurals name="home_projects_more_count"><item quantity="one">%d projeto a mais</item><item quantity="other">%d projetos a mais</item><item quantity="many">%d projetos a mais</item></plurals>
     <plurals name="home_projects_summary_chats"><item quantity="one">%d conversa</item><item quantity="other">%d conversas</item><item quantity="many">%d de conversas</item></plurals>
     <plurals name="home_projects_summary_devices"><item quantity="one">%d dispositivo</item><item quantity="other">%d dispositivos</item><item quantity="many">%d de dispositivos</item></plurals>
+    <string name="home_projects_hide">Ocultar projeto</string>
+    <string name="home_projects_show">Mostrar projeto</string>
+    <string name="home_projects_hidden_label">Oculto</string>
 </resources>
