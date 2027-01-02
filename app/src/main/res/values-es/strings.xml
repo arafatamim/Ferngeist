@@ -17,4 +17,7 @@
     <string name="notification_turn_ended">Turno finalizado</string>
     <string name="notification_turn_finished">Turno completado</string>
     <string name="notification_turn_failed">El turno falló</string>
+    <string name="notification_action_reply">Responder</string>
+    <string name="notification_reply_not_sent">Respuesta no enviada</string>
+    <string name="notification_reply_unconfirmed">Puede que la respuesta no haya llegado</string>
 </resources>

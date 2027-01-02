@@ -6,6 +6,8 @@ import com.tamimarafat.ferngeist.core.model.ChatPresence
 import com.tamimarafat.ferngeist.core.model.chatIdFor
 
 internal const val APPROVAL_LIFETIME_MS = 3_600_000L
+internal const val CHAT_CARD_ID = 4
+internal const val CHAT_ID_EXTRA = "com.tamimarafat.ferngeist.notification.CHAT_ID"
 
 /**
  * What a card is for. On Android O+ the [channelId], not per-notification priority, decides

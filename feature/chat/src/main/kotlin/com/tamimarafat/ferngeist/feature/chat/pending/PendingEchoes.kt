@@ -26,7 +26,7 @@ internal fun reconcileEchoes(
 }
 
 /** True when the transcript holds [clientId]'s prompt as having reached the agent. */
-internal fun List<ChatMessage>.proveDelivered(clientId: String): Boolean =
+fun List<ChatMessage>.proveDelivered(clientId: String): Boolean =
     any { it.role == ChatMessage.Role.USER && it.clientId == clientId && it.deliveryConfirmed }
 
 /** Echo message id to the client id of the pending bubble it delivers. */

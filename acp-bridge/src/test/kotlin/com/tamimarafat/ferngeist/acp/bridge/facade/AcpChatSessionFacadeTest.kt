@@ -4,6 +4,7 @@ import com.tamimarafat.ferngeist.acp.bridge.ConnectivityObserverStub
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpConnection
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpManagerEvent
 import com.tamimarafat.ferngeist.acp.bridge.connection.AcpNetwork
+import com.tamimarafat.ferngeist.acp.bridge.connection.ConnectivityObserver
 import com.tamimarafat.ferngeist.acp.bridge.connection.gateway.LaunchRepositories
 import com.tamimarafat.ferngeist.acp.bridge.connection.testHttpClient
 import com.tamimarafat.ferngeist.acp.bridge.hub.ChatConnectionSurface
@@ -44,7 +45,9 @@ import com.tamimarafat.ferngeist.gateway.workspace.GatewayLogQuery
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,13 +83,14 @@ class AcpChatSessionFacadeTest {
         /** What the hub restored for the chat from before the process died. */
         var saved: SessionSnapshot? = null
 
-        override fun acquireChatManager(serverId: String): AcpConnection = TODO("unused in facade attendance tests")
+        override fun chatManagerFor(
+            serverId: String,
+            sessionId: String,
+        ): AcpConnection = TODO("unused in facade attendance tests")
 
         override fun abandon(manager: AcpConnection) {
             abandoned += manager
         }
-
-        override fun managerFor(chatId: String): AcpConnection? = null
 
         override fun trackedSessionIds(): Set<String> = emptySet()
 
@@ -747,6 +751,75 @@ class AcpChatSessionFacadeTest {
                 repo.connectCalls > 1
             }
             assertTrue("the open was not tried again", repo.connectCalls > 1)
+        }
+
+    @Test
+    fun `a second facade joins the connection the first one relaunched after a rejected resume`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val repo = FakeGatewayRepo()
+            val targets = FakeLaunchableTargets().apply { target = gatewayTarget() }
+            val manager = newManager(backgroundScope)
+            val facade =
+                AcpChatSessionFacade(
+                    scope = backgroundScope,
+                    connectionManager = manager,
+                    repositories = LaunchRepositories(repo, FakeGatewaySources(), targets),
+                    opening = ChatOpening(serverId = "srv", sessionId = "s1", cwd = "/work"),
+                    hub = RecordingSurface(),
+                    gatewayTurns = MutableStateFlow(emptyMap()),
+                )
+
+            // The first facade holds the connection while it relaunches it.
+            manager.openMutex.lock()
+            manager.emitEvent(AcpManagerEvent.SessionResumeRejected)
+            ChatAuthTransport().apply { loadable = true }.install(manager, backgroundScope)
+            manager.openMutex.unlock()
+            awaitRealWork { facade.sessionSnapshot.value != null }
+
+            assertNotNull("the chat is attached again", facade.sessionSnapshot.value)
+            assertEquals("a second launch would cut the first one's turn", emptyList<String>(), repo.attachedSessionIds)
+        }
+
+    @Test
+    fun `a chat waiting for the network still opens after another facade took over the retry`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val online = MutableStateFlow(false)
+            val repo = FakeGatewayRepo().apply { connectFailure = java.net.ConnectException("network unreachable") }
+            val targets = FakeLaunchableTargets().apply { target = gatewayTarget() }
+            val network =
+                AcpNetwork(
+                    testHttpClient,
+                    object : ConnectivityObserver {
+                        override val isConnected: Flow<Boolean> = online
+                    },
+                )
+            val manager =
+                AcpConnection(
+                    network = network,
+                    resumeAttachToken = { _, _ -> error("no gateway resume in this test") },
+                    scope = backgroundScope,
+                )
+            val screen = newFacade(RecordingSurface(), backgroundScope, manager, targets, repo)
+            val replyScope = CoroutineScope(backgroundScope.coroutineContext + Job())
+            val reply = newFacade(RecordingSurface(), replyScope, manager, targets, repo)
+            var opened = false
+            backgroundScope.launch {
+                screen.loadSession()
+                reply.loadSession()
+                opened = true
+            }
+            awaitRealWork { opened }
+            reply.clear()
+            replyScope.cancel()
+            val failedOpens = repo.connectCalls
+
+            online.value = true
+            awaitRealWork {
+                // Past the first backoff, which advanceUntilIdle skips in the background scope.
+                advanceTimeBy(2_000)
+                repo.connectCalls > failedOpens
+            }
+            assertTrue("the screen's open was lost with the reply's", repo.connectCalls > failedOpens)
         }
 }
 

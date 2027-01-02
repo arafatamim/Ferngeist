@@ -10,7 +10,7 @@ import com.tamimarafat.ferngeist.feature.chat.ChatScrollStateStore
 import com.tamimarafat.ferngeist.feature.chat.SwitcherHintStore
 import com.tamimarafat.ferngeist.feature.chat.activity.PhoneTurnClock
 import com.tamimarafat.ferngeist.feature.chat.artifact.storage.ArtifactCache
-import com.tamimarafat.ferngeist.feature.chat.queue.PendingPromptStore
+import com.tamimarafat.ferngeist.feature.chat.queue.ChatPromptArbiter
 import javax.inject.Inject
 
 /** The session-side repositories a chat reads and writes. */
@@ -29,7 +29,7 @@ data class ChatLocalStores
     @Inject
     constructor(
         val scrollState: ChatScrollStateStore,
-        val pendingPrompts: PendingPromptStore,
+        val pendingPrompts: ChatPromptArbiter,
         val switcherHints: SwitcherHintStore,
         val recentSelections: RecentSelectionStore,
         val phoneTurns: PhoneTurnClock,

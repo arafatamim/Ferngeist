@@ -140,6 +140,14 @@ class ChatConnectionHub(
         val restored: Boolean = false,
     )
 
+    /** A chat manager still opening; [holders] facades took it, and the last to [abandon] it releases it. */
+    private class PendingManager(
+        val manager: AcpConnection,
+        val chatId: String?,
+    ) {
+        var holders = 1
+    }
+
     private class SnapshotAttachment(
         val flow: StateFlow<SessionSnapshot>,
         val generation: Long,
@@ -161,7 +169,7 @@ class ChatConnectionHub(
             it in
                 entries
         }
-    private val pendingManagers = CopyOnWriteArrayList<AcpConnection>()
+    private val pendingManagers = CopyOnWriteArrayList<PendingManager>()
     private val browserManagers = CopyOnWriteArrayList<AcpConnection>()
     private val revision = MutableStateFlow(0L)
 
@@ -368,28 +376,45 @@ class ChatConnectionHub(
         allManagers().forEach { it.disconnect() }
     }
 
+    override fun chatManagerFor(
+        serverId: String,
+        sessionId: String,
+    ): AcpConnection {
+        // Every new chat has the sentinel id, so none of them may share a connection.
+        if (sessionId == NEW_SESSION_ARG) return acquireChatManager(serverId)
+        val chatId = chatIdFor(serverId, sessionId)
+        managerFor(chatId)?.let { return it }
+        val opening = pendingManagers.find { it.chatId == chatId } ?: return acquireChatManager(serverId, chatId)
+        opening.holders++
+        return opening.manager
+    }
+
     /**
      * Creates an app-scoped chat manager, tracked as pending until [register]
      * promotes it into a hot entry. A spawn that fails before attach stays
      * tracked (visible in the aggregates) until [abandon] releases it.
      */
-    override fun acquireChatManager(serverId: String): AcpConnection =
+    fun acquireChatManager(
+        serverId: String,
+        chatId: String? = null,
+    ): AcpConnection =
         AcpConnection(network, resumeAttachToken, scope, hintProvider = hintProvider) {
             runtimeFor(serverId, it)
         }.also { manager ->
-            pendingManagers.addIfAbsent(manager)
+            pendingManagers += PendingManager(manager, chatId)
             revision.value += 1
         }
 
     /**
-     * Releases an [acquireChatManager] manager that never registered (failed
+     * Gives up an [acquireChatManager] manager that never registered (failed
      * spawn, cleared screen). No-op for managers already promoted into entries.
      */
     override fun abandon(manager: AcpConnection) {
-        if (pendingManagers.remove(manager)) {
-            revision.value += 1
-            manager.release()
-        }
+        val pending = pendingManagers.find { it.manager === manager } ?: return
+        if (--pending.holders > 0) return
+        pendingManagers.remove(pending)
+        revision.value += 1
+        manager.release()
     }
 
     /**
@@ -438,7 +463,7 @@ class ChatConnectionHub(
         registration: ChatRegistration,
     ): String {
         val chatId = chatIdFor(serverId, sessionId)
-        registration.manager?.let { pendingManagers.remove(it) }
+        registration.manager?.let { manager -> pendingManagers.removeAll { it.manager === manager } }
         val existing = entries[chatId]
         // A cold entry taking a transport needs room as much as a new one does.
         if (existing?.manager == null) makeRoomForEntry()
@@ -451,6 +476,8 @@ class ChatConnectionHub(
                     isConnected = registration.isConnected,
                     isStreaming = registration.isStreaming,
                     manager = registration.manager,
+                    // A chat opened without its directory must not erase the known one.
+                    cwd = registration.cwd.ifBlank { existing.cwd },
                     // A connecting registration can arrive before the bridge's session exists;
                     // keep the snapshot already attached rather than dropping it.
                     attachment =
@@ -485,7 +512,7 @@ class ChatConnectionHub(
         attachment = registration.snapshot?.attach(),
         lastFocusedMs = limits.clock(),
         openScreens = 0,
-        cwd = "",
+        cwd = registration.cwd,
     )
 
     /**
@@ -537,7 +564,7 @@ class ChatConnectionHub(
     }
 
     /** The live transport for a tracked chat, or null when untracked/cold. */
-    override fun managerFor(chatId: String): AcpConnection? = entries[chatId]?.manager
+    fun managerFor(chatId: String): AcpConnection? = entries[chatId]?.manager
 
     override fun trackedSessionIds(): Set<String> = entries.values.mapTo(HashSet()) { it.sessionId }
 
@@ -573,7 +600,7 @@ class ChatConnectionHub(
             entries[chatId] =
                 existing.copy(
                     openScreens = existing.openScreens + 1,
-                    cwd = cwd,
+                    cwd = cwd.ifBlank { existing.cwd },
                     lastFocusedMs = limits.clock(),
                 )
         } else {
@@ -724,7 +751,8 @@ class ChatConnectionHub(
     }
 
     private fun allManagers(): List<AcpConnection> =
-        entries.values.mapNotNullTo(mutableListOf()) { it.manager } + pendingManagers + browserManagers
+        entries.values.mapNotNullTo(mutableListOf()) { it.manager } +
+            pendingManagers.map { it.manager } + browserManagers
 
     private fun removeAndEvict(chatId: String) {
         saveJobs.remove(chatId)?.cancel()

@@ -17,4 +17,7 @@
     <string name="notification_turn_ended">টার্ন শেষ হয়েছে</string>
     <string name="notification_turn_finished">টার্ন সম্পন্ন হয়েছে</string>
     <string name="notification_turn_failed">টার্ন ব্যর্থ হয়েছে</string>
+    <string name="notification_action_reply">উত্তর দিন</string>
+    <string name="notification_reply_not_sent">উত্তর পাঠানো হয়নি</string>
+    <string name="notification_reply_unconfirmed">উত্তরটি হয়তো পৌঁছায়নি</string>
 </resources>

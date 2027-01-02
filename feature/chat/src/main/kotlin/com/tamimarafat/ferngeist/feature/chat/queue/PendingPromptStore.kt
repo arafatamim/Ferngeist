@@ -1,6 +1,8 @@
 package com.tamimarafat.ferngeist.feature.chat.queue
 
 import android.content.Context
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -45,6 +47,20 @@ interface PendingPromptStore {
         records: List<QueuedPromptRecord>,
     )
 
+    /** Puts [record] in place of the one with its client id, or last in the chat's queue. */
+    suspend fun put(
+        serverId: String,
+        sessionId: String,
+        record: QueuedPromptRecord,
+    )
+
+    /** Drops the prompt with [clientId] from the chat's queue. */
+    suspend fun remove(
+        serverId: String,
+        sessionId: String,
+        clientId: String,
+    )
+
     suspend fun retainTargets(ids: Set<String>)
 }
 
@@ -77,32 +93,56 @@ class DataStorePendingPromptStore
         ): List<QueuedPromptRecord> =
             withContext(ioDispatcher) {
                 context.pendingPromptDataStore.data
-                    .map { prefs ->
-                        prefs[stringPreferencesKey(queueKey(serverId, sessionId))]
-                            ?.let { json.decodeFromString<List<QueuedPromptRecord>>(it) }
-                            .orEmpty()
-                    }.first()
+                    .map { prefs -> prefs.queue(queueKey(serverId, sessionId)) }
+                    .first()
             }
 
         override suspend fun save(
             serverId: String,
             sessionId: String,
             records: List<QueuedPromptRecord>,
+        ) = edit(serverId, sessionId) { records }
+
+        override suspend fun put(
+            serverId: String,
+            sessionId: String,
+            record: QueuedPromptRecord,
+        ) = edit(serverId, sessionId) { key ->
+            val records = queue(key)
+            val index = records.indexOfFirst { it.clientId == record.clientId }
+            if (index < 0) records + record else records.toMutableList().apply { this[index] = record }
+        }
+
+        override suspend fun remove(
+            serverId: String,
+            sessionId: String,
+            clientId: String,
+        ) = edit(serverId, sessionId) { key -> queue(key).filterNot { it.clientId == clientId } }
+
+        /** Stores what [change] makes of the chat's queue, as one atomic write. */
+        private suspend fun edit(
+            serverId: String,
+            sessionId: String,
+            change: MutablePreferences.(key: Preferences.Key<String>) -> List<QueuedPromptRecord>,
         ) {
             targetData.write(serverId) {
                 withContext(ioDispatcher) {
                     context.pendingPromptDataStore.edit { prefs ->
-                        val prefKey = stringPreferencesKey(queueKey(serverId, sessionId))
+                        val key = queueKey(serverId, sessionId)
+                        val records = prefs.change(key)
                         if (records.isEmpty()) {
                             // A drained queue leaves no residue behind.
-                            prefs.remove(prefKey)
+                            prefs.remove(key)
                         } else {
-                            prefs[prefKey] = json.encodeToString(records)
+                            prefs[key] = json.encodeToString(records)
                         }
                     }
                 }
             }
         }
+
+        private fun Preferences.queue(key: Preferences.Key<String>): List<QueuedPromptRecord> =
+            this[key]?.let { json.decodeFromString<List<QueuedPromptRecord>>(it) }.orEmpty()
 
         override suspend fun retainTargets(ids: Set<String>) {
             context.pendingPromptDataStore.edit { prefs ->
@@ -113,7 +153,7 @@ class DataStorePendingPromptStore
         private fun queueKey(
             serverId: String,
             sessionId: String,
-        ): String = "$PENDING_KEY_PREFIX$serverId.$sessionId"
+        ): Preferences.Key<String> = stringPreferencesKey("$PENDING_KEY_PREFIX$serverId.$sessionId")
     }
 
 @Module

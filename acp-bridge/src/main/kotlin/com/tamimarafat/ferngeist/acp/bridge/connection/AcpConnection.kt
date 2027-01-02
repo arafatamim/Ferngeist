@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonElement
 import java.util.concurrent.ConcurrentHashMap
@@ -186,6 +187,9 @@ class AcpConnection(
     // the connection restores them itself; see [restoreSessions].
     private val sessionsToRestore = ConcurrentHashMap<String, String>()
 
+    /** Held by the facade opening this connection: two on one chat would reconnect over each other. */
+    internal val openMutex = Mutex()
+
     // Bridge between the one-shot event stream (emitted by AcpTransportClient)
     // and the StateFlow-based reactive state exposed to consumers. Without this
     // collector the metadata StateFlows would never update after connect/initialize.
@@ -284,13 +288,15 @@ class AcpConnection(
 
     /**
      * Retries a chat's first open that failed before any transport existed (offline at launch)
-     * on the reconnect loop: [open] runs once online, after the backoff, and returns true to stop.
-     * Without [needsNetwork] it does not wait to be online.
+     * on the reconnect loop: once online, after the backoff, [AcpManagerEvent.OpenRetryDue] tells
+     * every facade on this connection to run its open. Without [needsNetwork] it does not wait to
+     * be online.
      */
-    fun retryWhenOnline(
-        needsNetwork: Boolean,
-        open: suspend () -> Boolean,
-    ) = transportClient.reconnect.takeOver(needsNetwork, open)
+    fun retryWhenOnline(needsNetwork: Boolean) =
+        transportClient.reconnect.takeOver(needsNetwork) {
+            _events.emit(AcpManagerEvent.OpenRetryDue)
+            true
+        }
 
     /**
      * Connects the transport and runs the ACP initialize handshake.
@@ -572,6 +578,9 @@ sealed interface AcpManagerEvent {
 
     /** The user is back on a chat the idle timeout hung up; see [AcpConnection.requestReopen]. */
     data object ReopenRequested : AcpManagerEvent
+
+    /** An open that failed while the agent was unreachable can run; see [AcpConnection.retryWhenOnline]. */
+    data object OpenRetryDue : AcpManagerEvent
 
     data class Initialized(
         val result: AcpInitializeResult,

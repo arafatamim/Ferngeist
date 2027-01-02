@@ -113,6 +113,8 @@ android {
             // Let stubbed Android framework calls (e.g. android.util.Log) return
             // defaults instead of throwing in JVM unit tests.
             isReturnDefaultValues = true
+            // The notification reply tests read the app's strings.
+            isIncludeAndroidResources = true
         }
     }
 }

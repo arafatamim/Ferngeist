@@ -17,4 +17,7 @@
     <string name="notification_turn_ended">回合已结束</string>
     <string name="notification_turn_finished">回合已完成</string>
     <string name="notification_turn_failed">回合失败</string>
+    <string name="notification_action_reply">回复</string>
+    <string name="notification_reply_not_sent">回复未发送</string>
+    <string name="notification_reply_unconfirmed">回复可能未送达</string>
 </resources>

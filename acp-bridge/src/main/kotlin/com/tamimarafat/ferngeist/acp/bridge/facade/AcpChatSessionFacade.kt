@@ -62,7 +62,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 
@@ -174,7 +173,7 @@ class AcpChatSessionFacade(
     private var bridgeObserverJobs: List<Job> = emptyList()
     private var pendingModelSelectionId: String? = null
     private var currentAcpCapabilities: AgentCapabilities? = null
-    private val bridgeOperationMutex = Mutex()
+    private val bridgeOperationMutex = connectionManager.openMutex
     private val chatAuthentication =
         ChatAuthentication(connectionManager, repositories, serverId)
     override val authentication = chatAuthentication.request
@@ -187,6 +186,9 @@ class AcpChatSessionFacade(
     // The last connect failed only because the agent was unreachable; reset by each
     // ensureConnectedAndInitialized, so loadSessionLocked reads it straight after its own call.
     private var reopenWhenOnline = false
+
+    /** An open this chat could not run because the agent was unreachable; see [openOnceReachable]. */
+    private var waitingOpen: (suspend () -> Unit)? = null
 
     /** The target's gateway is on this phone, so reaching it takes no network. */
     private var targetRunsHere = false
@@ -213,6 +215,7 @@ class AcpChatSessionFacade(
                 // focus time; re-read the live lambdas so dots tracking
                 // liveChats stay truthful across drops and reconnects.
                 hub.refresh()
+                if (state is AcpConnectionState.Connected) runWaitingOpen()
             }
         }
         scope.launch {
@@ -225,30 +228,44 @@ class AcpChatSessionFacade(
                 when (event) {
                     is AcpManagerEvent.SessionResumeRejected -> reconnectAfterRejectedResume()
                     is AcpManagerEvent.ReopenRequested -> reopenAfterIdle()
+                    is AcpManagerEvent.OpenRetryDue -> runWaitingOpen()
                     else -> Unit
                 }
             }
         }
     }
 
+    /**
+     * Runs [open] once the agent can be reached. A chat sharing this connection may take over the
+     * retry or connect first, so each facade keeps its own open and runs it on either.
+     */
+    private fun openOnceReachable(open: suspend () -> Unit) {
+        waitingOpen = open
+        connectionManager.retryWhenOnline(needsNetwork = !targetRunsHere)
+    }
+
+    private fun runWaitingOpen() {
+        val open = waitingOpen ?: return
+        waitingOpen = null
+        scope.launch { open() }
+    }
+
     /** Reattaches the chat's own session, keeping what is painted; offline, it waits for the network. */
     private suspend fun reopenAfterIdle() {
         bridgeOperationMutex.withLock {
-            if (connectionManager.isConnected || activeSessionId == NEW_SESSION_ARG) return
+            if (activeSessionId == NEW_SESSION_ARG) return
             if (!ensureConnectedAndInitialized()) {
-                if (reopenWhenOnline) {
-                    connectionManager.retryWhenOnline(needsNetwork = !targetRunsHere) {
-                        scope.launch { reopenAfterIdle() }
-                        true
-                    }
-                }
+                if (reopenWhenOnline) openOnceReachable { reopenAfterIdle() }
                 return
             }
-            publishCapabilities()
-            val outcome =
-                sessionLoadCoordinator.run(sessionId = activeSessionId, announceReady = false, epoch = launchEpoch)
-            report(outcome)
+            reattach()
         }
+    }
+
+    /** Attaches this chat's session on the connection that is already up. */
+    private suspend fun reattach() {
+        publishCapabilities()
+        report(sessionLoadCoordinator.run(sessionId = activeSessionId, announceReady = false, epoch = launchEpoch))
     }
 
     // ---- Public API ----
@@ -286,6 +303,7 @@ class AcpChatSessionFacade(
      */
     private suspend fun loadSessionInternal(quiet: Boolean) {
         bridgeOperationMutex.withLock {
+            waitingOpen = null
             val timer = OpenStepTimer().also { openTimer = it }
             try {
                 loadSessionLocked(quiet)
@@ -300,10 +318,7 @@ class AcpChatSessionFacade(
         if (!ensureConnectedAndInitialized()) {
             // The one reopen trigger: the loop reruns this open once the device is back online.
             if (reopenWhenOnline) {
-                connectionManager.retryWhenOnline(needsNetwork = !targetRunsHere) {
-                    scope.launch { loadSessionInternal(quiet = false) }
-                    true
-                }
+                openOnceReachable { loadSessionInternal(quiet = false) }
             } else if (authentication.value == null) {
                 _loadFailed.emit(connectionFailure("Disconnected. Reconnect to refresh this session."))
             }
@@ -312,14 +327,15 @@ class AcpChatSessionFacade(
 
         publishCapabilities()
 
-        if (initialSessionId == NEW_SESSION_ARG) {
+        if (activeSessionId == NEW_SESSION_ARG) {
             // Create-on-arrival: the session list no longer pre-creates on its
             // browser transport; this chat's own connection mints the session.
             createAndAttachSession()
             return
         }
 
-        val outcome = sessionLoadCoordinator.run(announceReady = !quiet, epoch = launchEpoch)
+        val outcome =
+            sessionLoadCoordinator.run(sessionId = activeSessionId, announceReady = !quiet, epoch = launchEpoch)
         openTimer?.mark(if (outcome is SessionLoadOutcome.Attached) "load" else "loadFailed")
         report(outcome, quiet)
     }
@@ -590,6 +606,7 @@ class AcpChatSessionFacade(
     /** Tears down bridge observers and invalidates the active bridge. */
     override fun clear() {
         invalidateActiveBridge()
+        waitingOpen = null
         _gatewayWorkspaceConnection.value = null
         if (_liveChatId.value == null) {
             hub.abandon(connectionManager)
@@ -662,6 +679,7 @@ class AcpChatSessionFacade(
                         gatewaySessionId = gatewayConfig?.resume?.sessionId,
                         gatewaySourceId = gatewayConfig?.sourceId.orEmpty(),
                         agentId = resolvedAgentId.orEmpty(),
+                        cwd = cwd,
                         isConnected = { connectionManager.isConnected },
                         isStreaming = {
                             connectionManager
@@ -798,6 +816,13 @@ class AcpChatSessionFacade(
      */
     private suspend fun reconnectAfterRejectedResume() {
         bridgeOperationMutex.withLock {
+            // Another facade of this chat already relaunched the connection: connecting again would
+            // end the turn it may have started.
+            if (connectionManager.isConnected && activeSessionId != NEW_SESSION_ARG) {
+                val _ = ensureConnectedAndInitialized()
+                reattach()
+                return
+            }
             val target =
                 repositories.launchableTargetRepository.getTarget(serverId) as? LaunchableTarget.GatewayAgent ?: return
             val chatSession = activeSessionId.takeIf { it != NEW_SESSION_ARG }
@@ -818,10 +843,9 @@ class AcpChatSessionFacade(
             if (chatSession == null) {
                 // Still creating on arrival: the session this chat asked for was never minted.
                 createAndAttachSession()
-                return
+            } else {
+                report(sessionLoadCoordinator.run(sessionId = chatSession, epoch = context.epoch))
             }
-            val outcome = sessionLoadCoordinator.run(sessionId = chatSession, epoch = context.epoch)
-            report(outcome)
         }
     }
 

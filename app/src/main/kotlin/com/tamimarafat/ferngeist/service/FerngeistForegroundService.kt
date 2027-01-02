@@ -17,7 +17,9 @@ import com.tamimarafat.ferngeist.core.model.ChatPresence
 import com.tamimarafat.ferngeist.core.model.repository.ChatCatalog
 import com.tamimarafat.ferngeist.core.model.repository.LaunchableTargetRepository
 import com.tamimarafat.ferngeist.notification.ChatNotifications
+import com.tamimarafat.ferngeist.notification.NotificationReplySender
 import com.tamimarafat.ferngeist.notification.chatPendingIntent
+import com.tamimarafat.ferngeist.notification.notificationReply
 import com.tamimarafat.ferngeist.notification.toChatDeepLinkTarget
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -63,6 +65,9 @@ class FerngeistForegroundService : Service() {
 
         // Sent by the live update's delete intent when the user swipes the promotion away.
         const val ACTION_LIVE_DISMISSED = "com.tamimarafat.ferngeist.ACTION_LIVE_DISMISSED"
+
+        // A reply typed on a notification card; see notificationReply.
+        const val ACTION_REPLY = "com.tamimarafat.ferngeist.ACTION_REPLY"
     }
 
     @Inject
@@ -79,6 +84,9 @@ class FerngeistForegroundService : Service() {
 
     @Inject
     internal lateinit var chatNotifications: ChatNotifications
+
+    @Inject
+    internal lateinit var replySender: NotificationReplySender
 
     private lateinit var liveUpdate: LiveUpdateNotifier
 
@@ -119,11 +127,12 @@ class FerngeistForegroundService : Service() {
         // startForeground() MUST happen unconditionally within 5 s of
         // startForegroundService(), regardless of connection state.
         ensureForegroundStarted()
+        if (intent?.action == ACTION_REPLY) notificationReply(intent)?.let(replySender::send)
 
         // Now safe to check state — startForeground() already called.
-        // Returns true when any manager is connected or connecting, warranting continued observation.
-        // A fully idle process self-stops.
-        if (!chatConnectionHub.anyActive.value) {
+        // Any manager connected or connecting, or a reply on its way out, warrants continued
+        // observation. A fully idle process self-stops.
+        if (!chatConnectionHub.anyActive.value && !replySender.busy.value) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -195,12 +204,12 @@ class FerngeistForegroundService : Service() {
 
     private suspend fun stopWhenIdle() {
         // Stop only when the aggregate is fully idle — no manager
-        // Connected or Connecting. Connecting windows (transient
-        // reconnects) keep the service alive.
-        chatConnectionHub.anyActive
-            .collect { anyActive ->
+        // Connected or Connecting, and no reply in flight. Connecting
+        // windows (transient reconnects) keep the service alive.
+        combine(chatConnectionHub.anyActive, replySender.busy, Boolean::or)
+            .collect { active ->
                 if (!isStarted) return@collect
-                if (!anyActive) stopSelf()
+                if (!active) stopSelf()
             }
     }
 

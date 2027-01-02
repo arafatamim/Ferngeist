@@ -313,6 +313,7 @@ class ChatViewModelSwitcherTest : ChatViewModelTestBase() {
                     gatewaySessionId = "gw-$sessionId",
                     gatewaySourceId = "src-$serverId",
                     agentId = "agent-1",
+                    cwd = "/a",
                     isConnected = { true },
                     isStreaming = { streaming },
                     manager = manager,

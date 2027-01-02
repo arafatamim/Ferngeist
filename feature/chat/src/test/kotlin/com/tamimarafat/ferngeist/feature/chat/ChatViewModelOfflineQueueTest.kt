@@ -412,6 +412,20 @@ class ChatViewModelOfflineQueueTest : ChatViewModelTestBase() {
         }
 
     @Test
+    fun `a stored prompt a notification reply delivered meanwhile is not sent again`() =
+        runTest {
+            val record = QueuedPromptRecord("c-1", "reply")
+            val store = InMemoryPendingPromptStore(mapOf(("server_1" to "session_1") to listOf(record)))
+            val facade = TestFacade(sendResult = true)
+            val delivered = echoMessage(content = "reply", clientId = "c-1").copy(deliveryConfirmed = true)
+            val viewModel = reopenOver(store, facade, transcript = listOf(delivered), dropsRepeatPrompts = false)
+
+            assertEquals(emptyList<String>(), facade.sentClientIds)
+            assertEquals(emptyList<ChatMessage>(), viewModel.state.value.pendingMessages)
+            assertEquals(emptyList<QueuedPromptRecord>(), store.restore("server_1", "session_1"))
+        }
+
+    @Test
     fun `an unconfirmed prompt cut off mid-turn is resent under its id to a gateway that refuses repeats`() =
         runTest {
             val store = InMemoryPendingPromptStore()

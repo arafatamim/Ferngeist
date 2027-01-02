@@ -194,32 +194,40 @@ internal class ChatOfflineQueueController(
     suspend fun flushOfflineQueue() {
         flushMutex.withLock {
             while (!offlineQueue.isEmpty) {
-                state.first { !it.turnRunning }
-                val prompt = offlineQueue.snapshot().firstOrNull() ?: break
-                if (prompt.dispatched) {
-                    settleDispatched(prompt)
-                } else {
-                    offlineQueue.dequeue()
-                    sendWhenIdle(prompt)
-                }
+                // Waited for outside the lane, which a notification reply may need for the same chat.
+                state.first { it.canTakeNext() }
+                persistence.inSendLane { if (state.value.canTakeNext()) takeNext() }
             }
         }
     }
 
+    /** True once the agent is idle and the next prompt's fate, if it was already sent, can be told. */
+    private fun ChatState.canTakeNext(): Boolean {
+        val next = offlineQueue.snapshot().firstOrNull() ?: return true
+        val settleable = !next.dispatched || dropsRepeatPrompts != null || messages.proveDelivered(next.clientId)
+        return !turnRunning && settleable
+    }
+
     /**
-     * Settles a prompt restored as dispatched once its turn (if it runs on) ends and an attach has
-     * shown what the gateway remembers. Delivered: dropped. Otherwise it is resent, under its id,
-     * only to a gateway that refuses a repeat; anywhere else a resend could run it twice, so it is
-     * left FAILED for the user to resend. Never steered: only `session/prompt` carries its id.
+     * Sends the next prompt, or settles one restored as dispatched. Delivered: dropped. Otherwise
+     * it is resent, under its id, only to a gateway that refuses a repeat; anywhere else a resend
+     * could run it twice, so it is left FAILED for the user to resend. Never steered: only
+     * `session/prompt` carries its id.
      */
-    private suspend fun settleDispatched(prompt: PendingPrompt) {
-        val settled = state.first { !it.turnRunning && it.dropsRepeatPrompts != null }
-        val delivered = settled.messages.proveDelivered(prompt.clientId)
-        offlineQueue.removeByClientId(prompt.clientId)
+    private suspend fun takeNext() {
+        val prompt = offlineQueue.dequeue() ?: return
         when {
-            delivered -> update { copy(pendingMessages = pendingMessages.filterNot { it.clientId == prompt.clientId }) }
-            settled.dropsRepeatPrompts == true -> return sendWhenIdle(prompt)
-            else -> update { copy(pendingMessages = pendingMessages.failing(prompt)) }
+            state.value.messages.proveDelivered(prompt.clientId) -> {
+                update { copy(pendingMessages = pendingMessages.filterNot { it.clientId == prompt.clientId }) }
+            }
+
+            !prompt.dispatched || state.value.dropsRepeatPrompts == true -> {
+                return sendWhenIdle(prompt)
+            }
+
+            else -> {
+                update { copy(pendingMessages = pendingMessages.failing(prompt)) }
+            }
         }
         persistQueue()
     }
@@ -245,7 +253,7 @@ internal class ChatOfflineQueueController(
         // Only now is the durable copy dropped, and deliberately not from a
         // finally: until the send resolves the stored snapshot still holds
         // this prompt as dispatched, so a screen teardown or process death
-        // mid-turn restores it for [settleDispatched].
+        // mid-turn restores it for [takeNext].
         persistQueue()
     }
 
@@ -350,7 +358,7 @@ internal class ChatOfflineQueueController(
  * or written while the chat still has no id (a create-on-arrival chat before the facade mints one).
  */
 internal class ChatPromptPersistence(
-    private val store: PendingPromptStore,
+    private val store: ChatPromptArbiter,
     private val serverId: String,
     private val durableSessionId: () -> String?,
 ) {
@@ -362,6 +370,12 @@ internal class ChatPromptPersistence(
     suspend fun save(records: List<QueuedPromptRecord>) {
         val queueId = durableSessionId() ?: return
         store.save(serverId, queueId, records)
+    }
+
+    /** See [ChatPromptArbiter.inSendLane]. A chat with no id yet has nobody to share its lane with. */
+    suspend fun inSendLane(send: suspend () -> Unit) {
+        val queueId = durableSessionId() ?: return send()
+        store.inSendLane(serverId, queueId, send)
     }
 }
 

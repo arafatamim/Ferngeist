@@ -30,7 +30,9 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -477,6 +479,38 @@ class ChatConnectionHubTest {
 
             assertFalse(withTimeout(1_000L) { hub.anyConnected.first() })
             assertFalse(withTimeout(1_000L) { hub.anyActive.first() })
+        }
+
+    @Test
+    fun `facades opening one chat share its connection until the last gives it up`() =
+        runTest {
+            val hub = newHub()
+            val reply = hub.chatManagerFor("srv", "a")
+            val screen = hub.chatManagerFor("srv", "a")
+            assertSame(reply, screen)
+
+            hub.abandon(reply)
+            assertEquals("the screen still holds it", 1, hub.trackedCount())
+            hub.abandon(screen)
+            assertEquals(0, hub.trackedCount())
+        }
+
+    @Test
+    fun `new chats never share a connection`() =
+        runTest {
+            val hub = newHub()
+            assertNotSame(hub.chatManagerFor("srv", NEW_SESSION_ARG), hub.chatManagerFor("srv", NEW_SESSION_ARG))
+        }
+
+    @Test
+    fun `a chat connected without a screen is presented with its directory`() =
+        runTest {
+            val hub = newHub()
+            hub.registerChat(sessionId = "a")
+            assertEquals("/a", hub.tapTarget.value?.cwd)
+
+            hub.chatScreenOpened("srv", "a", "")
+            assertEquals("a blank directory must not erase it", "/a", hub.tapTarget.value?.cwd)
         }
 
     // ---- Presence: chatScreenOpened/Closed, tapTarget, onScreenChat,

@@ -8,6 +8,7 @@ import com.tamimarafat.ferngeist.acp.bridge.catalog.project.ProjectCatalog
 import com.tamimarafat.ferngeist.acp.bridge.hub.ChatConnectionHub
 import com.tamimarafat.ferngeist.cleanup.TargetDataCleanup
 import com.tamimarafat.ferngeist.notification.ChatNotifications
+import com.tamimarafat.ferngeist.notification.NotificationReplySender
 import com.tamimarafat.ferngeist.notification.ensureNotificationChannels
 import com.tamimarafat.ferngeist.push.PushNotifier
 import com.tamimarafat.ferngeist.push.PushRegistrar
@@ -60,6 +61,9 @@ class FerngeistApplication : Application() {
     @Inject
     internal lateinit var targetDataCleanup: TargetDataCleanup
 
+    @Inject
+    internal lateinit var replySender: NotificationReplySender
+
     private val appScope = newAppScope()
     private var serviceStopBackstop: Job? = null
 
@@ -88,7 +92,7 @@ class FerngeistApplication : Application() {
         chatNotifications.start(appScope)
         pushNotifier.start(appScope)
 
-        // The stop backstop keys on anyActive, not anyConnected, and is cancelled when
+        // The stop backstop keys on anyActive and replies in flight, not anyConnected, and is cancelled when
         // the connection comes back. Keyed on a drop, it stopped the service 10s after
         // any blip even once reconnected — and a backgrounded app may not start it again.
         //
@@ -100,15 +104,15 @@ class FerngeistApplication : Application() {
         appScope.launch {
             combine(
                 chatConnectionHub.anyConnected,
-                chatConnectionHub.anyActive,
+                combine(chatConnectionHub.anyActive, replySender.busy, Boolean::or),
                 appForegroundState.isForeground,
                 ::Triple,
-            ).collect { (anyConnected, anyActive, _) ->
+            ).collect { (anyConnected, active, _) ->
                 if (anyConnected) {
                     ForegroundServiceController.start(this@FerngeistApplication)
                 }
                 serviceStopBackstop?.cancel()
-                if (!anyActive) {
+                if (!active) {
                     serviceStopBackstop =
                         appScope.launch {
                             delay(SERVICE_STOP_BACKSTOP_MS)

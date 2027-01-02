@@ -437,6 +437,22 @@ class InMemoryPendingPromptStore(
             entries[serverId to sessionId] = records
         }
     }
+
+    override suspend fun put(
+        serverId: String,
+        sessionId: String,
+        record: QueuedPromptRecord,
+    ) {
+        val records = restore(serverId, sessionId)
+        val replaced = records.map { if (it.clientId == record.clientId) record else it }
+        save(serverId, sessionId, if (record in replaced) replaced else replaced + record)
+    }
+
+    override suspend fun remove(
+        serverId: String,
+        sessionId: String,
+        clientId: String,
+    ) = save(serverId, sessionId, restore(serverId, sessionId).filterNot { it.clientId == clientId })
 }
 
 // endregion

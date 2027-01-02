@@ -5,7 +5,6 @@ import com.tamimarafat.ferngeist.acp.bridge.hub.ChatConnectionSurface
 import com.tamimarafat.ferngeist.core.model.ChatSessionFacade
 import com.tamimarafat.ferngeist.core.model.ChatSessionFacadeFactory
 import com.tamimarafat.ferngeist.core.model.TurnActivity
-import com.tamimarafat.ferngeist.core.model.chatIdFor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 
@@ -32,18 +31,14 @@ class AcpChatSessionFacadeFactory(
         serverId: String,
         sessionId: String,
         cwd: String,
-    ): ChatSessionFacade {
-        val chatId = chatIdFor(serverId, sessionId)
-        val existing = hub.managerFor(chatId)
-        val manager = existing ?: hub.acquireChatManager(serverId)
-        return AcpChatSessionFacade(
+    ): ChatSessionFacade =
+        AcpChatSessionFacade(
             scope = scope,
-            connectionManager = manager,
+            connectionManager = hub.chatManagerFor(serverId, sessionId),
             repositories = repositories,
             opening =
                 ChatOpening(serverId = serverId, sessionId = sessionId, cwd = cwd),
             hub = hub,
             gatewayTurns = gatewayTurns,
         )
-    }
 }

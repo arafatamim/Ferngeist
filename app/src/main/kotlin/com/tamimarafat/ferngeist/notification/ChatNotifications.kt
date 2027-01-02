@@ -127,6 +127,7 @@ internal class ChatNotifications
             card.target?.takeUnless { purpose == Purpose.OTHER }?.let { target ->
                 builder.addExtras(Bundle().apply { putString(CHAT_ID_EXTRA, target.chatId) })
             }
+            replyAction(context, card)?.let(builder::addAction)
             manager.notify(card.key.tag, CHAT_CARD_ID, builder.build())
         }
 
@@ -158,7 +159,5 @@ internal class ChatNotifications
 
         private companion object {
             const val APPROVAL_RENEW_AFTER_MS = APPROVAL_LIFETIME_MS - 300_000L
-            const val CHAT_CARD_ID = 4
-            const val CHAT_ID_EXTRA = "com.tamimarafat.ferngeist.notification.CHAT_ID"
         }
     }

@@ -5,13 +5,14 @@ import com.tamimarafat.ferngeist.acp.bridge.session.SessionSnapshot
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * What a chat connection reports about itself when it registers: the gateway binding it was
- * opened with, live probes of its transport, and the manager it owns.
+ * What a chat connection reports about itself when it registers: the gateway binding and
+ * directory it was opened with, live probes of its transport, and the manager it owns.
  */
 data class ChatRegistration(
     val gatewaySessionId: String?,
     val gatewaySourceId: String,
     val agentId: String,
+    val cwd: String,
     val isConnected: () -> Boolean,
     val isStreaming: () -> Boolean,
     val manager: AcpConnection? = null,
@@ -34,19 +35,23 @@ data class ChatRegistration(
 
 interface ChatConnectionSurface {
     /**
-     * Creates an app-scoped chat manager for [serverId]'s chats, tracked as pending until
-     * [register] promotes it. Each session it attaches shows the hub's runtime for that chat.
+     * The connection of [sessionId]'s chat: the one it has, even while that is still opening, or a
+     * new one tracked as pending until [register] promotes it. Each session it attaches shows the
+     * hub's runtime for that chat.
      */
-    fun acquireChatManager(serverId: String): AcpConnection
+    fun chatManagerFor(
+        serverId: String,
+        sessionId: String,
+    ): AcpConnection
 
-    /** Releases an acquired manager that never registered (failed spawn, cleared screen). */
+    /**
+     * Gives up a [chatManagerFor] manager that never registered (failed spawn, cleared screen);
+     * it is released once every facade that took it has.
+     */
     fun abandon(manager: AcpConnection)
 
     /** The ACP session ids of every chat the hub tracks, restored cold ones included. */
     fun trackedSessionIds(): Set<String>
-
-    /** The live transport for a tracked chat, or null when untracked/cold. */
-    fun managerFor(chatId: String): AcpConnection?
 
     /**
      * The chat's last state, for its first paint: its runtime's, which outlives eviction and

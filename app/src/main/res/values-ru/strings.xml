@@ -17,4 +17,7 @@
     <string name="notification_turn_ended">Ход завершён</string>
     <string name="notification_turn_finished">Ход выполнен</string>
     <string name="notification_turn_failed">Ход завершился ошибкой</string>
+    <string name="notification_action_reply">Ответить</string>
+    <string name="notification_reply_not_sent">Ответ не отправлен</string>
+    <string name="notification_reply_unconfirmed">Возможно, ответ не дошёл</string>
 </resources>

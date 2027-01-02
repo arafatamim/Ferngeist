@@ -94,6 +94,7 @@ internal fun ChatConnectionHub.registerChat(
                 gatewaySessionId = gatewaySessionId,
                 gatewaySourceId = "src-1",
                 agentId = "agent-1",
+                cwd = "/$sessionId",
                 isConnected = { true },
                 isStreaming = { snapshot?.value?.isStreaming == true },
                 manager = manager,

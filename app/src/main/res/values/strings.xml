@@ -40,6 +40,9 @@
     <string name="notification_turn_ended">Turn ended</string>
     <string name="notification_turn_finished">Turn finished</string>
     <string name="notification_turn_failed">Turn failed</string>
+    <string name="notification_action_reply">Reply</string>
+    <string name="notification_reply_not_sent">Reply not sent</string>
+    <string name="notification_reply_unconfirmed">Reply may not have arrived</string>
     <string name="live_update_needs_you_alert">Needs your input</string>
     <string name="live_update_agent_fallback">Agent</string>
     <string name="workspace_no_selection">Select an agent or session</string>

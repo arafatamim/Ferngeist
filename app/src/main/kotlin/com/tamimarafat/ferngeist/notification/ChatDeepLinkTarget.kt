@@ -44,6 +44,15 @@ private const val EXTRA_GATEWAY_ID = "com.tamimarafat.ferngeist.extra.GATEWAY_ID
 internal fun ChatPresence.toChatDeepLinkTarget(title: String = ""): ChatDeepLinkTarget =
     ChatDeepLinkTarget(serverId, sessionId, cwd, title, gatewaySourceId)
 
+/** Puts [target] where [resolveChatDeepLink] reads it. */
+internal fun Intent.putChatTarget(target: ChatDeepLinkTarget) {
+    putExtra(EXTRA_SERVER_ID, target.serverId)
+    putExtra(EXTRA_SESSION_ID, target.sessionId)
+    putExtra(EXTRA_CWD, target.cwd)
+    putExtra(EXTRA_TITLE, target.title)
+    putExtra(EXTRA_GATEWAY_ID, target.gatewayId)
+}
+
 internal fun chatPendingIntent(
     context: Context,
     target: ChatDeepLinkTarget?,
@@ -54,13 +63,7 @@ internal fun chatPendingIntent(
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
             // PendingIntent matching ignores extras, so give each card its own activity identity.
             identifier = identity
-            if (target != null) {
-                putExtra(EXTRA_SERVER_ID, target.serverId)
-                putExtra(EXTRA_SESSION_ID, target.sessionId)
-                putExtra(EXTRA_CWD, target.cwd)
-                putExtra(EXTRA_TITLE, target.title)
-                putExtra(EXTRA_GATEWAY_ID, target.gatewayId)
-            }
+            if (target != null) putChatTarget(target)
         }
     return PendingIntent.getActivity(
         context,

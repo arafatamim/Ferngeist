@@ -28,6 +28,7 @@ import com.tamimarafat.ferngeist.feature.chat.activity.PhoneTurnClock
 import com.tamimarafat.ferngeist.feature.chat.artifact.storage.ArtifactCache
 import com.tamimarafat.ferngeist.feature.chat.deps.ChatLocalStores
 import com.tamimarafat.ferngeist.feature.chat.deps.ChatRepositories
+import com.tamimarafat.ferngeist.feature.chat.queue.ChatPromptArbiter
 import com.tamimarafat.ferngeist.feature.chat.queue.PendingPromptStore
 import com.tamimarafat.ferngeist.gateway.GatewayRepository
 import com.tamimarafat.ferngeist.gateway.gatewayHttpClient
@@ -124,10 +125,11 @@ internal fun testStores(
     pendingPromptStore: PendingPromptStore = InMemoryPendingPromptStore(),
     switcherHintStore: SwitcherHintStore = InMemorySwitcherHintStore(),
     recentSelectionStore: RecentSelectionStore = FakeRecentSelectionStore(),
+    promptArbiter: ChatPromptArbiter = ChatPromptArbiter(pendingPromptStore),
 ): ChatLocalStores =
     ChatLocalStores(
         chatScrollStateStore,
-        pendingPromptStore,
+        promptArbiter,
         switcherHintStore,
         recentSelectionStore,
         PhoneTurnClock(InMemoryPreferencesDataStore(), Json, testTargetData()),
@@ -398,6 +400,7 @@ class ChatViewModelPresenceTest : ChatViewModelTestBase() {
                         gatewaySessionId = "gateway-session-1",
                         gatewaySourceId = "gateway-1",
                         agentId = "agent-1",
+                        cwd = "/",
                         isConnected = { false },
                         isStreaming = { false },
                         manager = hub.acquireChatManager("srv"),
