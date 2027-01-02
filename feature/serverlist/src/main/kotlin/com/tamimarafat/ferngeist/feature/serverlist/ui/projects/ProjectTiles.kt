@@ -143,7 +143,7 @@ internal fun ProjectHeroTile(
                                 maxLines = 2,
                             )
                             Text(
-                                text = projectSupporting(project, showGateway),
+                                text = projectSupporting(project, showGateway, presentation.working),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = LocalContentColor.current.copy(alpha = SUPPORTING_ALPHA),
                                 maxLines = 1,
@@ -212,7 +212,7 @@ internal fun ProjectTile(
                 autoSize = restingTitleAutoSize,
             )
             Text(
-                text = projectSupporting(project, showGateway),
+                text = projectSupporting(project, showGateway, presentation.working),
                 style = MaterialTheme.typography.bodySmall,
                 color = LocalContentColor.current.copy(alpha = SUPPORTING_ALPHA),
                 maxLines = 2,
@@ -409,8 +409,10 @@ private val markRingWidth = 2.dp
 private fun projectSupporting(
     project: ProjectSummary,
     showGateway: Boolean,
+    working: Int,
 ): String =
     listOfNotNull(
         project.gateway.name.takeIf { showGateway },
-        project.updatedAt?.let { compactRelativeTime(it, rememberPresentationTime()) },
+        // A running turn is current by definition; its age would only read stale or redundant.
+        project.updatedAt?.takeIf { working == 0 }?.let { compactRelativeTime(it, rememberPresentationTime()) },
     ).joinToString(" · ")
