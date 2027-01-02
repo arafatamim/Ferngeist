@@ -1,5 +1,8 @@
 package com.tamimarafat.ferngeist.feature.chat.ui
 
+import android.app.ActivityManager
+import android.content.Context
+import android.os.Build
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -34,8 +37,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.blur.BlurRadiusSpec
+import androidx.compose.ui.graphics.blur.BlurStop
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -407,37 +413,83 @@ private fun BoxScope.ChatScreenContentOverlays(
         LocalWorkspaceFiles provides screenState.state.workspaceFiles,
         LocalWorkspaceRoot provides viewModel.cwd,
     ) {
-        ChatScreenBody(
-            state = screenState.state,
-            installProgress = viewModel.agentInstallProgress.collectAsStateWithLifecycle(initialValue = null).value,
-            scroll = screenState.derived.scrollHandle,
-            appBarScrollConnection = appBarScrollConnection,
-            renderedLastMessageId = screenState.derived.renderedLastMessageId,
-            listTopPadding = innerPadding.calculateTopPadding(),
-            listBottomPadding = { screenState.insets.listBottomPadding.value },
-            onRetryLoad = { viewModel.dispatch(ChatIntent.RetryLoad) },
-            onThoughtClick = { segmentId ->
-                screenState.mutations.selectedThoughtSegmentId.value = segmentId
-            },
-            onToolCallClick = { segmentId ->
-                screenState.mutations.selectedToolCallSegmentId.value = segmentId
-            },
-            onRetryMessage = { clientId ->
-                viewModel.dispatch(ChatIntent.RetryMessage(clientId))
-            },
-            onLoadOlderHistory = { viewModel.dispatch(ChatIntent.LoadOlderHistory) },
-            host = host,
-        )
+        val context = LocalContext.current
+        val blursEdges = remember(context) { canBlurEdges(context) }
+        val edgeBlur =
+            if (blursEdges) {
+                Modifier.chatEdgeBlur(
+                    topBand = innerPadding.calculateTopPadding(),
+                    bottomBand = { screenState.insets.bottomFadeBandHeight.value },
+                )
+            } else {
+                Modifier
+            }
+        Box(Modifier.fillMaxSize().then(edgeBlur)) {
+            ChatScreenBody(
+                state = screenState.state,
+                installProgress = viewModel.agentInstallProgress.collectAsStateWithLifecycle(initialValue = null).value,
+                scroll = screenState.derived.scrollHandle,
+                appBarScrollConnection = appBarScrollConnection,
+                renderedLastMessageId = screenState.derived.renderedLastMessageId,
+                listTopPadding = innerPadding.calculateTopPadding(),
+                listBottomPadding = { screenState.insets.listBottomPadding.value },
+                onRetryLoad = { viewModel.dispatch(ChatIntent.RetryLoad) },
+                onThoughtClick = { segmentId ->
+                    screenState.mutations.selectedThoughtSegmentId.value = segmentId
+                },
+                onToolCallClick = { segmentId ->
+                    screenState.mutations.selectedToolCallSegmentId.value = segmentId
+                },
+                onRetryMessage = { clientId ->
+                    viewModel.dispatch(ChatIntent.RetryMessage(clientId))
+                },
+                onLoadOlderHistory = { viewModel.dispatch(ChatIntent.LoadOlderHistory) },
+                host = host,
+            )
+        }
     }
 
     ChatBottomFade(band = { screenState.insets.bottomFadeBandHeight.value })
 }
 
+private val chatEdgeBlurRadius = 8.dp
+
+/** Android 13 is the first to draw progressive blur, and its two passes per redraw are too much for low RAM. */
+internal fun canBlurEdges(context: Context): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        !context.getSystemService(ActivityManager::class.java).isLowRamDevice
+
+/**
+ * Blurs the transcript where it passes under the top bar and the composer, ramping to sharp at each
+ * band's inner end. The fades over these bands stay: they carry the contrast, and they are all that
+ * shows where [canBlurEdges] is false.
+ */
+private fun Modifier.chatEdgeBlur(
+    topBand: Dp,
+    bottomBand: () -> Dp,
+): Modifier =
+    blur {
+        if (size.height <= 0.dp) return@blur
+        // Read in the layer block: the bottom band follows the keyboard without recomposing.
+        val bottom = bottomBand()
+        val topEnd = (topBand / size.height).coerceIn(0f, 1f)
+        val bottomStart = (1f - bottom / size.height).coerceIn(topEnd, 1f)
+        blurRadiusSpec =
+            BlurRadiusSpec.verticalGradient(
+                listOf(
+                    BlurStop(0f, chatEdgeBlurRadius),
+                    BlurStop(topEnd, 0.dp),
+                    BlurStop(bottomStart, 0.dp),
+                    // No composer, no band: the bottom edge stays sharp.
+                    BlurStop(1f, if (bottom > 0.dp) chatEdgeBlurRadius else 0.dp),
+                ),
+            )
+    }
+
 // How much of the surface colour the bottom fade reaches at the very bottom of
-// the screen. Deliberately short of 1f: content going under the composer is
-// dimmed, not dissolved, so it stays faintly readable the way it does when it
-// passes under the top bar.
-private const val BOTTOM_FADE_MAX_ALPHA = 0.75f
+// the screen. Short of 1f: content going under the composer stays a faint shape
+// rather than vanishing.
+private const val BOTTOM_FADE_MAX_ALPHA = 0.9f
 
 /**
  * Mirrors the top bar at the bottom of the chat: content going under the
@@ -449,8 +501,7 @@ private const val BOTTOM_FADE_MAX_ALPHA = 0.75f
  * crisp.
  *
  * Unlike the top bar, the band never reaches the surface colour: it bottoms out
- * at [BOTTOM_FADE_MAX_ALPHA], leaving what has scrolled behind the composer
- * faintly readable rather than dissolving it away.
+ * at [BOTTOM_FADE_MAX_ALPHA].
  */
 @Composable
 private fun BoxScope.ChatBottomFade(band: () -> Dp) {
