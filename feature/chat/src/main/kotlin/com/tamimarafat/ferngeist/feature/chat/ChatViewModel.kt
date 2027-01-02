@@ -548,12 +548,21 @@ class ChatViewModel
                     messages = snapshot.messages,
                     loadState = snapshot.loadState,
                 )
+            // A transcript that starts part-way cannot tell which turn is which, so it takes no stored times.
+            val messages =
+                durableSessionId
+                    ?.takeUnless { snapshot.hasOlderHistory }
+                    ?.let { turnTimings.withTurnTimings(it, snapshot.messages) } ?: snapshot.messages
+            // No suspension until the state is written: a prompt restored or queued meanwhile would be overwritten.
             val (reconciledPending, echoKeys) = reconcileEchoes(state.value.pendingMessages, snapshot.messages)
             val wasStreaming = state.value.isStreaming
             val wasReady = state.value.isSessionReady
+            updateState {
+                withSnapshot(snapshot, messages, reconciledPending, echoKeys, markdownProjection)
+            }
             // The echo is the runtime's own record of the prompt, not proof it was delivered: the
             // durable copy stays (as dispatched) until the turn ends, so a process death mid-turn
-            // leaves the restore to settle it (see ChatOfflineQueueController.settleDispatched).
+            // leaves the restore to settle it (see ChatOfflineQueueController.takeNext).
             // Only a phone-origin echo advances this clock; completion can arrive after the screen closes.
             if (echoKeys.isNotEmpty()) {
                 durableSessionId?.let {
@@ -565,14 +574,6 @@ class ChatViewModel
             durableSessionId?.let {
                 val now = System.currentTimeMillis()
                 stores.phoneTurns.observe(serverId, it, snapshot.messages, now, partial = snapshot.hasOlderHistory)
-            }
-            // A transcript that starts part-way cannot tell which turn is which, so it takes no stored times.
-            val messages =
-                durableSessionId
-                    ?.takeUnless { snapshot.hasOlderHistory }
-                    ?.let { turnTimings.withTurnTimings(it, snapshot.messages) } ?: snapshot.messages
-            updateState {
-                withSnapshot(snapshot, messages, reconciledPending, echoKeys, markdownProjection)
             }
             // A new turn retires inline diffs from the previous working tree.
             if (!wasStreaming && snapshot.isStreaming) gitTurnDiffLoader.clearTurnDiffs()

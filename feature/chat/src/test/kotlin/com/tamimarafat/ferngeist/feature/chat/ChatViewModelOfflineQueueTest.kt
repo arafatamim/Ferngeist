@@ -10,7 +10,12 @@ import com.tamimarafat.ferngeist.core.model.MessageDeliveryStatus
 import com.tamimarafat.ferngeist.core.model.NEW_SESSION_ARG
 import com.tamimarafat.ferngeist.core.model.PromptExtras
 import com.tamimarafat.ferngeist.core.model.QueuedPromptRecord
+import com.tamimarafat.ferngeist.core.model.TurnKey
+import com.tamimarafat.ferngeist.core.model.TurnTiming
 import com.tamimarafat.ferngeist.core.model.content
+import com.tamimarafat.ferngeist.core.model.repository.TurnTimingRepository
+import com.tamimarafat.ferngeist.feature.chat.queue.PendingPromptStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -512,6 +517,52 @@ class ChatViewModelOfflineQueueTest : ChatViewModelTestBase() {
             assertEquals("the transcript's copy is the only bubble", emptyList<ChatMessage>(), pending)
             viewModel.clearForTest()
             advanceUntilIdle()
+        }
+
+    @Test
+    fun `a prompt restored while a snapshot is still applying keeps its bubble`() =
+        runTest {
+            val stored = CompletableDeferred<Unit>()
+            val timed = CompletableDeferred<Unit>()
+            val store =
+                object : PendingPromptStore by InMemoryPendingPromptStore() {
+                    override suspend fun restore(
+                        serverId: String,
+                        sessionId: String,
+                    ): List<QueuedPromptRecord> {
+                        stored.await()
+                        return listOf(QueuedPromptRecord(clientId = "c-1", text = "later"))
+                    }
+                }
+            val timings =
+                object : TurnTimingRepository by InMemoryTurnTimingRepository() {
+                    override suspend fun getTimings(
+                        serverId: String,
+                        sessionId: String,
+                    ): Map<TurnKey, TurnTiming> {
+                        timed.await()
+                        return emptyMap()
+                    }
+                }
+            val facade = TestFacade(sendResult = true)
+            val viewModel =
+                createViewModel(
+                    facadeFactory = TestFacadeFactory { facade },
+                    repositories = testRepositories().copy(turnTimingRepository = timings),
+                    stores = testStores(pendingPromptStore = store),
+                )
+            advanceUntilIdle()
+            val reply = echoMessage(id = "reply-1").copy(role = ChatMessage.Role.ASSISTANT)
+            facade.emitSnapshot(readySnapshot(messages = listOf(echoMessage(), reply)))
+            advanceUntilIdle()
+
+            stored.complete(Unit)
+            advanceUntilIdle()
+            timed.complete(Unit)
+            advanceUntilIdle()
+
+            val pending = viewModel.state.value.pendingMessages
+            assertEquals(listOf("later"), pending.map { it.content })
         }
 
     @Test
